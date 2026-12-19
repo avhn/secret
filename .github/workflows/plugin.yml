@@ -244,6 +244,9 @@ jobs:
           mkdir -m 700 "$test_root/tmp" "$test_root/assets"
           printf 'PLUGIN_TEST_ROOT=%s\n' "$test_root" >> "$GITHUB_ENV"
       - name: Install ShellCheck
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: '1'
         run: command -v shellcheck >/dev/null || brew install shellcheck
       - name: Check portable launchers and retained Bash 3.2
         run: |
