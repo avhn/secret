@@ -5,16 +5,16 @@ subset. Nothing here is executed: oracles only parse and statically bind source 
 `[System.Management.Automation.Language.Parser]::ParseInput` and
 `[System.Management.Automation.Language.StaticParameterBinder]::BindCommand`.
 
-Oracle pins (asset verified 2026-10-26; native runtime evidence still requires CI):
+Oracle pins (asset verified 2026-12-19; native runtime evidence still requires CI):
 
 | Edition | Version | Source |
 | --- | --- | --- |
 | Windows PowerShell Desktop | major 5, minor 1 (inbox) | `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe` on windows-latest |
-| PowerShell Core | exactly 7.6.7 | official `PowerShell-7.6.7-win-x64.zip`, never the runner's preinstalled copy |
+| PowerShell Core | exactly 7.6.11 | official `PowerShell-7.6.11-win-x64.zip`, never the runner's preinstalled copy |
 
-The [official v7.6.7 release](https://github.com/PowerShell/PowerShell/releases/tag/v7.6.7)
+The [official v7.6.11 release](https://github.com/PowerShell/PowerShell/releases/tag/v7.6.11)
 asset API digest and `hashes.sha256` list this zip's SHA-256 as
-`d2f952ebdbf24386cb8923553aa58e41a846db35a6155ea04c58142a4b16dbb7`.
+`6be9b24d7675e053209e4c7a388f01524d95c8eb083523b45ee40523d91a463a`.
 Downloading the zip into a fresh empty temporary directory and running
 `sha256sum` independently produced the same digest. CI pins that digest in
 `.github/workflows/ci.yml`, verifies before extraction, and keeps download and

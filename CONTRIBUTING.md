@@ -2,7 +2,7 @@
 
 ## Set up
 
-Clone the repository and use Bash 3.2 or newer, Perl, jq, Python 3, ripgrep and ShellCheck for the current shell suites. The Go module requires Go 1.27.4 or newer; CI pins Go 1.27.4 with `GOTOOLCHAIN=local` for all checks, including bounded fuzzing. Provider integration needs an isolated Linux Secret Service session or a disposable macOS Keychain. Never run tests against your normal credential stores.
+Clone the repository and use Bash 3.2 or newer, Perl, jq, Python 3, ripgrep and ShellCheck for the current shell suites. The Go module requires Go 1.27.5 or newer; CI pins Go 1.27.5 with `GOTOOLCHAIN=local` for all checks, including bounded fuzzing. Provider integration needs an isolated Linux Secret Service session or a disposable macOS Keychain. Never run tests against your normal credential stores.
 
 ## Test locally
 
@@ -71,7 +71,7 @@ Operator tests exercise import/export, collision-before-fetch, fresh-account
 rotation/rename/delete, exact cleanup and provider-boundary argv sampling with
 synthetic sentinels. Do not enable these gates locally.
 
-Ubuntu CI runs each feature fuzz target with Go 1.27.4 and a bounded budget:
+Ubuntu CI runs each feature fuzz target with Go 1.27.5 and a bounded budget:
 
 ```bash
 for target in FuzzMetadataSelection FuzzPrivateImporterJSON FuzzMCPProtocol; do
@@ -79,7 +79,7 @@ for target in FuzzMetadataSelection FuzzPrivateImporterJSON FuzzMCPProtocol; do
 done
 ```
 
-Use the same Go 1.27.4 toolchain and `GOTOOLCHAIN=local` for fuzzing, builds,
+Use the same Go 1.27.5 toolchain and `GOTOOLCHAIN=local` for fuzzing, builds,
 vet, ordinary tests, race tests and release builds. Do not retry or filter
 fuzz failures. Published releases remain reproducible with Go 1.26.10 from
 their tags; the historical release rehearsal retains that toolchain.
@@ -96,7 +96,7 @@ source, parse and statically bind without execution, and exercise a Windows-only
 test adapter through the full Go hook. They do not install hooks, invoke models,
 access credential providers or prove real-host failure blocking.
 
-Use Go 1.27.4 with `GOTOOLCHAIN=local`. From the checkout on Windows, invoke the
+Use Go 1.27.5 with `GOTOOLCHAIN=local`. From the checkout on Windows, invoke the
 committed driver under each tested executable, not an arbitrary `pwsh` on PATH:
 
 ```powershell
@@ -104,15 +104,15 @@ $env:GOTOOLCHAIN = 'local'
 $desktop = 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'
 & $desktop -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ./tests/test-powershell.ps1 -Edition Desktop -Oracle $desktop
 if ($LASTEXITCODE -ne 0) { throw 'Desktop oracle failed' }
-# Download the official 7.6.7 x64 zip into a new empty directory, verify its
+# Download the official 7.6.11 x64 zip into a new empty directory, verify its
 # pinned SHA-256, then extract into another new empty directory. See the fixture
 # README and ci.yml for the exact URL, digest and verification commands.
-$core = 'C:\absolute\disposable\PowerShell-7.6.7\pwsh.exe'
+$core = 'C:\absolute\disposable\PowerShell-7.6.11\pwsh.exe'
 & $core -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ./tests/test-powershell.ps1 -Edition Core -Oracle $core
 if ($LASTEXITCODE -ne 0) { throw 'Core oracle failed' }
 ```
 
-The driver asserts Desktop 5.1 or exactly Core 7.6.7 and verifies its own executable
+The driver asserts Desktop 5.1 or exactly Core 7.6.11 and verifies its own executable
 matches the oracle path. It runs the Go tests without building or installing a CLI.
 Both edition lanes are required in CI, record the runner image/full versions and
 fail on missing or broken oracles. On other systems the native tests skip unless
@@ -134,7 +134,7 @@ and [M5e plan](docs/design/m5e-plan.md); passing parser CI does not finish M5e.
 
 ## M5d encrypted-store tests
 
-Use Go 1.27.4 with `GOTOOLCHAIN=local`, including bounded fuzzing. Review
+Use Go 1.27.5 with `GOTOOLCHAIN=local`, including bounded fuzzing. Review
 the exact age pin, complete module graph, every new license, checksums and
 reachable vulnerability scan before any
 dependency change. See [the binding M5d plan](docs/design/m5d-plan.md) and
@@ -166,8 +166,8 @@ hosted jobs. Local tests alone do not establish new native or release evidence.
 
 ## M4 release, launcher and offline host tests
 
-M4's v0.2.3 release is complete. The v0.6.2 preparation retains packaging and
-advances all four manifests to 0.6.2. The owner-approved CLI-only extraction puts
+M4's v0.2.3 release is complete. The v0.6.3 preparation retains packaging and
+advances all four manifests to 0.6.3. The owner-approved CLI-only extraction puts
 the verified launcher at `bin/secret`, retaining Bash at `compat/secret`.
 Claude/Codex hooks remain Bash. M4.1 still owns `onFailure: "block"`, `guard-go`
 activation and Go hook output-contract changes, waiting sponsorship. See [the release plan](docs/design/v0.3.0-plan.md),
@@ -179,9 +179,9 @@ are `release.yml`, `plugin.yml` and inactive `host-hooks.yml`. Synthetic fixture
 live in `testdata/plugin/` and `testdata/host-hooks/`; `tests/host-hook-fixture.go`
 is test-only under `-tags hosthookfixture`, never a shipped binary.
 
-Use exactly Go 1.27.4, matching GOROOT/PATH and `GOTOOLCHAIN=local` for release
-builds. Complete assembly also requires native macOS lipo, Node 26.10.0,
-npm 11.19.1, Python 3.14.8 and the locked MCPB 2.1.2 validator. Install it with
+Use exactly Go 1.27.5, matching GOROOT/PATH and `GOTOOLCHAIN=local` for release
+builds. Complete assembly also requires native macOS lipo, Node 26.15.1,
+npm 11.21.3, Python 3.14.10 and the locked MCPB 2.1.2 validator. Install it with
 `npm ci --prefix packaging/mcpb --ignore-scripts`. Review the narrowly bounded
 Zod advisory exception in `scripts/package_mcpb.py` and the
 [fresh-audit policy](docs/release.md#packaging-tools-and-advisory-review);
@@ -229,7 +229,7 @@ CI runs independent macOS full assembly plus native Linux/macOS/Windows
 amd64/arm64 candidate and public-install jobs. Release workflows explicitly use
 `--stage cli-only`, the final Go CLI plus unchanged Bash hook contract.
 The test default is `cli-only`; `--stage m4.1` preserves the stronger
-activation assertions for that milestone. Do not use it as a v0.6.2 gate or
+activation assertions for that milestone. Do not use it as a v0.6.3 gate or
 weaken other assertions. Tests assert
 statuses, JSON and filesystem execution witnesses, not diagnostics alone.
 `.secret-release-test-fixture` is forbidden in the shipped tree, S and C,

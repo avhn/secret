@@ -18,8 +18,8 @@ if ($PSVersionTable.PSEdition -ne $Edition) { throw 'Driver running in wrong Pow
 $version = $PSVersionTable.PSVersion
 if ($Edition -eq 'Desktop') {
     if ($version.Major -ne 5 -or $version.Minor -ne 1) { throw 'Inbox oracle must be Windows PowerShell 5.1' }
-} elseif ($version.ToString() -ne '7.6.7') {
-    throw 'Core oracle must be exactly PowerShell 7.6.7'
+} elseif ($version.ToString() -ne '7.6.11') {
+    throw 'Core oracle must be exactly PowerShell 7.6.11'
 }
 $current = [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
 if (-not [string]::Equals([IO.Path]::GetFullPath($current), [IO.Path]::GetFullPath($Oracle), [StringComparison]::OrdinalIgnoreCase)) {

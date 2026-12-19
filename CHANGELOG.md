@@ -4,7 +4,37 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
-### 0.6.2 (in preparation)
+### 0.6.3 (in preparation)
+
+Security patch with a coordinated identity bump. No CLI identifier, hook
+activation or release inventory changes.
+
+#### Changed
+
+- Advance the release binary, installer script URLs, launchers, manifests,
+  packaging, workflows, fixtures, site and setup docs to 0.6.3. Installer suites
+  use 0.6.4 as the synthetic next release.
+- Refresh `golang.org/x/crypto` to v0.62.0, `golang.org/x/sys` to v0.51.0,
+  `golang.org/x/term` to v0.49.0, and the build-only npm pin to 11.21.3.
+
+#### Security
+
+- Use Go 1.27.5 for GO-2026-7038 (`encoding/json`, reachable). The same patch
+  fixes GO-2026-7052, GO-2026-7051, GO-2026-7049, GO-2026-7039 and GO-2026-7037
+  in the HTTP and multipart packages, not called by the CLI per govulncheck.
+- Raise build-only `node-forge` to 1.4.5 for GHSA-w73w-hhm4-q25p (fixed in 1.4.4).
+  Retain the narrow existing Zod v3 audit exception and its reachability check.
+- Patch the packaging runtimes to Node 26.15.1 and Python 3.14.10, the Windows
+  CI oracle to PowerShell 7.6.11 (.NET 10.0.16), and the Registry publisher to
+  checksum-pinned 1.8.41. None ships in the release assets.
+
+## Published releases
+
+### 0.6.2 (2026-11-19, published)
+
+Published at C `6751d3e` (tag `v0.6.2`, source S `c0278a7`), with six public
+native installs and the active Registry record in
+[run 44460694060](https://github.com/avhn/secret/actions/runs/44460694060).
 
 Security patch with a coordinated identity bump. No CLI identifier, hook
 activation or release inventory changes.
@@ -28,8 +58,6 @@ activation or release inventory changes.
 - `TestAudit20AWSConfigSearch` replays an expected allow once when the
   filtered search walk hits its 200 ms fail-closed deadline on a loaded
   Windows runner. A repeated deny still fails; the guard is unchanged.
-
-## Published releases
 
 ### 0.6.1 (2026-11-16, published)
 

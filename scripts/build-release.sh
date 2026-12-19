@@ -27,8 +27,8 @@ cd "$root"
 export CGO_ENABLED=0 GOAMD64=v1 GOARM64=v8.0 GOFLAGS="" GOTOOLCHAIN=local
 # Ignore persistent per-user build settings and workspace overlays as well.
 export GOENV=off GOWORK=off GOEXPERIMENT=""
-if [ "$(go env GOVERSION)" != go1.27.4 ]; then
-    echo 'secret: release builds require Go 1.27.4' >&2
+if [ "$(go env GOVERSION)" != go1.27.5 ]; then
+    echo 'secret: release builds require Go 1.27.5' >&2
     exit 1
 fi
 version=$(sh "$root/scripts/verify-release.sh" --version)
@@ -41,9 +41,9 @@ for tool in lipo node npm python3; do
         exit 1
     fi
 done
-if [ "$(node --version)" != v26.10.0 ] || [ "$(npm --version)" != 11.19.1 ] ||
-   [ "$(python3 --version)" != 'Python 3.14.8' ]; then
-    echo 'secret: release packaging requires Node 26.10.0, npm 11.19.1 and Python 3.14.8' >&2
+if [ "$(node --version)" != v26.15.1 ] || [ "$(npm --version)" != 11.21.3 ] ||
+   [ "$(python3 --version)" != 'Python 3.14.10' ]; then
+    echo 'secret: release packaging requires Node 26.15.1, npm 11.21.3 and Python 3.14.10' >&2
     exit 1
 fi
 # Installation is from the reviewed lock, never a floating npx download or script.

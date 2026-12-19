@@ -1,17 +1,17 @@
 # Release procedure
 
-v0.6.2 is in preparation: a security patch updating golang.org/x/crypto to
-v0.59.0 and the Go toolchain to 1.27.4. It changes no CLI identifier, hook
-activation or release inventory. v0.6.1 was published on 2026-11-16 at checksum
-commit C `57a24d3` (tag `v0.6.1`, source S `e7f3a99`) and remains the GitHub
-Latest release until v0.6.2 is published; its history is recorded below. Standalone installers use
-anonymous HTTPS checksum verification with latest-by-default updates, explicit
-version pins and digest no-ops. Script URLs are pinned to v0.6.2; the default
-binary is the latest release at invocation, resolved once. Commit pins are
-removed from standalone installation. Manual gh provenance and the authenticated
-checkout route remain available and unchanged in trust scope.
+v0.6.3 is in preparation: a security patch updating the Go toolchain to
+1.27.5 and the build-only MCPB node-forge override to 1.4.5. It also refreshes
+the Go x modules and patches the packaging and CI toolchain pins. It changes no
+CLI identifier, hook activation or release inventory. v0.6.2 remains the GitHub
+Latest release until v0.6.3 is published; its publication is recorded below.
+Standalone installers use anonymous HTTPS checksum verification with
+latest-by-default updates, explicit version pins and digest no-ops. Script URLs
+are pinned to v0.6.3; the default binary is the latest release at invocation,
+resolved once. Manual gh provenance and the authenticated checkout route remain
+available and unchanged in trust scope.
 
-All current release identities advance to 0.6.2. The release inventory remains
+All current release identities advance to 0.6.3. The release inventory remains
 eight payloads (six native executables, Desktop MCPB, server.json), nine attested
 subjects and eighteen public assets. Standalone installers no longer embed a
 binary version default; README/setup script URLs remain in the identity sweep.
@@ -19,7 +19,7 @@ Publication requires native hosted gates and separate owner approval for
 tags, drafts, publication, promotion and Registry metadata. Earlier tags and
 checksum manifests remain immutable.
 Source S stays the unmerged candidate branch head through publication: C is
-created on `rel/v0.6.2` from S with only the checksum manifest, the tag points at
+created on `rel/v0.6.3` from S with only the checksum manifest, the tag points at
 C, the final-tag workflows draft and verify, the release is published, the six
 public native installs and the Registry record are checked, and only then is
 main fast-forwarded to S with `git-merge-safe` and `git-safe-push`, never to
@@ -113,8 +113,17 @@ build-only MCPB node-forge override to 1.4.3. It changes no CLI identifier,
 hook activation or release inventory. Its six public native installs passed
 and the Registry record published in run [43823666672](https://github.com/avhn/secret/actions/runs/43823666672); main was then fast-forwarded
 to S, never C, and Pages was dispatched from main.
+v0.6.2 was published on 2026-11-19 at 04:47:15 UTC at checksum commit C
+`6751d3e02e0c86f6c2e3d9f8632252960a634d1d` (annotated tag `v0.6.2`,
+source S `c0278a71424722305c67ef079a29e7153e82c575`). The tag workflow
+[44458989350](https://github.com/avhn/secret/actions/runs/44458989350) passed and
+the [GitHub release](https://github.com/avhn/secret/releases/tag/v0.6.2) has 18
+assets. Registry run [44460694060](https://github.com/avhn/secret/actions/runs/44460694060)
+passed all six public native installs and published the active
+`io.github.avhn/secret` 0.6.2 record. Main was fast-forwarded to S, never C;
+[main CI](https://github.com/avhn/secret/actions/runs/44462100359) passed.
 All changed inputs require new gates; never reuse the v0.3.0, v0.3.1, v0.3.2,
-v0.3.3, v0.3.4, v0.4.0, v0.4.1, v0.5.0, v0.6.0 or v0.6.1 tags or assets.
+v0.3.3, v0.3.4, v0.4.0, v0.4.1, v0.5.0, v0.6.0, v0.6.1 or v0.6.2 tags or assets.
 
 ## Approval boundaries
 
@@ -128,10 +137,14 @@ or publish merely because this procedure describes how. Use signed lowercase
 conventional commits, no co-author trailers, `git-safe-push` for an approved push
 and `git-merge-safe` for an approved fast-forward.
 
-The owner must configure the `release-publish` environment with a deployment
-policy allowing only the `v0.6.2` tag before a tag can create a draft; the
-workflow checks it. YAML cannot create or independently prove every repository
-protection.
+The owner must configure the `release-publish` and `registry-publish`
+environments with deployment policies allowing only the `v0.6.3` tag. The tag
+workflow checks the `release-publish` policy. YAML cannot create or independently
+prove every repository protection. With required reviewers disabled, the tag
+push can create a draft automatically and publishing the GitHub release can
+trigger Registry publication automatically. Obtain the separate approvals for
+those downstream actions before their triggers, or have the owner enable the
+review gates first.
 
 The owner approval gate (required reviewers on `release-publish` and
 `registry-publish`) is **disabled** by owner decision while the owner is the only
@@ -162,8 +175,8 @@ the SVG, never regenerated in builds. Run
 `python3 -I scripts/sync-branding.py --check` from the checkout root before
 packaging to verify both icon copies match the approved sources.
 
-Full assembly requires native macOS lipo, Go 1.27.4 (`GOTOOLCHAIN=local`),
-Node 26.10.0, npm 11.19.1 and Python 3.14.8. Install the locked MCPB 2.1.2
+Full assembly requires native macOS lipo, Go 1.27.5 (`GOTOOLCHAIN=local`),
+Node 26.15.1, npm 11.21.3 and Python 3.14.10. Install the locked MCPB 2.1.2
 validator with `npm ci --prefix packaging/mcpb --ignore-scripts`; no lifecycle
 scripts or build tools ship in the bundle. The packaging driver verifies both
 exact Mach-O slices and the Windows amd64 PE payload. ZIP entry order, modes,
@@ -176,18 +189,18 @@ The reviewed build-only exception in `scripts/package_mcpb.py` retains Zod
 v3 and the patched 4.6.6 is outside the declared dependency ranges. Only bounded,
 reviewed local manifests enter validation. An offline reachability test rejects
 any v4 load during real validation. This is not a general safety claim for Zod v3.
-Exact overrides fix node-forge at 1.4.3 and tmp at 0.2.7; inspect the script
+Exact overrides fix node-forge at 1.4.5 and tmp at 0.2.7; inspect the script
 and lock for the full license/dependency rationale.
 
 CI obtains fresh advisory data using `npm audit --prefix packaging/mcpb
 --ignore-scripts --json` and preserves its exit status. Only status 0 or 1 may
-reach `python3 -I scripts/package_mcpb.py --version 0.6.2 --audit-report
+reach `python3 -I scripts/package_mcpb.py --version 0.6.3 --audit-report
 ABSOLUTE_AUDIT_JSON`; all other statuses fail. That check permits only the exact
 reviewed advisory and its MCPB/zod-to-json-schema ancestors and reruns reachability.
 Never suppress findings with `--omit=dev`, `--audit-level` or an unconditional
 success fallback. A changed advisory graph needs review, not a larger allowlist.
 
-Registry validation pins mcp-publisher v1.8.1 and its reviewed SHA-256 in
+Registry validation pins mcp-publisher v1.8.41 and its reviewed SHA-256 in
 `scripts/release_manifest.py`. Downloads/extractions use separate new empty
 directories and disposable HOME roots; scripts remain outside those directories
 and Python readers use `-I`.
@@ -197,14 +210,15 @@ and Python readers use `-I`.
 Finish every release lane before freezing S, including setup documentation. Keep
 `hooks/hooks.json`, `hooks/guard-secrets`, both Codex hook configs
 and `internal/hook` unchanged. The only installed-manifest change is the separately
-approved equal version bump to 0.6.2, never Go hook activation or onFailure.
+approved equal version bump to 0.6.3, never Go hook activation or onFailure.
 The separate owner-approved CLI-only extraction uses verified `bin/secret`,
 byte-identical executable `compat/secret` and the `--stage cli-only` contract.
 Standalone `secret[.exe]` replacement is verified and atomic, not a hook cutover. Keep the test-only
 `.secret-release-test-fixture` marker out of the entire shipped tree; CI rejects
 its tracked or on-disk presence, including symlinks.
 
-Run two independently green integrated candidates on hosted runners. Required
+Run two independently green integrated candidates on hosted runners using
+a PR from `release/v0.6.3` to main, without merging it. Required
 coverage is retained CI (including native OS, provider, race, corpus and Bash 3.2),
 independent reproducible release builds and native plugin installation/failure
 matrices. PRs retain release/launcher/plugin and offline host classification suites, and
@@ -224,7 +238,7 @@ explicitly fetches the dead annotated `v0.2.2` tag, requires its peel to be
 worktree. That worktree's own build scripts rebuild all four assets with Go
 1.26.10 and compare against its committed `dist/checksums-v0.2.2.txt`.
 Only after rebuilding, it copies the new verifier and installer into that scratch
-worktree, mechanically substituting **only** `0.6.2` with `0.2.2`. This exercises
+worktree, mechanically substituting **only** `0.6.3` with `0.2.2`. This exercises
 the same code with only the identity substituted; production scripts gain no
 tag-override option and the protected tag is never moved or reused.
 
@@ -236,7 +250,7 @@ install with that retained root. A byte-flipped binary must fail both scripts;
 a wrong C must fail the verifier, and wrong source-digest and tag-ref pins must
 fail gh's genuine verification. The worktree and scratch are removed on exit.
 This proves verifier/installer compatibility with existing public provenance,
-not the new v0.6.2 tag workflow, new attestation issuance, publication, draft
+not the new v0.6.3 tag workflow, new attestation issuance, publication, draft
 round trip or native macOS installation. Those remain separate gates.
 
 The model-using `host-hooks.yml` is manual only and inactive until sponsorship.
@@ -251,16 +265,16 @@ post-S source edits.
 
 ## 2. Rebuild S and create checksum-only C
 
-Current development and release builds use Go 1.27.4. Published v0.3.3 through
-v0.6.1 used Go 1.27.3. Published v0.2.x and v0.3.0 to v0.3.2 releases
+Current development and release builds use Go 1.27.5. Published v0.3.3 through
+v0.6.1 used Go 1.27.3; v0.6.2 used Go 1.27.4. Published v0.2.x and v0.3.0 to v0.3.2 releases
 remain reproducible with Go 1.26.10. Use each tag's own build inputs.
 
 `release-build-a` and `release-build-b` use independent hosted macOS jobs, different
 absolute checkout/output directories, isolated HOME/module/build caches, Go
-1.27.4 and `GOTOOLCHAIN=local`. Build exactly with `CGO_ENABLED=0`, `GOAMD64=v1`,
+1.27.5 and `GOTOOLCHAIN=local`. Build exactly with `CGO_ENABLED=0`, `GOAMD64=v1`,
 `GOARM64=v8.0`, empty GOFLAGS, `SOURCE_DATE_EPOCH` equal to S's commit timestamp,
 `-trimpath -buildvcs=false` and
-`-ldflags='-buildid= -s -w -X main.version=0.6.2'`. The build script disables
+`-ldflags='-buildid= -s -w -X main.version=0.6.3'`. The build script disables
 persistent Go settings, workspaces and experiments. There is no `secretstub` tag.
 
 ```sh
@@ -270,24 +284,28 @@ sh scripts/verify-release.sh --checksums /absolute/private/build-output
 ```
 
 `release-repro` byte-compares six raw Linux/macOS/Windows amd64/arm64
-executables (Windows names end in .exe), `secret-v0.6.2-desktop.mcpb`, generated
-`server.json` and the sorted eight-line `checksums-v0.6.2.txt`. No CLI archives.
+executables (Windows names end in .exe), `secret-v0.6.3-desktop.mcpb`, generated
+`server.json` and the sorted eight-line `checksums-v0.6.3.txt`. No CLI archives.
 Build the bundle first, then registry metadata from its final inspected bytes,
 then checksums. No hashed payload embeds C, which would create a circular identity.
-After owner authorization for the commit, commit only the generated
-`dist/checksums-v0.6.2.txt` as signed checksum commit C', the direct child of S'.
-The patch source S' already retains `dist/checksums-v0.3.0.txt`,
+After the hosted builds agree, take the exact generated checksum manifest from
+the `release-reproducible` artifact of `release-repro`. After owner authorization,
+create `rel/v0.6.3` from S and add only `dist/checksums-v0.6.3.txt` in signed
+checksum commit C, the direct child of S. This is a local commit before tagging,
+not part of source preparation.
+The patch source S already retains `dist/checksums-v0.3.0.txt`,
 `dist/checksums-v0.3.1.txt` and `dist/checksums-v0.3.2.txt`; those historical files
-are not current-version boundaries and must not change in S'..C'. The published
+are not current-version boundaries and must not change in S..C. The published
 v0.3.3, v0.3.4 and v0.4.0 checksum files remain at their respective C commits
 on rel/v0.3.3, rel/v0.3.4 and rel/v0.4.0, not in this source tree.
-`scripts/verify-release.sh --source` rejects every other S'..C' tree change and
-markers in S' or C'. Rebuild at C' using the source commit's epoch; require equality
+Run `sh scripts/verify-release.sh --check-source FULL_S FULL_C` to reject any
+other S..C tree change or fixture marker. At C, `--source` must return S.
+Rebuild at C using the source commit's epoch; require equality
 with the committed manifest. Never put a candidate manifest into a production checkout.
 
 ## 3. Immutable annotated tag at C
 
-Creating and pushing `v0.6.2` requires explicit owner go-ahead. Verify its peeled
+Creating and pushing `v0.6.3` requires explicit owner go-ahead. Verify its peeled
 full SHA equals C, not S. Do not move or reuse the tag after failure. A changed
 release input needs a new approved release identity and another candidate cycle.
 The tag workflow repeats both builds, compares every byte/digest to C's committed
@@ -295,7 +313,7 @@ manifest and attests the eight payloads plus checksum asset. Candidate workflow
 attestations, if any, cannot substitute for final-tag provenance.
 
 Each tag-inspecting job explicitly fetches
-`refs/tags/v0.6.2:refs/tags/v0.6.2` with `--no-tags --force` after checkout,
+`refs/tags/v0.6.3:refs/tags/v0.6.3` with `--no-tags --force` after checkout,
 then requires an annotated object whose peeled commit equals `GITHUB_SHA`.
 This restores only the runner's local ref, never the protected remote tag.
 Checkout can otherwise replace the annotated tag with a lightweight ref even
@@ -309,9 +327,9 @@ repository, workflow, source C, tag ref and certificate issuer:
 
 ```sh
 gh attestation verify /absolute/path/to/ASSET --repo avhn/secret \
-  --source-digest FULL_C --signer-digest FULL_C --source-ref refs/tags/v0.6.2 \
+  --source-digest FULL_C --signer-digest FULL_C --source-ref refs/tags/v0.6.3 \
   --cert-oidc-issuer https://token.actions.githubusercontent.com \
-  --cert-identity https://github.com/avhn/secret/.github/workflows/release.yml@refs/tags/v0.6.2 \
+  --cert-identity https://github.com/avhn/secret/.github/workflows/release.yml@refs/tags/v0.6.3 \
   --deny-self-hosted-runners --format json
 ```
 
@@ -320,7 +338,7 @@ The exact SAN selects the signer workflow without `--signer-workflow`: gh
 `--signer-workflow` mutually exclusive. `--owner` and `--repo` are also mutually
 exclusive for both verify and download. The verifier pins `--signer-digest FULL_C`
 and the exact certificate SAN
-`https://github.com/avhn/secret/.github/workflows/release.yml@refs/tags/v0.6.2`.
+`https://github.com/avhn/secret/.github/workflows/release.yml@refs/tags/v0.6.3`.
 This is a same-repository workflow, not a reusable workflow; the composite
 attestation action does not become the signer. On a tag push both source and
 signer digests are C, and the source ref is the tag, not the default branch.
@@ -346,7 +364,7 @@ Publishing the verified draft requires another explicit owner go-ahead. The
 workflow deliberately never runs `gh release edit --draft=false`. After approved
 publication, `registry.yml` invokes reusable `plugin.yml` with exact `tag` and
 `commit` inputs. A separately approved recovery can dispatch `plugin.yml` with
-`published=true` at the exact v0.6.2 tag/C and complete tag history. Its native
+`published=true` at the exact v0.6.3 tag/C and complete tag history. Its native
 matrix repeats installation from real public assets without a fixture bypass.
 Unix checkout jobs validate cold/warm cache paths and actual offline provenance
 with the cached executable removed and network attempts witnessed. Standalone
@@ -380,12 +398,12 @@ subprocess smoke as Desktop compatibility evidence. No Windows-on-Arm Desktop
 or Linux Desktop bundle claim follows from CLI asset availability.
 
 `registry.yml` starts only on the repository's published, non-draft,
-non-prerelease v0.6.2 release (or exact tag/C manual recovery). It runs reusable
+non-prerelease v0.6.3 release (or exact tag/C manual recovery). It runs reusable
 public native-install gates before protected `registry-publish` review. That
 separate owner approval authorizes only Registry metadata publication.
 
 The verified publication path is `python3 -I scripts/release_manifest.py
-registry-publish --tag v0.6.2 --commit FULL_AUTHENTICATED_C`. It rechecks the
+registry-publish --tag v0.6.3 --commit FULL_AUTHENTICATED_C`. It rechecks the
 annotated tag and checksum-only S..C boundary; downloads the eighteen public
 assets into fresh directories; verifies all nine attested subjects and committed
 checksums; inspects the bundle; regenerates metadata/checksums and byte-compares
@@ -394,7 +412,7 @@ It then uses `mcp-publisher login github-oidc`, never a stored registry token,
 and publishes that exact downloaded metadata. This is workflow procedure, not
 permission to invoke publication from a development shell.
 
-The name is `io.github.avhn/secret`, package version 0.6.2, stdio only. The MCPB
+The name is `io.github.avhn/secret`, package version 0.6.3, stdio only. The MCPB
 URL is version-pinned and `fileSha256` derives from its final bytes. An identical
 already-active identity/version/packages record is accepted on rerun; conflicts
 fail. A bounded official API check must confirm the exact active record. Failure
@@ -402,7 +420,7 @@ leaves the GitHub release intact and Registry status incomplete. Never replace
 assets, retag, regenerate replacement public bytes or promote defaults to recover.
 Record final evidence outside S/C, then in a later tracking PR.
 
-## M4.1 follow-up, not v0.6.2 publication work
+## M4.1 follow-up, not v0.6.3 publication work
 
 Before any Claude hook activation, sponsors must fund model use and the
 owner must provision the protected `host-hook-tests` environment and applicable
@@ -414,7 +432,7 @@ upgrades need new evidence. Codex stays on Bash regardless of Claude results.
 
 M4.1 stages and tests its separately reviewed release manifests, both Claude `onFailure: "block"`
 entries pointing to `guard-go` and neutral-output/error behavior in
-`internal/hook`. Enable `tests/test-plugin.py --stage m4.1` there, not in the v0.6.2
+`internal/hook`. Enable `tests/test-plugin.py --stage m4.1` there, not in the v0.6.3
 workflow. The harness requires that staged configuration on a disposable hosted
 branch. Changed inputs require new source/candidate/release identity and renewed
 owner approvals, never mutation of the M4 S, C or immutable v0.3.0/v0.3.1/v0.3.2/v0.3.3/v0.3.4/v0.4.0 tags.

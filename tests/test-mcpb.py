@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline MCPB contracts and isolated native smoke. Run with python3 -I.
 
-Requires npm ci --prefix packaging/mcpb --ignore-scripts and Go 1.27.4.
+Requires npm ci --prefix packaging/mcpb --ignore-scripts and Go 1.27.5.
 Synthetic Mach-O/PE fixtures test packaging, not native executable compatibility.
 Only the current host's freshly built Go binary runs; no Desktop or model calls.
 """
@@ -33,7 +33,7 @@ SCRIPT = ROOT / "scripts" / "package_mcpb.py"
 spec = importlib.util.spec_from_file_location("secret_package_mcpb", SCRIPT)
 mcpb = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mcpb)
-VERSION = "0.6.2"
+VERSION = "0.6.3"
 
 
 def thin(arch):
@@ -199,7 +199,7 @@ class BundleTests(unittest.TestCase):
                                  "--out", "output with spaces"], cwd=self.root,
                                 capture_output=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr.decode())
-        bundle = self.root / "output with spaces" / "secret-v0.6.2-desktop.mcpb"
+        bundle = self.root / "output with spaces" / "secret-v0.6.3-desktop.mcpb"
         mcpb.inspect_zip(bundle, self.stage)
 
     def test_wrong_locked_cli_version_fails(self):
@@ -214,7 +214,7 @@ class BundleTests(unittest.TestCase):
         package = json.loads((mcpb.PACKAGING / "package.json").read_text())
         lock = json.loads((mcpb.PACKAGING / "package-lock.json").read_text())
         self.assertEqual(package["devDependencies"], {"@anthropic-ai/mcpb": "2.1.2"})
-        overrides = {"node-forge": "1.4.3", "tmp": "0.2.7", "zod": "3.25.76"}
+        overrides = {"node-forge": "1.4.5", "tmp": "0.2.7", "zod": "3.25.76"}
         self.assertEqual(package["overrides"], overrides)
         for name, version in overrides.items():
             installed = json.loads((mcpb.PACKAGING / "node_modules" / name / "package.json").read_text())
@@ -252,7 +252,9 @@ fs.writeFileSync(name, "synthetic test only", { flag: "wx" });
 fs.unlinkSync(name);
 assert.throws(() => tmp.tmpNameSync({ tmpdir: root, prefix: { toString: () => "../escape" } }));
 '''
-        mcpb.run(["node", "-e", code, mcpb.PACKAGING / "node_modules" / "tmp", self.root], capture_output=True)
+        # tmp returns the physical directory, including for macOS /var aliases.
+        mcpb.run(["node", "-e", code, mcpb.PACKAGING / "node_modules" / "tmp", self.root.resolve()],
+                 capture_output=True)
 
     def reviewed_audit(self):
         findings = {}
@@ -377,7 +379,7 @@ assert.throws(() => tmp.tmpNameSync({ tmpdir: root, prefix: { toString: () => ".
             copied.chmod(0o600)
             setattr(self.args, name, copied)
         second = self.build()
-        self.assertEqual(first.name, "secret-v0.6.2-desktop.mcpb")
+        self.assertEqual(first.name, "secret-v0.6.3-desktop.mcpb")
         self.assertEqual(first.read_bytes(), second.read_bytes())
         mcpb.inspect_zip(first, self.stage)
         with zipfile.ZipFile(first) as archive:
@@ -413,7 +415,7 @@ assert.throws(() => tmp.tmpNameSync({ tmpdir: root, prefix: { toString: () => ".
         self.assertEqual(output.read_bytes(), content)
 
     def test_invalid_versions(self):
-        for version in ("v0.6.2", "0.03.0", "0.3", "0.6.2-rc1", "1.2.3\n", "../../bad", ""):
+        for version in ("v0.6.3", "0.03.0", "0.3", "0.6.3-rc1", "1.2.3\n", "../../bad", ""):
             with self.subTest(version=version), self.assertRaises(ValueError):
                 mcpb.release_version(version)
 
@@ -439,7 +441,7 @@ assert.throws(() => tmp.tmpNameSync({ tmpdir: root, prefix: { toString: () => ".
         with self.assertRaises(ValueError):
             mcpb.regular_bytes(link)
         self.args.out.mkdir()
-        output = self.args.out / "secret-v0.6.2-desktop.mcpb"
+        output = self.args.out / "secret-v0.6.3-desktop.mcpb"
         output.symlink_to(self.root / "absent")
         with self.assertRaisesRegex(ValueError, "replace"):
             self.build()
@@ -554,7 +556,7 @@ assert.throws(() => tmp.tmpNameSync({ tmpdir: root, prefix: { toString: () => ".
             mcpb.inspect_zip(bundle)
 
     def test_cli_missing_inputs_and_conflicting_modes(self):
-        for arguments in (("--version", VERSION), ("--version", "v0.6.2"),
+        for arguments in (("--version", VERSION), ("--version", "v0.6.3"),
                           ("--version", VERSION, "--smoke-binary", "absent", "--out", str(self.root))):
             result = subprocess.run([sys.executable, "-I", str(SCRIPT), *arguments], cwd=ROOT,
                                     capture_output=True, timeout=15)
@@ -577,7 +579,7 @@ class NativeSmokeTests(unittest.TestCase):
         env.update({"HOME": str(home), "USERPROFILE": str(home), "GOCACHE": str(root / "go-cache"),
                     "GOTOOLCHAIN": "local", "CGO_ENABLED": "0", "GOENV": "off", "GOWORK": "off",
                     "GOFLAGS": "", "GOEXPERIMENT": ""})
-        result = subprocess.run(["go", "build", "-trimpath", "-buildvcs=false", "-ldflags=-buildid= -s -w -X main.version=0.6.2",
+        result = subprocess.run(["go", "build", "-trimpath", "-buildvcs=false", "-ldflags=-buildid= -s -w -X main.version=0.6.3",
                                  "-o", str(cls.binary), "./cmd/secret"], env=env, cwd=ROOT,
                                 capture_output=True, text=True, timeout=180)
         if result.returncode:
