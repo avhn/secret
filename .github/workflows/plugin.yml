@@ -244,10 +244,28 @@ jobs:
           mkdir -m 700 "$test_root/tmp" "$test_root/assets"
           printf 'PLUGIN_TEST_ROOT=%s\n' "$test_root" >> "$GITHUB_ENV"
       - name: Install ShellCheck
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: '1'
-          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: '1'
-        run: command -v shellcheck >/dev/null || brew install shellcheck
+        run: |
+          version=v0.12.0
+          case "$RUNNER_ARCH" in
+            X64)
+              arch=x86_64
+              sha256=5d7d970bb3b1f4bbc085bb832931732628969873df9e13678cd0204ab540fc65
+              ;;
+            ARM64)
+              arch=aarch64
+              sha256=c014f7e5f766d68c9ce6f2cd322f8c2b7e531dc7ad7f008b30ec76b6d606a307
+              ;;
+            *) echo "Unsupported runner architecture: $RUNNER_ARCH" >&2; exit 1 ;;
+          esac
+          root="$(mktemp -d "$RUNNER_TEMP/shellcheck.XXXXXX")"
+          mkdir -m 700 "$root/download" "$root/tools"
+          asset="shellcheck-$version.darwin.$arch.tar.gz"
+          archive="$root/download/$asset"
+          curl --fail --location --silent --show-error --retry 3 \
+            "https://github.com/koalaman/shellcheck/releases/download/$version/$asset" -o "$archive"
+          printf '%s  %s\n' "$sha256" "$archive" | shasum -a 256 -c -
+          tar -xzf "$archive" -C "$root/tools" "shellcheck-$version/shellcheck"
+          printf '%s\n' "$root/tools/shellcheck-$version" >> "$GITHUB_PATH"
       - name: Check portable launchers and retained Bash 3.2
         run: |
           sh -n scripts/build-release.sh

@@ -801,6 +801,17 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn('SECRET_REQUIRE_KEYCHAIN=1 /bin/bash tests/test-keychain.sh', ci)
         self.assertIn('BASH_BIN=/bin/bash /bin/bash tests/inventory.sh --check --suite keychain', ci)
 
+    def test_macos_plugin_verifies_pinned_shellcheck_before_extraction(self):
+        job = workflow_jobs("plugin.yml")["plugin-install-macos"]
+        step = workflow_step(job, "Install ShellCheck")
+        self.assertNotIn("brew install shellcheck", step)
+        self.assertRegex(step, r"(?m)^version=v\d+\.\d+\.\d+$")
+        for runner, arch in (("X64", "x86_64"), ("ARM64", "aarch64")):
+            with self.subTest(runner=runner):
+                self.assertRegex(step, rf"{runner}\)\s+arch={arch}\s+sha256=[0-9a-f]{{64}}\s+;;")
+        self.assertLess(step.index("shasum -a 256 -c"), step.index("tar -xzf"))
+        self.assertLess(step.index("tar -xzf"), step.index("$GITHUB_PATH"))
+
     def test_plugin_stage_selection_supports_historical_release_trees(self):
         workflow = (ROOT / ".github/workflows/plugin.yml").read_text()
         selectors = re.findall(r"stage=\"\$\(python3 -I -c '([^']+)'\)\"", workflow)
