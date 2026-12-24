@@ -1,0 +1,60 @@
+{
+ "audit": [
+  "audit",
+  "--format=json",
+  "--directory",
+  "@ROOT@/audit"
+ ],
+ "diff": [
+  "diff",
+  "--format=json",
+  "--env",
+  "dev",
+  "--env",
+  "prod",
+  "app"
+ ],
+ "diff-stores": [
+  "diff",
+  "--format=json",
+  "app",
+  "keychain:compat"
+ ],
+ "doctor": [
+  "doctor",
+  "--format=json",
+  "--path",
+  "@ROOT@/secrets",
+  "--path",
+  "@ROOT@/missing",
+  "--ripgrep-config",
+  "@ROOT@/ripgreprc",
+  "file:@ROOT@/secrets/app.secret",
+  "keychain:compat",
+  "keychain:interrupted",
+  "age:sealed"
+ ],
+ "list": [
+  "list",
+  "--format=json"
+ ],
+ "show": [
+  "show",
+  "--format=json",
+  "app"
+ ],
+ "show-env": [
+  "show",
+  "--format=json",
+  "--env",
+  "prod",
+  "app"
+ ],
+ "show-provider": [
+  "show",
+  "--format=json",
+  "keychain:compat",
+  "pass:compat",
+  "wincred:compat"
+ ]
+}

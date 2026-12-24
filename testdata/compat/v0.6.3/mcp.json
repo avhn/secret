@@ -1,0 +1,3386 @@
+[
+ {
+  "version": "2024-11-05",
+  "requests": [
+   "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2024-11-05\",\"capabilities\":{\"roots\":{\"listChanged\":true}},\"clientInfo\":{\"name\":\"synthetic-client\",\"version\":\"1.0\",\"title\":\"Synthetic\"},\"_meta\":{\"synthetic\":true}}}",
+   "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\",\"params\":{}}",
+   "{\"jsonrpc\":\"2.0\",\"id\":\"synthetic-ping_1\",\"method\":\"ping\"}",
+   "{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"ping\",\"params\":{}}",
+   "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/list\",\"params\":{}}",
+   "{\"id\":4,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{},\"name\":\"list\"}}",
+   "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\",\"params\":{\"name\":\"list\"}}",
+   "{\"id\":6,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{\"reference\":\"file:@ROOT@/secrets/app.secret\"},\"name\":\"show\"}}",
+   "{\"id\":7,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{\"reference\":\"keychain:compat\",\"selectors\":{\"env\":\"prod\",\"region\":\"eu\"}},\"name\":\"show\"}}",
+   "{\"id\":8,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{\"left\":\"file:@ROOT@/secrets/app.secret\",\"right\":\"keychain:compat\"},\"name\":\"diff\"}}",
+   "{\"id\":9,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{\"left\":\"file:@ROOT@/secrets/app.secret\",\"left_selectors\":{\"env\":\"dev\"},\"right\":\"file:@ROOT@/secrets/app.secret\",\"right_selectors\":{\"env\":\"prod\"}},\"name\":\"diff\"}}",
+   "{\"id\":10,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{},\"name\":\"health\"}}",
+   "{\"id\":11,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{\"reference\":\"keychain:interrupted\"},\"name\":\"show\"}}",
+   "{\"id\":9007199254740991,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{},\"name\":\"stash\"}}",
+   "{\"jsonrpc\":\"2.0\",\"id\":13,\"method\":\"resources/list\"}"
+  ],
+  "answers": [
+   {
+    "id": 1,
+    "result": {
+     "capabilities": {
+      "tools": {}
+     },
+     "protocolVersion": "2024-11-05",
+     "serverInfo": {
+      "name": "secret-metadata"
+     }
+    }
+   },
+   {
+    "id": "synthetic-ping_1",
+    "result": {}
+   },
+   {
+    "id": 0,
+    "result": {}
+   },
+   {
+    "id": 3,
+    "result": {
+     "tools": [
+      {
+       "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true
+       },
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+       },
+       "name": "list"
+      },
+      {
+       "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true
+       },
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "reference": {
+          "type": "string"
+         },
+         "selectors": {
+          "additionalProperties": {
+           "type": "string"
+          },
+          "type": "object"
+         }
+        },
+        "required": [
+         "reference"
+        ],
+        "type": "object"
+       },
+       "name": "show"
+      },
+      {
+       "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true
+       },
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "left": {
+          "type": "string"
+         },
+         "left_selectors": {
+          "additionalProperties": {
+           "type": "string"
+          },
+          "type": "object"
+         },
+         "right": {
+          "type": "string"
+         },
+         "right_selectors": {
+          "additionalProperties": {
+           "type": "string"
+          },
+          "type": "object"
+         }
+        },
+        "required": [
+         "left",
+         "right"
+        ],
+        "type": "object"
+       },
+       "name": "diff"
+      },
+      {
+       "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true
+       },
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+       },
+       "name": "health"
+      }
+     ]
+    }
+   },
+   {
+    "content": {
+     "stores": [
+      {
+       "backend": "file",
+       "records": [
+        {
+         "key": "PLAIN",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "EXPORTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "INDENTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "SINGLE",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DOUBLE",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "CRLF",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "EMPTY",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DUP",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DUP",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "PLAIN",
+         "labels": {
+          "env": "prod"
+         },
+         "present": true
+        },
+        {
+         "key": "REGIONAL",
+         "labels": {
+          "env": "prod",
+          "region": "eu-1.a"
+         },
+         "present": true
+        },
+        {
+         "key": "AFTER",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "STASHED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "QUOTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "TOKEN",
+         "labels": {
+          "env": "dev"
+         },
+         "present": true
+        }
+       ],
+       "reference": "file:@ROOT@/secrets/app.secret"
+      },
+      {
+       "backend": "keychain",
+       "records": [
+        {
+         "account": "11111111111111111111111111111111",
+         "key": "PLAIN",
+         "labels": {},
+         "present": true
+        },
+        {
+         "account": "1111111111111111111111111111111a",
+         "key": "TOKEN",
+         "labels": {
+          "env": "prod",
+          "region": "eu"
+         },
+         "present": true
+        }
+       ],
+       "reference": "keychain:compat"
+      }
+     ],
+     "version": 1
+    },
+    "id": 4
+   },
+   {
+    "content": {
+     "stores": [
+      {
+       "backend": "file",
+       "records": [
+        {
+         "key": "PLAIN",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "EXPORTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "INDENTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "SINGLE",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DOUBLE",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "CRLF",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "EMPTY",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DUP",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DUP",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "PLAIN",
+         "labels": {
+          "env": "prod"
+         },
+         "present": true
+        },
+        {
+         "key": "REGIONAL",
+         "labels": {
+          "env": "prod",
+          "region": "eu-1.a"
+         },
+         "present": true
+        },
+        {
+         "key": "AFTER",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "STASHED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "QUOTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "TOKEN",
+         "labels": {
+          "env": "dev"
+         },
+         "present": true
+        }
+       ],
+       "reference": "file:@ROOT@/secrets/app.secret"
+      },
+      {
+       "backend": "keychain",
+       "records": [
+        {
+         "account": "11111111111111111111111111111111",
+         "key": "PLAIN",
+         "labels": {},
+         "present": true
+        },
+        {
+         "account": "1111111111111111111111111111111a",
+         "key": "TOKEN",
+         "labels": {
+          "env": "prod",
+          "region": "eu"
+         },
+         "present": true
+        }
+       ],
+       "reference": "keychain:compat"
+      }
+     ],
+     "version": 1
+    },
+    "id": 5
+   },
+   {
+    "content": {
+     "stores": [
+      {
+       "backend": "file",
+       "records": [
+        {
+         "key": "PLAIN",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "EXPORTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "INDENTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "SINGLE",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DOUBLE",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "CRLF",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "EMPTY",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DUP",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DUP",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "PLAIN",
+         "labels": {
+          "env": "prod"
+         },
+         "present": true
+        },
+        {
+         "key": "REGIONAL",
+         "labels": {
+          "env": "prod",
+          "region": "eu-1.a"
+         },
+         "present": true
+        },
+        {
+         "key": "AFTER",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "STASHED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "QUOTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "TOKEN",
+         "labels": {
+          "env": "dev"
+         },
+         "present": true
+        }
+       ],
+       "reference": "file:@ROOT@/secrets/app.secret"
+      }
+     ],
+     "version": 1
+    },
+    "id": 6
+   },
+   {
+    "content": {
+     "stores": [
+      {
+       "backend": "keychain",
+       "records": [
+        {
+         "account": "11111111111111111111111111111111",
+         "key": "PLAIN",
+         "labels": {},
+         "present": true
+        },
+        {
+         "account": "1111111111111111111111111111111a",
+         "key": "TOKEN",
+         "labels": {
+          "env": "prod",
+          "region": "eu"
+         },
+         "present": true
+        }
+       ],
+       "reference": "keychain:compat"
+      }
+     ],
+     "version": 1
+    },
+    "id": 7
+   },
+   {
+    "content": {
+     "left": {
+      "backend": "file",
+      "reference": "file:@ROOT@/secrets/app.secret",
+      "selectors": {}
+     },
+     "records": [
+      {
+       "key": "PLAIN",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "EXPORTED",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "INDENTED",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "SINGLE",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "DOUBLE",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "CRLF",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "EMPTY",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "DUP",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "REGIONAL",
+       "left": {
+        "labels": {},
+        "present": false
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "AFTER",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "STASHED",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "QUOTED",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "TOKEN",
+       "left": {
+        "labels": {},
+        "present": false
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      }
+     ],
+     "right": {
+      "backend": "keychain",
+      "reference": "keychain:compat",
+      "selectors": {}
+     },
+     "version": 1
+    },
+    "id": 8
+   },
+   {
+    "content": {
+     "left": {
+      "backend": "file",
+      "reference": "file:@ROOT@/secrets/app.secret",
+      "selectors": {
+       "env": "dev"
+      }
+     },
+     "records": [
+      {
+       "key": "PLAIN",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {
+         "env": "prod"
+        },
+        "present": true
+       }
+      },
+      {
+       "key": "EXPORTED",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "INDENTED",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "SINGLE",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "DOUBLE",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "CRLF",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "EMPTY",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "DUP",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "REGIONAL",
+       "left": {
+        "labels": {},
+        "present": false
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "AFTER",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "STASHED",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "QUOTED",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "TOKEN",
+       "left": {
+        "labels": {
+         "env": "dev"
+        },
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      }
+     ],
+     "right": {
+      "backend": "file",
+      "reference": "file:@ROOT@/secrets/app.secret",
+      "selectors": {
+       "env": "prod"
+      }
+     },
+     "version": 1
+    },
+    "id": 9
+   },
+   {
+    "content": {
+     "status": "ready",
+     "stores": 2,
+     "version": 1
+    },
+    "id": 10
+   },
+   {
+    "id": 11,
+    "refused": true
+   },
+   {
+    "id": 9007199254740991,
+    "refused": true
+   },
+   {
+    "id": 13,
+    "refused": true
+   }
+  ]
+ },
+ {
+  "version": "2025-03-26",
+  "requests": [
+   "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-03-26\",\"capabilities\":{\"roots\":{\"listChanged\":true}},\"clientInfo\":{\"name\":\"synthetic-client\",\"version\":\"1.0\",\"title\":\"Synthetic\"},\"_meta\":{\"synthetic\":true}}}",
+   "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\",\"params\":{}}",
+   "{\"jsonrpc\":\"2.0\",\"id\":\"synthetic-ping_1\",\"method\":\"ping\"}",
+   "{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"ping\",\"params\":{}}",
+   "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/list\",\"params\":{}}",
+   "{\"id\":4,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{},\"name\":\"list\"}}",
+   "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\",\"params\":{\"name\":\"list\"}}",
+   "{\"id\":6,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{\"reference\":\"file:@ROOT@/secrets/app.secret\"},\"name\":\"show\"}}",
+   "{\"id\":7,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{\"reference\":\"keychain:compat\",\"selectors\":{\"env\":\"prod\",\"region\":\"eu\"}},\"name\":\"show\"}}",
+   "{\"id\":8,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{\"left\":\"file:@ROOT@/secrets/app.secret\",\"right\":\"keychain:compat\"},\"name\":\"diff\"}}",
+   "{\"id\":9,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{\"left\":\"file:@ROOT@/secrets/app.secret\",\"left_selectors\":{\"env\":\"dev\"},\"right\":\"file:@ROOT@/secrets/app.secret\",\"right_selectors\":{\"env\":\"prod\"}},\"name\":\"diff\"}}",
+   "{\"id\":10,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{},\"name\":\"health\"}}",
+   "{\"id\":11,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{\"reference\":\"keychain:interrupted\"},\"name\":\"show\"}}",
+   "{\"id\":9007199254740991,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{},\"name\":\"stash\"}}",
+   "{\"jsonrpc\":\"2.0\",\"id\":13,\"method\":\"resources/list\"}"
+  ],
+  "answers": [
+   {
+    "id": 1,
+    "result": {
+     "capabilities": {
+      "tools": {}
+     },
+     "protocolVersion": "2025-03-26",
+     "serverInfo": {
+      "name": "secret-metadata"
+     }
+    }
+   },
+   {
+    "id": "synthetic-ping_1",
+    "result": {}
+   },
+   {
+    "id": 0,
+    "result": {}
+   },
+   {
+    "id": 3,
+    "result": {
+     "tools": [
+      {
+       "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true
+       },
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+       },
+       "name": "list"
+      },
+      {
+       "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true
+       },
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "reference": {
+          "type": "string"
+         },
+         "selectors": {
+          "additionalProperties": {
+           "type": "string"
+          },
+          "type": "object"
+         }
+        },
+        "required": [
+         "reference"
+        ],
+        "type": "object"
+       },
+       "name": "show"
+      },
+      {
+       "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true
+       },
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "left": {
+          "type": "string"
+         },
+         "left_selectors": {
+          "additionalProperties": {
+           "type": "string"
+          },
+          "type": "object"
+         },
+         "right": {
+          "type": "string"
+         },
+         "right_selectors": {
+          "additionalProperties": {
+           "type": "string"
+          },
+          "type": "object"
+         }
+        },
+        "required": [
+         "left",
+         "right"
+        ],
+        "type": "object"
+       },
+       "name": "diff"
+      },
+      {
+       "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true
+       },
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+       },
+       "name": "health"
+      }
+     ]
+    }
+   },
+   {
+    "content": {
+     "stores": [
+      {
+       "backend": "file",
+       "records": [
+        {
+         "key": "PLAIN",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "EXPORTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "INDENTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "SINGLE",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DOUBLE",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "CRLF",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "EMPTY",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DUP",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DUP",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "PLAIN",
+         "labels": {
+          "env": "prod"
+         },
+         "present": true
+        },
+        {
+         "key": "REGIONAL",
+         "labels": {
+          "env": "prod",
+          "region": "eu-1.a"
+         },
+         "present": true
+        },
+        {
+         "key": "AFTER",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "STASHED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "QUOTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "TOKEN",
+         "labels": {
+          "env": "dev"
+         },
+         "present": true
+        }
+       ],
+       "reference": "file:@ROOT@/secrets/app.secret"
+      },
+      {
+       "backend": "keychain",
+       "records": [
+        {
+         "account": "11111111111111111111111111111111",
+         "key": "PLAIN",
+         "labels": {},
+         "present": true
+        },
+        {
+         "account": "1111111111111111111111111111111a",
+         "key": "TOKEN",
+         "labels": {
+          "env": "prod",
+          "region": "eu"
+         },
+         "present": true
+        }
+       ],
+       "reference": "keychain:compat"
+      }
+     ],
+     "version": 1
+    },
+    "id": 4
+   },
+   {
+    "content": {
+     "stores": [
+      {
+       "backend": "file",
+       "records": [
+        {
+         "key": "PLAIN",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "EXPORTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "INDENTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "SINGLE",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DOUBLE",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "CRLF",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "EMPTY",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DUP",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DUP",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "PLAIN",
+         "labels": {
+          "env": "prod"
+         },
+         "present": true
+        },
+        {
+         "key": "REGIONAL",
+         "labels": {
+          "env": "prod",
+          "region": "eu-1.a"
+         },
+         "present": true
+        },
+        {
+         "key": "AFTER",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "STASHED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "QUOTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "TOKEN",
+         "labels": {
+          "env": "dev"
+         },
+         "present": true
+        }
+       ],
+       "reference": "file:@ROOT@/secrets/app.secret"
+      },
+      {
+       "backend": "keychain",
+       "records": [
+        {
+         "account": "11111111111111111111111111111111",
+         "key": "PLAIN",
+         "labels": {},
+         "present": true
+        },
+        {
+         "account": "1111111111111111111111111111111a",
+         "key": "TOKEN",
+         "labels": {
+          "env": "prod",
+          "region": "eu"
+         },
+         "present": true
+        }
+       ],
+       "reference": "keychain:compat"
+      }
+     ],
+     "version": 1
+    },
+    "id": 5
+   },
+   {
+    "content": {
+     "stores": [
+      {
+       "backend": "file",
+       "records": [
+        {
+         "key": "PLAIN",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "EXPORTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "INDENTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "SINGLE",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DOUBLE",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "CRLF",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "EMPTY",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DUP",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DUP",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "PLAIN",
+         "labels": {
+          "env": "prod"
+         },
+         "present": true
+        },
+        {
+         "key": "REGIONAL",
+         "labels": {
+          "env": "prod",
+          "region": "eu-1.a"
+         },
+         "present": true
+        },
+        {
+         "key": "AFTER",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "STASHED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "QUOTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "TOKEN",
+         "labels": {
+          "env": "dev"
+         },
+         "present": true
+        }
+       ],
+       "reference": "file:@ROOT@/secrets/app.secret"
+      }
+     ],
+     "version": 1
+    },
+    "id": 6
+   },
+   {
+    "content": {
+     "stores": [
+      {
+       "backend": "keychain",
+       "records": [
+        {
+         "account": "11111111111111111111111111111111",
+         "key": "PLAIN",
+         "labels": {},
+         "present": true
+        },
+        {
+         "account": "1111111111111111111111111111111a",
+         "key": "TOKEN",
+         "labels": {
+          "env": "prod",
+          "region": "eu"
+         },
+         "present": true
+        }
+       ],
+       "reference": "keychain:compat"
+      }
+     ],
+     "version": 1
+    },
+    "id": 7
+   },
+   {
+    "content": {
+     "left": {
+      "backend": "file",
+      "reference": "file:@ROOT@/secrets/app.secret",
+      "selectors": {}
+     },
+     "records": [
+      {
+       "key": "PLAIN",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "EXPORTED",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "INDENTED",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "SINGLE",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "DOUBLE",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "CRLF",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "EMPTY",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "DUP",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "REGIONAL",
+       "left": {
+        "labels": {},
+        "present": false
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "AFTER",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "STASHED",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "QUOTED",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "TOKEN",
+       "left": {
+        "labels": {},
+        "present": false
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      }
+     ],
+     "right": {
+      "backend": "keychain",
+      "reference": "keychain:compat",
+      "selectors": {}
+     },
+     "version": 1
+    },
+    "id": 8
+   },
+   {
+    "content": {
+     "left": {
+      "backend": "file",
+      "reference": "file:@ROOT@/secrets/app.secret",
+      "selectors": {
+       "env": "dev"
+      }
+     },
+     "records": [
+      {
+       "key": "PLAIN",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {
+         "env": "prod"
+        },
+        "present": true
+       }
+      },
+      {
+       "key": "EXPORTED",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "INDENTED",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "SINGLE",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "DOUBLE",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "CRLF",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "EMPTY",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "DUP",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "REGIONAL",
+       "left": {
+        "labels": {},
+        "present": false
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "AFTER",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "STASHED",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "QUOTED",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "TOKEN",
+       "left": {
+        "labels": {
+         "env": "dev"
+        },
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      }
+     ],
+     "right": {
+      "backend": "file",
+      "reference": "file:@ROOT@/secrets/app.secret",
+      "selectors": {
+       "env": "prod"
+      }
+     },
+     "version": 1
+    },
+    "id": 9
+   },
+   {
+    "content": {
+     "status": "ready",
+     "stores": 2,
+     "version": 1
+    },
+    "id": 10
+   },
+   {
+    "id": 11,
+    "refused": true
+   },
+   {
+    "id": 9007199254740991,
+    "refused": true
+   },
+   {
+    "id": 13,
+    "refused": true
+   }
+  ]
+ },
+ {
+  "version": "2025-06-18",
+  "requests": [
+   "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{\"roots\":{\"listChanged\":true}},\"clientInfo\":{\"name\":\"synthetic-client\",\"version\":\"1.0\",\"title\":\"Synthetic\"},\"_meta\":{\"synthetic\":true}}}",
+   "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\",\"params\":{}}",
+   "{\"jsonrpc\":\"2.0\",\"id\":\"synthetic-ping_1\",\"method\":\"ping\"}",
+   "{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"ping\",\"params\":{}}",
+   "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/list\",\"params\":{}}",
+   "{\"id\":4,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{},\"name\":\"list\"}}",
+   "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\",\"params\":{\"name\":\"list\"}}",
+   "{\"id\":6,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{\"reference\":\"file:@ROOT@/secrets/app.secret\"},\"name\":\"show\"}}",
+   "{\"id\":7,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{\"reference\":\"keychain:compat\",\"selectors\":{\"env\":\"prod\",\"region\":\"eu\"}},\"name\":\"show\"}}",
+   "{\"id\":8,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{\"left\":\"file:@ROOT@/secrets/app.secret\",\"right\":\"keychain:compat\"},\"name\":\"diff\"}}",
+   "{\"id\":9,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{\"left\":\"file:@ROOT@/secrets/app.secret\",\"left_selectors\":{\"env\":\"dev\"},\"right\":\"file:@ROOT@/secrets/app.secret\",\"right_selectors\":{\"env\":\"prod\"}},\"name\":\"diff\"}}",
+   "{\"id\":10,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{},\"name\":\"health\"}}",
+   "{\"id\":11,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{\"reference\":\"keychain:interrupted\"},\"name\":\"show\"}}",
+   "{\"id\":9007199254740991,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{},\"name\":\"stash\"}}",
+   "{\"jsonrpc\":\"2.0\",\"id\":13,\"method\":\"resources/list\"}"
+  ],
+  "answers": [
+   {
+    "id": 1,
+    "result": {
+     "capabilities": {
+      "tools": {}
+     },
+     "protocolVersion": "2025-06-18",
+     "serverInfo": {
+      "name": "secret-metadata"
+     }
+    }
+   },
+   {
+    "id": "synthetic-ping_1",
+    "result": {}
+   },
+   {
+    "id": 0,
+    "result": {}
+   },
+   {
+    "id": 3,
+    "result": {
+     "tools": [
+      {
+       "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true
+       },
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+       },
+       "name": "list"
+      },
+      {
+       "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true
+       },
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "reference": {
+          "type": "string"
+         },
+         "selectors": {
+          "additionalProperties": {
+           "type": "string"
+          },
+          "type": "object"
+         }
+        },
+        "required": [
+         "reference"
+        ],
+        "type": "object"
+       },
+       "name": "show"
+      },
+      {
+       "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true
+       },
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "left": {
+          "type": "string"
+         },
+         "left_selectors": {
+          "additionalProperties": {
+           "type": "string"
+          },
+          "type": "object"
+         },
+         "right": {
+          "type": "string"
+         },
+         "right_selectors": {
+          "additionalProperties": {
+           "type": "string"
+          },
+          "type": "object"
+         }
+        },
+        "required": [
+         "left",
+         "right"
+        ],
+        "type": "object"
+       },
+       "name": "diff"
+      },
+      {
+       "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true
+       },
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+       },
+       "name": "health"
+      }
+     ]
+    }
+   },
+   {
+    "content": {
+     "stores": [
+      {
+       "backend": "file",
+       "records": [
+        {
+         "key": "PLAIN",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "EXPORTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "INDENTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "SINGLE",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DOUBLE",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "CRLF",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "EMPTY",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DUP",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DUP",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "PLAIN",
+         "labels": {
+          "env": "prod"
+         },
+         "present": true
+        },
+        {
+         "key": "REGIONAL",
+         "labels": {
+          "env": "prod",
+          "region": "eu-1.a"
+         },
+         "present": true
+        },
+        {
+         "key": "AFTER",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "STASHED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "QUOTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "TOKEN",
+         "labels": {
+          "env": "dev"
+         },
+         "present": true
+        }
+       ],
+       "reference": "file:@ROOT@/secrets/app.secret"
+      },
+      {
+       "backend": "keychain",
+       "records": [
+        {
+         "account": "11111111111111111111111111111111",
+         "key": "PLAIN",
+         "labels": {},
+         "present": true
+        },
+        {
+         "account": "1111111111111111111111111111111a",
+         "key": "TOKEN",
+         "labels": {
+          "env": "prod",
+          "region": "eu"
+         },
+         "present": true
+        }
+       ],
+       "reference": "keychain:compat"
+      }
+     ],
+     "version": 1
+    },
+    "id": 4
+   },
+   {
+    "content": {
+     "stores": [
+      {
+       "backend": "file",
+       "records": [
+        {
+         "key": "PLAIN",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "EXPORTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "INDENTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "SINGLE",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DOUBLE",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "CRLF",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "EMPTY",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DUP",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DUP",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "PLAIN",
+         "labels": {
+          "env": "prod"
+         },
+         "present": true
+        },
+        {
+         "key": "REGIONAL",
+         "labels": {
+          "env": "prod",
+          "region": "eu-1.a"
+         },
+         "present": true
+        },
+        {
+         "key": "AFTER",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "STASHED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "QUOTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "TOKEN",
+         "labels": {
+          "env": "dev"
+         },
+         "present": true
+        }
+       ],
+       "reference": "file:@ROOT@/secrets/app.secret"
+      },
+      {
+       "backend": "keychain",
+       "records": [
+        {
+         "account": "11111111111111111111111111111111",
+         "key": "PLAIN",
+         "labels": {},
+         "present": true
+        },
+        {
+         "account": "1111111111111111111111111111111a",
+         "key": "TOKEN",
+         "labels": {
+          "env": "prod",
+          "region": "eu"
+         },
+         "present": true
+        }
+       ],
+       "reference": "keychain:compat"
+      }
+     ],
+     "version": 1
+    },
+    "id": 5
+   },
+   {
+    "content": {
+     "stores": [
+      {
+       "backend": "file",
+       "records": [
+        {
+         "key": "PLAIN",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "EXPORTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "INDENTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "SINGLE",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DOUBLE",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "CRLF",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "EMPTY",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DUP",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DUP",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "PLAIN",
+         "labels": {
+          "env": "prod"
+         },
+         "present": true
+        },
+        {
+         "key": "REGIONAL",
+         "labels": {
+          "env": "prod",
+          "region": "eu-1.a"
+         },
+         "present": true
+        },
+        {
+         "key": "AFTER",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "STASHED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "QUOTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "TOKEN",
+         "labels": {
+          "env": "dev"
+         },
+         "present": true
+        }
+       ],
+       "reference": "file:@ROOT@/secrets/app.secret"
+      }
+     ],
+     "version": 1
+    },
+    "id": 6
+   },
+   {
+    "content": {
+     "stores": [
+      {
+       "backend": "keychain",
+       "records": [
+        {
+         "account": "11111111111111111111111111111111",
+         "key": "PLAIN",
+         "labels": {},
+         "present": true
+        },
+        {
+         "account": "1111111111111111111111111111111a",
+         "key": "TOKEN",
+         "labels": {
+          "env": "prod",
+          "region": "eu"
+         },
+         "present": true
+        }
+       ],
+       "reference": "keychain:compat"
+      }
+     ],
+     "version": 1
+    },
+    "id": 7
+   },
+   {
+    "content": {
+     "left": {
+      "backend": "file",
+      "reference": "file:@ROOT@/secrets/app.secret",
+      "selectors": {}
+     },
+     "records": [
+      {
+       "key": "PLAIN",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "EXPORTED",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "INDENTED",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "SINGLE",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "DOUBLE",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "CRLF",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "EMPTY",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "DUP",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "REGIONAL",
+       "left": {
+        "labels": {},
+        "present": false
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "AFTER",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "STASHED",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "QUOTED",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "TOKEN",
+       "left": {
+        "labels": {},
+        "present": false
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      }
+     ],
+     "right": {
+      "backend": "keychain",
+      "reference": "keychain:compat",
+      "selectors": {}
+     },
+     "version": 1
+    },
+    "id": 8
+   },
+   {
+    "content": {
+     "left": {
+      "backend": "file",
+      "reference": "file:@ROOT@/secrets/app.secret",
+      "selectors": {
+       "env": "dev"
+      }
+     },
+     "records": [
+      {
+       "key": "PLAIN",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {
+         "env": "prod"
+        },
+        "present": true
+       }
+      },
+      {
+       "key": "EXPORTED",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "INDENTED",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "SINGLE",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "DOUBLE",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "CRLF",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "EMPTY",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "DUP",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "REGIONAL",
+       "left": {
+        "labels": {},
+        "present": false
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "AFTER",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "STASHED",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "QUOTED",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "TOKEN",
+       "left": {
+        "labels": {
+         "env": "dev"
+        },
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      }
+     ],
+     "right": {
+      "backend": "file",
+      "reference": "file:@ROOT@/secrets/app.secret",
+      "selectors": {
+       "env": "prod"
+      }
+     },
+     "version": 1
+    },
+    "id": 9
+   },
+   {
+    "content": {
+     "status": "ready",
+     "stores": 2,
+     "version": 1
+    },
+    "id": 10
+   },
+   {
+    "id": 11,
+    "refused": true
+   },
+   {
+    "id": 9007199254740991,
+    "refused": true
+   },
+   {
+    "id": 13,
+    "refused": true
+   }
+  ]
+ },
+ {
+  "version": "2025-11-25",
+  "requests": [
+   "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\",\"capabilities\":{\"roots\":{\"listChanged\":true}},\"clientInfo\":{\"name\":\"synthetic-client\",\"version\":\"1.0\",\"title\":\"Synthetic\"},\"_meta\":{\"synthetic\":true}}}",
+   "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\",\"params\":{}}",
+   "{\"jsonrpc\":\"2.0\",\"id\":\"synthetic-ping_1\",\"method\":\"ping\"}",
+   "{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"ping\",\"params\":{}}",
+   "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/list\",\"params\":{}}",
+   "{\"id\":4,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{},\"name\":\"list\"}}",
+   "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\",\"params\":{\"name\":\"list\"}}",
+   "{\"id\":6,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{\"reference\":\"file:@ROOT@/secrets/app.secret\"},\"name\":\"show\"}}",
+   "{\"id\":7,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{\"reference\":\"keychain:compat\",\"selectors\":{\"env\":\"prod\",\"region\":\"eu\"}},\"name\":\"show\"}}",
+   "{\"id\":8,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{\"left\":\"file:@ROOT@/secrets/app.secret\",\"right\":\"keychain:compat\"},\"name\":\"diff\"}}",
+   "{\"id\":9,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{\"left\":\"file:@ROOT@/secrets/app.secret\",\"left_selectors\":{\"env\":\"dev\"},\"right\":\"file:@ROOT@/secrets/app.secret\",\"right_selectors\":{\"env\":\"prod\"}},\"name\":\"diff\"}}",
+   "{\"id\":10,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{},\"name\":\"health\"}}",
+   "{\"id\":11,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{\"reference\":\"keychain:interrupted\"},\"name\":\"show\"}}",
+   "{\"id\":9007199254740991,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{},\"name\":\"stash\"}}",
+   "{\"jsonrpc\":\"2.0\",\"id\":13,\"method\":\"resources/list\"}"
+  ],
+  "answers": [
+   {
+    "id": 1,
+    "result": {
+     "capabilities": {
+      "tools": {}
+     },
+     "protocolVersion": "2025-06-18",
+     "serverInfo": {
+      "name": "secret-metadata"
+     }
+    }
+   },
+   {
+    "id": "synthetic-ping_1",
+    "result": {}
+   },
+   {
+    "id": 0,
+    "result": {}
+   },
+   {
+    "id": 3,
+    "result": {
+     "tools": [
+      {
+       "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true
+       },
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+       },
+       "name": "list"
+      },
+      {
+       "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true
+       },
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "reference": {
+          "type": "string"
+         },
+         "selectors": {
+          "additionalProperties": {
+           "type": "string"
+          },
+          "type": "object"
+         }
+        },
+        "required": [
+         "reference"
+        ],
+        "type": "object"
+       },
+       "name": "show"
+      },
+      {
+       "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true
+       },
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "left": {
+          "type": "string"
+         },
+         "left_selectors": {
+          "additionalProperties": {
+           "type": "string"
+          },
+          "type": "object"
+         },
+         "right": {
+          "type": "string"
+         },
+         "right_selectors": {
+          "additionalProperties": {
+           "type": "string"
+          },
+          "type": "object"
+         }
+        },
+        "required": [
+         "left",
+         "right"
+        ],
+        "type": "object"
+       },
+       "name": "diff"
+      },
+      {
+       "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true
+       },
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+       },
+       "name": "health"
+      }
+     ]
+    }
+   },
+   {
+    "content": {
+     "stores": [
+      {
+       "backend": "file",
+       "records": [
+        {
+         "key": "PLAIN",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "EXPORTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "INDENTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "SINGLE",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DOUBLE",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "CRLF",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "EMPTY",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DUP",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DUP",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "PLAIN",
+         "labels": {
+          "env": "prod"
+         },
+         "present": true
+        },
+        {
+         "key": "REGIONAL",
+         "labels": {
+          "env": "prod",
+          "region": "eu-1.a"
+         },
+         "present": true
+        },
+        {
+         "key": "AFTER",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "STASHED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "QUOTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "TOKEN",
+         "labels": {
+          "env": "dev"
+         },
+         "present": true
+        }
+       ],
+       "reference": "file:@ROOT@/secrets/app.secret"
+      },
+      {
+       "backend": "keychain",
+       "records": [
+        {
+         "account": "11111111111111111111111111111111",
+         "key": "PLAIN",
+         "labels": {},
+         "present": true
+        },
+        {
+         "account": "1111111111111111111111111111111a",
+         "key": "TOKEN",
+         "labels": {
+          "env": "prod",
+          "region": "eu"
+         },
+         "present": true
+        }
+       ],
+       "reference": "keychain:compat"
+      }
+     ],
+     "version": 1
+    },
+    "id": 4
+   },
+   {
+    "content": {
+     "stores": [
+      {
+       "backend": "file",
+       "records": [
+        {
+         "key": "PLAIN",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "EXPORTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "INDENTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "SINGLE",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DOUBLE",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "CRLF",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "EMPTY",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DUP",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DUP",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "PLAIN",
+         "labels": {
+          "env": "prod"
+         },
+         "present": true
+        },
+        {
+         "key": "REGIONAL",
+         "labels": {
+          "env": "prod",
+          "region": "eu-1.a"
+         },
+         "present": true
+        },
+        {
+         "key": "AFTER",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "STASHED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "QUOTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "TOKEN",
+         "labels": {
+          "env": "dev"
+         },
+         "present": true
+        }
+       ],
+       "reference": "file:@ROOT@/secrets/app.secret"
+      },
+      {
+       "backend": "keychain",
+       "records": [
+        {
+         "account": "11111111111111111111111111111111",
+         "key": "PLAIN",
+         "labels": {},
+         "present": true
+        },
+        {
+         "account": "1111111111111111111111111111111a",
+         "key": "TOKEN",
+         "labels": {
+          "env": "prod",
+          "region": "eu"
+         },
+         "present": true
+        }
+       ],
+       "reference": "keychain:compat"
+      }
+     ],
+     "version": 1
+    },
+    "id": 5
+   },
+   {
+    "content": {
+     "stores": [
+      {
+       "backend": "file",
+       "records": [
+        {
+         "key": "PLAIN",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "EXPORTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "INDENTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "SINGLE",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DOUBLE",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "CRLF",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "EMPTY",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DUP",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "DUP",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "PLAIN",
+         "labels": {
+          "env": "prod"
+         },
+         "present": true
+        },
+        {
+         "key": "REGIONAL",
+         "labels": {
+          "env": "prod",
+          "region": "eu-1.a"
+         },
+         "present": true
+        },
+        {
+         "key": "AFTER",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "STASHED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "QUOTED",
+         "labels": {},
+         "present": true
+        },
+        {
+         "key": "TOKEN",
+         "labels": {
+          "env": "dev"
+         },
+         "present": true
+        }
+       ],
+       "reference": "file:@ROOT@/secrets/app.secret"
+      }
+     ],
+     "version": 1
+    },
+    "id": 6
+   },
+   {
+    "content": {
+     "stores": [
+      {
+       "backend": "keychain",
+       "records": [
+        {
+         "account": "11111111111111111111111111111111",
+         "key": "PLAIN",
+         "labels": {},
+         "present": true
+        },
+        {
+         "account": "1111111111111111111111111111111a",
+         "key": "TOKEN",
+         "labels": {
+          "env": "prod",
+          "region": "eu"
+         },
+         "present": true
+        }
+       ],
+       "reference": "keychain:compat"
+      }
+     ],
+     "version": 1
+    },
+    "id": 7
+   },
+   {
+    "content": {
+     "left": {
+      "backend": "file",
+      "reference": "file:@ROOT@/secrets/app.secret",
+      "selectors": {}
+     },
+     "records": [
+      {
+       "key": "PLAIN",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "EXPORTED",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "INDENTED",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "SINGLE",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "DOUBLE",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "CRLF",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "EMPTY",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "DUP",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "REGIONAL",
+       "left": {
+        "labels": {},
+        "present": false
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "AFTER",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "STASHED",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "QUOTED",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "TOKEN",
+       "left": {
+        "labels": {},
+        "present": false
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      }
+     ],
+     "right": {
+      "backend": "keychain",
+      "reference": "keychain:compat",
+      "selectors": {}
+     },
+     "version": 1
+    },
+    "id": 8
+   },
+   {
+    "content": {
+     "left": {
+      "backend": "file",
+      "reference": "file:@ROOT@/secrets/app.secret",
+      "selectors": {
+       "env": "dev"
+      }
+     },
+     "records": [
+      {
+       "key": "PLAIN",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {
+         "env": "prod"
+        },
+        "present": true
+       }
+      },
+      {
+       "key": "EXPORTED",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "INDENTED",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "SINGLE",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "DOUBLE",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "CRLF",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "EMPTY",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "DUP",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "REGIONAL",
+       "left": {
+        "labels": {},
+        "present": false
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      },
+      {
+       "key": "AFTER",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "STASHED",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "QUOTED",
+       "left": {
+        "labels": {},
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": true
+       }
+      },
+      {
+       "key": "TOKEN",
+       "left": {
+        "labels": {
+         "env": "dev"
+        },
+        "present": true
+       },
+       "right": {
+        "labels": {},
+        "present": false
+       }
+      }
+     ],
+     "right": {
+      "backend": "file",
+      "reference": "file:@ROOT@/secrets/app.secret",
+      "selectors": {
+       "env": "prod"
+      }
+     },
+     "version": 1
+    },
+    "id": 9
+   },
+   {
+    "content": {
+     "status": "ready",
+     "stores": 2,
+     "version": 1
+    },
+    "id": 10
+   },
+   {
+    "id": 11,
+    "refused": true
+   },
+   {
+    "id": 9007199254740991,
+    "refused": true
+   },
+   {
+    "id": 13,
+    "refused": true
+   }
+  ]
+ }
+]

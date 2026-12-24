@@ -1,0 +1,16 @@
+@ROOT@/secrets/app.secret
+  PLAIN=<15 bytes>
+  EXPORTED=<18 bytes>
+  INDENTED=<31 bytes>
+  SINGLE=<23 bytes>
+  DOUBLE=<27 bytes>
+  CRLF=<14 bytes>
+  EMPTY=<0 bytes>
+  DUP=<15 bytes>
+  DUP=<16 bytes>
+  PLAIN [env=prod]=<20 bytes>
+  REGIONAL [env=prod,region=eu-1.a]=<18 bytes>
+  AFTER=<15 bytes>
+  STASHED=<17 bytes>
+  QUOTED=<24 bytes>
+  TOKEN [env=dev]=<19 bytes>

@@ -1,0 +1,2 @@
+# Synthetic stores: the repository ignores *.secret everywhere else.
+!*.secret

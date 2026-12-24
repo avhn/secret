@@ -1,0 +1,10 @@
+{"version":1,"time":"2026-01-02T03:04:05.000006Z","action":"register","target":"onepassword:vault","keys":["OPTOKEN"],"labels":{"env":"prod"},"outcome":"success"}
+{"version":1,"time":"2026-01-02T03:05:05.000006Z","action":"age-init","target":"age:sealed","keys":[],"labels":{},"outcome":"success"}
+{"version":1,"time":"2026-01-02T03:06:05.000006Z","action":"age-rekey","target":"age:sealed","keys":[],"labels":{},"outcome":"failure"}
+{"version":1,"time":"2026-01-02T03:07:05.000006Z","action":"import","source":"dotenv:@ROOT@/source.env","target":"file:@ROOT@/secrets/app.secret","keys":["PLAIN"],"labels":{},"outcome":"success"}
+{"version":1,"time":"2026-01-02T03:08:05.000006Z","action":"import","source":"op:synthetic-item","target":"keychain:compat","keys":["PLAIN"],"labels":{},"outcome":"success"}
+{"version":1,"time":"2026-01-02T03:09:05.000006Z","action":"import","source":"bw:synthetic-item","target":"libsecret:compat","keys":["PLAIN"],"labels":{},"outcome":"success"}
+{"version":1,"time":"2026-01-02T03:10:05.000006Z","action":"export","source":"file:@ROOT@/secrets/app.secret","target":"pass:compat","keys":["TOKEN"],"labels":{"env":"dev"},"outcome":"declined"}
+{"version":1,"time":"2026-01-02T03:11:05.000006Z","action":"rotate","target":"wincred:compat","keys":["PLAIN"],"labels":{},"outcome":"recovery_required"}
+{"version":1,"time":"2026-01-02T03:12:05.000006Z","action":"rename","target":"file:@ROOT@/secrets/app.secret","keys":["PLAIN","RENAMED"],"labels":{},"outcome":"success"}
+{"version":1,"time":"2026-01-02T03:13:05.000006Z","action":"delete","target":"age:sealed","keys":["PLAIN"],"labels":{},"outcome":"success"}

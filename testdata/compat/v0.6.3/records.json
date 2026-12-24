@@ -1,0 +1,113 @@
+{
+ "records": [
+  {
+   "key": "PLAIN",
+   "labels": {},
+   "line": 3,
+   "length": 15
+  },
+  {
+   "key": "EXPORTED",
+   "labels": {},
+   "line": 4,
+   "length": 18
+  },
+  {
+   "key": "INDENTED",
+   "labels": {},
+   "line": 5,
+   "length": 31
+  },
+  {
+   "key": "SINGLE",
+   "labels": {},
+   "line": 6,
+   "length": 23
+  },
+  {
+   "key": "DOUBLE",
+   "labels": {},
+   "line": 7,
+   "length": 27
+  },
+  {
+   "key": "CRLF",
+   "labels": {},
+   "line": 8,
+   "length": 14
+  },
+  {
+   "key": "EMPTY",
+   "labels": {},
+   "line": 9,
+   "length": 0
+  },
+  {
+   "key": "DUP",
+   "labels": {},
+   "line": 10,
+   "length": 15
+  },
+  {
+   "key": "DUP",
+   "labels": {},
+   "line": 11,
+   "length": 16
+  },
+  {
+   "key": "PLAIN",
+   "labels": {
+    "env": "prod"
+   },
+   "line": 14,
+   "length": 20
+  },
+  {
+   "key": "REGIONAL",
+   "labels": {
+    "env": "prod",
+    "region": "eu-1.a"
+   },
+   "line": 17,
+   "length": 18
+  },
+  {
+   "key": "AFTER",
+   "labels": {},
+   "line": 19,
+   "length": 15
+  },
+  {
+   "key": "STASHED",
+   "labels": {},
+   "line": 20,
+   "length": 17
+  },
+  {
+   "key": "QUOTED",
+   "labels": {},
+   "line": 21,
+   "length": 24
+  },
+  {
+   "key": "TOKEN",
+   "labels": {
+    "env": "dev"
+   },
+   "line": 23,
+   "length": 19
+  }
+ ],
+ "warnings": [
+  {
+   "Line": 11,
+   "Key": "DUP",
+   "Text": "secret: duplicate DUP (lines: 10,11); last wins\n"
+  },
+  {
+   "Line": 0,
+   "Key": "",
+   "Text": "1 non-assignment lines ignored (lines: 12)\n"
+  }
+ ]
+}
