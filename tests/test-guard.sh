@@ -4852,6 +4852,42 @@ for quote_style in single double; do
     done
 done
 
+# Runs hide the repetition limit of older Perls, escapes do not. A literal whose
+# end cannot be found must deny, also when a later literal names a public file.
+for entry in python3:single python3:double python3:triple node:backtick; do
+    for size in ordinary excessive; do
+        perl -MJSON::PP -e '
+            my ($interpreter, $style, $size, $cwd) = @ARGV;
+            my $quote = {single => chr(39), double => chr(34), triple => chr(34) x 3, backtick => chr(96)}->{$style};
+            my $source = "value=$quote" . ("\\\\" x ($size eq "ordinary" ? 40 : 70000)) . "$quote;value=" . chr(39) . "public.txt" . chr(39);
+            my $command = "$interpreter <<" . chr(39) . "CODE" . chr(39) . "\n$source\nCODE";
+            print encode_json({tool_name => "Bash", cwd => $cwd,
+                tool_input => {command => $command}});
+        ' "${entry%%:*}" "${entry#*:}" "$size" "$TMP" >"$TMP/audit23-envelope"
+        expected=deny
+        [[ "$size" != ordinary ]] || expected=allow
+        audit23_envelope "literal_escapes_${entry#*:}_$size" "$expected"
+    done
+done
+
+# Division after a property can look like a regex literal. It must not hide the
+# launch between the slashes, whatever its length.
+for entry in property:0 property_excessive:66000; do
+    perl -MJSON::PP -e '
+        my ($padding, $cwd) = @ARGV;
+        my $source = "const o = {return:1}; o . return /" . (" " x $padding) .
+            "require(\x27child_process\x27).spawnSync(\x27printenv\x27,[]).status / 1;";
+        my $command = "node <<\x27CODE\x27\n$source\nCODE";
+        print encode_json({tool_name => "Bash", cwd => $cwd,
+            tool_input => {command => $command}});
+    ' "${entry#*:}" "$TMP" >"$TMP/audit23-envelope"
+    audit23_envelope "literal_regex_${entry%%:*}" deny
+done
+for entry in 'quote:const r = /a "b/; console.log(r)' 'division:const o = {return: 4}; console.log(o . return / 2)'; do
+    encoded="$(jq -cn --arg c "node <<'CODE'"$'\n'"${entry#*:}"$'\n'"CODE" '{tool_name:"Bash",cwd:"/synthetic",tool_input:{command:$c}}')"
+    audit23_raw "literal_regex_public_${entry%%:*}" allow "$encoded"
+done
+
 # Large inert bodies are trimmed before syntax parsing, but commands after
 # the terminator must still have complete framing. The body itself stays data.
 for ending in complete incomplete; do
