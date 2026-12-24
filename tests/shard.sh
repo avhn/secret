@@ -90,10 +90,11 @@ run_suite() {
     : >"$inventory"
     : >"$results"
     if ((jobs <= 1 || sharded == 0)); then
-        SECRET_TEST_INVENTORY="$inventory" SECRET_TEST_RESULTS="$results" \
+        SECRET_TEST_SHARD='' SECRET_TEST_INVENTORY="$inventory" SECRET_TEST_RESULTS="$results" \
             "${BASH_BIN:-bash}" "$script" >"$log" 2>&1 || status=$?
         # The CLI and provider suites assert more than they record.
-        if ((sharded)) && ! problem="$(reconcile "$status" "$inventory" "$results" "$log")"; then
+        if ((sharded)) && ! problem="$(reconcile "$status" "$inventory" "$results" "$log" &&
+            merge_shards "$results" 2>&1 >/dev/null)"; then
             printf '%s\n' "$problem" >>"$log"
             return 2
         fi

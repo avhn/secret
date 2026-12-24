@@ -73,7 +73,7 @@ one() {
 """
     FOOTER = 'printf "%s passed, %s failed (synthetic)\\n" "$PASSED" "$FAILED"\n[[ "$FAILED" -eq 0 ]]\n'
 
-    def run_suite(self, body, footer=FOOTER, jobs=2):
+    def run_suite(self, body, footer=FOOTER, jobs=2, inherited=""):
         with tempfile.TemporaryDirectory(prefix="shard-test-") as directory:
             root = pathlib.Path(directory)
             shutil.copyfile(ROOT / "tests/shard.sh", root / "shard.sh")
@@ -83,8 +83,7 @@ one() {
                 f'set -euo pipefail\ncd "{root}"\nsource ./shard.sh\nrc=0\n'
                 'run_suite suite.sh inventory results log || rc=$?\ncat log\nexit "$rc"\n')
             for shell in {"/bin/bash", shutil.which("bash")}:
-                env = dict(os.environ, SECRET_TEST_JOBS=str(jobs), BASH_BIN=shell)
-                env.pop("SECRET_TEST_SHARD", None)
+                env = dict(os.environ, SECRET_TEST_JOBS=str(jobs), BASH_BIN=shell, SECRET_TEST_SHARD=inherited)
                 result = subprocess.run([shell, root / "run.sh"], env=env, capture_output=True, text=True, timeout=30)
                 yield result
 
@@ -98,6 +97,9 @@ one() {
         self.check(0, "one a; one b; one a; one c; one d\n")
         self.check(1, "one a; one b fail; one c\n")
 
+    def test_inherited_share_does_not_shrink_a_full_run(self):
+        self.check(1, "one a fail; one b; one c\n", inherited="0/2")
+
     def test_broken_runs_are_never_mistaken_for_results(self):
         cases = "one a; one b; one c\n"
         self.check(2, cases, footer=self.FOOTER.replace("[[", "kill -9 $$; [["))  # Killed after its totals.
@@ -105,6 +107,8 @@ one() {
         self.check(2, cases + "FAILED=$((FAILED + 1))\n")  # A failure without a row.
         self.check(2, cases + "printf 'guard\\tlost\\tdecision\\tdeny\\n' >>\"$SECRET_TEST_INVENTORY\"\n")
         self.check(2, cases, footer=self.FOOTER + "exit 3\n")
+        self.check(2, cases + "printf 'guard\\tz\\tdecision\\tdeny\\n' >>\"$SECRET_TEST_INVENTORY\"\n"
+                   "printf 'guard\\tz\\tskip\\n' >>\"$SECRET_TEST_RESULTS\"\n")
 
     def test_shards_must_agree_on_the_cases(self):
         for result in self.run_suite('one a; one "b$SHARD_INDEX"; one c\n'):

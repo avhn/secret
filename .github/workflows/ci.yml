@@ -19,7 +19,7 @@ permissions:
 jobs:
   # Run what the change needs. Prose and site changes stop after lint, the
   # exhaustive guard suites need a guard change, and lanes that passed on this
-  # exact commit as a pull request do not run again when main moves to it.
+  # exact tree as a pull request do not run again when main moves to it.
   # Release candidates (release/*) always run everything.
   scope:
     runs-on: ubuntu-latest
@@ -46,7 +46,6 @@ jobs:
         # which would skip every gated job.
         shell: bash
         run: |
-          set --
           if [ "$EVENT_NAME" = push ]; then
             # Trust the jobs that ran, not the run's conclusion: skipped jobs are green too.
             api="repos/$GITHUB_REPOSITORY/actions"
@@ -55,14 +54,23 @@ jobs:
               --jq '[.workflow_runs[] | select(.head_repository.full_name == env.GITHUB_REPOSITORY)][0].id // empty')" || run=
             : > "$passed"
             if [ -n "$run" ]; then
-              gh api "$api/runs/$run/jobs?per_page=100" --jq '.jobs[] | select(.conclusion == "success").name' > "$passed" || : > "$passed"
+              gh api "$api/runs/$run/jobs?per_page=100" --jq '
+                select(any(.jobs[].steps[]; .name == "Tested the head tree" and .conclusion == "success"))
+                | .jobs[] | select(.conclusion == "success").name' > "$passed" || : > "$passed"
             fi
-            set -- --passed "$passed"
+            set -- push "$BASE_SHA" "$HEAD_SHA" "$passed"
+          else
+            set -- pull_request "$BASE_SHA" "$HEAD_SHA"
+            [ "$(git rev-parse 'HEAD^{tree}')" != "$(git rev-parse "$HEAD_SHA^{tree}")" ] ||
+              echo exact=true >> "$GITHUB_OUTPUT"
           fi
-          case "$HEAD_REF" in release/*) set -- --all ;; esac
-          # Both sides of a rename count, and paths stay unquoted.
-          git -c core.quotePath=false diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA" > "$RUNNER_TEMP/changed"
-          sh scripts/ci-scope.sh "$@" < "$RUNNER_TEMP/changed" | tee -a "$GITHUB_OUTPUT"
+          case "$HEAD_REF" in release/*) set -- all ;; esac
+          sh scripts/ci-scope.sh "$@" | tee -a "$GITHUB_OUTPUT"
+      # Pull requests test a merge with their base. Main reuses the results only
+      # when that merge was the head tree itself, which this step records.
+      - name: Tested the head tree
+        if: steps.scope.outputs.exact == 'true'
+        run: "true"
 
   lint:
     runs-on: ubuntu-latest

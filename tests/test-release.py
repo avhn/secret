@@ -815,8 +815,8 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn("### " + VERSION + " ", (ROOT / "CHANGELOG.md").read_text())
 
     def test_ci_scope_never_skips_what_a_change_can_break(self):
-        def scope(*paths, option=None):
-            result = subprocess.run(["sh", ROOT / "scripts/ci-scope.sh", *(option or [])],
+        def run(*arguments, paths=(), cwd=None):
+            result = subprocess.run(["sh", ROOT / "scripts/ci-scope.sh", *arguments], cwd=cwd,
                                     input="".join(path + "\n" for path in paths),
                                     capture_output=True, text=True, check=True)
             return tuple(line.split("=")[1] == "true" for line in result.stdout.splitlines())
@@ -834,21 +834,58 @@ class WorkflowTest(unittest.TestCase):
                 (("go.sum",), everything),
                 ((), everything)):
             with self.subTest(paths=paths):
-                self.assertEqual(scope(*paths), expected)
-        self.assertEqual(scope("README.md", option=["--all"]), everything)
-        # On main only lanes that really ran on this commit are dropped.
+                self.assertEqual(run("paths", paths=paths), expected)
+        self.assertEqual(run("all"), everything)
         with tempfile.TemporaryDirectory(prefix="scope-") as temporary:
-            passed = Path(temporary) / "passed"
+            root, passed = Path(temporary) / "tree", Path(temporary) / "passed"
+            root.mkdir()
+            passed.write_text("")
+
+            def git(*arguments):
+                return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.test",
+                                       "-c", "commit.gpgsign=false", *arguments], cwd=root,
+                                      capture_output=True, text=True, check=True).stdout.strip()
+
+            def commit(files, remove=()):
+                for name in remove:
+                    (root / name).unlink()
+                for name, content in files.items():
+                    (root / name).parent.mkdir(parents=True, exist_ok=True)
+                    (root / name).write_text(content)
+                git("add", "-A")
+                git("commit", "-q", "-m", "synthetic")
+                return git("rev-parse", "HEAD")
+
+            git("init", "-q")
+            start = commit({"README.md": "a\n", "hooks/a\tb": "one\ntwo\nthree\n"})
+            guard = commit({"hooks/extra": "x\n"})
+            git("checkout", "-q", start)
+            document = commit({"docs/a.md": "x\n"})
+            renamed = commit({"docs/a\tb": "one\ntwo\nthree\n"}, remove=["hooks/a\tb"])
+            self.assertEqual(run("pull_request", start, document, cwd=root), prose)
+            self.assertEqual(run("pull_request", guard, document, cwd=root), prose)
+            # Both sides of a rename count, whatever characters the names have.
+            self.assertEqual(run("pull_request", document, renamed, cwd=root), everything)
+            # A forced push that drops a guard file changes the guard.
+            self.assertEqual(run("push", guard, document, passed, cwd=root), everything)
+            self.assertEqual(run("push", start, document, passed, cwd=root), prose)
+            # On main only lanes that really ran on this tree are dropped.
             for names, expected in ((("lint", "scope"), everything), ((), everything),
                                     (("go (ubuntu-latest)",), (False, True)),
                                     (("go (ubuntu-latest)", "guard (ubuntu-latest)"), prose)):
                 passed.write_text("".join(name + "\n" for name in names))
                 with self.subTest(passed=names):
-                    self.assertEqual(scope("hooks/guard-secrets", option=["--passed", passed]), expected)
+                    self.assertEqual(run("push", start, guard, passed, cwd=root), expected)
+            for unknown in ("0" * 40, "1" * 40):
+                self.assertEqual(run("push", unknown, document, passed, cwd=root), everything)
         jobs = workflow_jobs("ci.yml")
-        self.assertIn("release/*) set -- --all", jobs["scope"])
+        self.assertIn("release/*) set -- all", jobs["scope"])
         self.assertIn("        shell: bash\n", jobs["scope"])
-        self.assertIn("core.quotePath=false diff --no-renames --name-only", jobs["scope"])
+        # Main reuses results only from a run that tested the tree it pushes.
+        self.assertIn('select(any(.jobs[].steps[]; .name == "Tested the head tree" and .conclusion == "success"))',
+                      jobs["scope"])
+        self.assertIn("      - name: Tested the head tree\n        if: steps.scope.outputs.exact == 'true'\n",
+                      jobs["scope"])
         for name in ("go", "guard"):  # The matrix that names the lane's job.
             self.assertRegex(jobs[name], r"(?s)matrix:.*ubuntu-latest")
             self.assertIn("    name: " + name + " (${{ matrix.os }})\n", jobs[name])
@@ -873,7 +910,7 @@ class WorkflowTest(unittest.TestCase):
             root = Path(temporary)
             files = {
                 "scripts/verify-release.sh": 'VERSION = "1.2.3"\n',
-                "README.md": "v1.2.3/install.sh and 11.2.3 and v1.2.3-rc1 and v1.2.30 and v1.2.41\r\n",
+                "README.md": "v1.2.3/install.sh and 11.2.3 and v1.2.3-rc1 and v1.2.30 and v1.2.41 and 1.2.3.4. End 1.2.3.\r\n",
                 "tests/test-install.sh": "next:1.2.4 pin:1.2.3\n",
                 "CHANGELOG.md": "### 1.2.3\n",
                 "docs/design/plan.md": "since v1.2.3\n",
@@ -898,7 +935,7 @@ class WorkflowTest(unittest.TestCase):
             self.assertEqual((root / "README.md").read_bytes().decode(), files["README.md"])
             self.assertEqual(bump("1.3.0").stdout.split(), moved)
             self.assertEqual((root / "README.md").read_bytes(),
-                             b"v1.3.0/install.sh and 11.2.3 and v1.3.0-rc1 and v1.2.30 and v1.2.41\r\n")
+                             b"v1.3.0/install.sh and 11.2.3 and v1.3.0-rc1 and v1.2.30 and v1.2.41 and 1.2.3.4. End 1.3.0.\r\n")
             self.assertEqual((root / "tests/test-install.sh").read_text(), "next:1.3.1 pin:1.3.0\n")
             self.assertEqual((root / "scripts/verify-release.sh").read_text(), 'VERSION = "1.3.0"\n')
             for name in set(files) - set(moved):
