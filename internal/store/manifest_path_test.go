@@ -67,7 +67,7 @@ func TestWincredManifestRecovery(t *testing.T) {
 			t.Fatal("backend mismatch accepted")
 		}
 	}
-	intent := RecoveryIntent{Version: MetadataVersion, Backend: "wincred", Prepared: records}
+	intent := RecoveryIntent{Version: RecoveryVersion, Backend: "wincred", Prepared: records}
 	err = WithManifestLock(path, "wincred", func(editor *ManifestEditor) error { return editor.PersistRecovery(intent) })
 	if !errors.Is(err, secure.ErrRecovery) {
 		t.Fatal("pending recovery not reported")

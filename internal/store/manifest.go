@@ -265,7 +265,7 @@ func PublishManifestLocked(path, backend string, records []ManifestRecord) error
 // instruction to delete them: publication and provider changes are not atomic together, so compare
 // the accounts with the current manifest and check the provider by hand. It holds no values. It is
 // stored as private JSON next to the manifest (MANIFEST.recovery), with Version set to
-// MetadataVersion.
+// RecoveryVersion.
 type RecoveryIntent struct {
 	Version  int              `json:"version"`
 	Backend  string           `json:"backend"`
@@ -276,7 +276,7 @@ type RecoveryIntent struct {
 const recoveryLimit = 1 << 20
 
 func validateRecovery(intent RecoveryIntent, backend string) error {
-	if intent.Version != MetadataVersion || intent.Backend != backend || !manifestBackend(backend) {
+	if intent.Version != RecoveryVersion || intent.Backend != backend || !manifestBackend(backend) {
 		return secure.ErrRecovery
 	}
 	accounts := make(map[string]bool)

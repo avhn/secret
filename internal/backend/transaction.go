@@ -83,7 +83,7 @@ func (transaction Transaction) apply(mutations []store.Mutation, steps transacti
 		if steps.check("intent", 0) != nil {
 			return secure.ErrTransaction
 		}
-		intent := store.RecoveryIntent{Version: store.MetadataVersion, Backend: kind, Prepared: plan.prepared, Obsolete: plan.obsolete}
+		intent := store.RecoveryIntent{Version: store.RecoveryVersion, Backend: kind, Prepared: plan.prepared, Obsolete: plan.obsolete}
 		if err := editor.PersistRecovery(intent); err != nil {
 			return err
 		}

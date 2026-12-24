@@ -169,7 +169,7 @@ func TestAgeConcurrentSourceSelectionDrift(t *testing.T) {
 }
 func TestAgeAuditActionSchema(t *testing.T) {
 	for _, action := range []store.OperatorAction{store.ActionAgeInit, store.ActionAgeRekey} {
-		event := store.AuditEvent{Version: store.MetadataVersion, Time: time.Now().UTC(), Action: action, Target: "age:test", Outcome: store.AuditSuccess}
+		event := store.AuditEvent{Version: store.AuditEventVersion, Time: time.Now().UTC(), Action: action, Target: "age:test", Outcome: store.AuditSuccess}
 		if !validAuditEvent(event) {
 			t.Fatal("age action rejected")
 		}

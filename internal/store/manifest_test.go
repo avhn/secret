@@ -158,10 +158,28 @@ func TestWholeManifestPublication(t *testing.T) {
 	}
 }
 
+// Every kind of document starts at 1. A new number for one of them needs a reader
+// for the files that already exist, so this test must be changed on purpose.
+func TestSchemaVersions(t *testing.T) {
+	for name, version := range map[string]int{"report": MetadataVersion, "audit event": AuditEventVersion, "recovery record": RecoveryVersion} {
+		if version != 1 {
+			t.Errorf("%s version %d", name, version)
+		}
+	}
+	path := filepath.Join(testutil.TempDir(t), "synthetic.keys")
+	record := `{"version":1,"backend":"keychain","prepared":[{"key":"NEW","labels":{},"account":"` + strings.Repeat("2", 32) + `"}],"obsolete":[]}`
+	if err := testutil.WriteFile(path+".recovery", []byte(record), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if intent, err := ReadRecovery(path, "keychain"); err != nil || len(intent.Prepared) != 1 {
+		t.Errorf("stored recovery record: %+v, %v", intent, err)
+	}
+}
+
 func TestManifestEditorRecoveryProtocol(t *testing.T) {
 	path := filepath.Join(testutil.TempDir(t), "synthetic.keys")
 	prepared := ManifestRecord{Key: "NEW", Labels: map[string]string{"env": "dev"}, Account: "22222222222222222222222222222222"}
-	intent := RecoveryIntent{Version: MetadataVersion, Backend: "keychain", Prepared: []ManifestRecord{prepared}}
+	intent := RecoveryIntent{Version: RecoveryVersion, Backend: "keychain", Prepared: []ManifestRecord{prepared}}
 	var expired *ManifestEditor
 	if err := WithManifestLock(path, "keychain", func(editor *ManifestEditor) error {
 		expired = editor
@@ -241,10 +259,10 @@ func TestRecoveryValidationAndAliases(t *testing.T) {
 	}
 	// Recovery validates exact names and cross-phase account uniqueness.
 	record := ManifestRecord{Key: "KEY", Account: "11111111111111111111111111111111"}
-	if validateRecovery(RecoveryIntent{Version: MetadataVersion, Backend: "keychain", Prepared: []ManifestRecord{record}, Obsolete: []ManifestRecord{record}}, "keychain") != secure.ErrRecovery {
+	if validateRecovery(RecoveryIntent{Version: RecoveryVersion, Backend: "keychain", Prepared: []ManifestRecord{record}, Obsolete: []ManifestRecord{record}}, "keychain") != secure.ErrRecovery {
 		t.Fatal("recovery account collision accepted")
 	}
-	data, err := json.Marshal(RecoveryIntent{Version: MetadataVersion, Backend: "keychain", Prepared: []ManifestRecord{record}})
+	data, err := json.Marshal(RecoveryIntent{Version: RecoveryVersion, Backend: "keychain", Prepared: []ManifestRecord{record}})
 	if err != nil || bytes.Contains(data, []byte("synthetic-sentinel")) || bytes.Contains(data, []byte("value")) || bytes.Contains(data, []byte("length")) || bytes.Contains(data, []byte("digest")) {
 		t.Fatal("recovery contains value-bearing metadata")
 	}

@@ -46,7 +46,7 @@ func TestWincredNamesOnlyInterfaces(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(candidates, []string{ref}) {
 		t.Fatal("wincred completion failed")
 	}
-	if !validAuditEvent(store.AuditEvent{Version: store.MetadataVersion, Time: time.Now(), Action: store.ActionRotate, Target: ref, Keys: []string{"TOKEN"}, Outcome: store.AuditSuccess}) {
+	if !validAuditEvent(store.AuditEvent{Version: store.AuditEventVersion, Time: time.Now(), Action: store.ActionRotate, Target: ref, Keys: []string{"TOKEN"}, Outcome: store.AuditSuccess}) {
 		t.Fatal("wincred names-only audit identity rejected")
 	}
 	server, err := NewMCPServer(MCPConfig{Enabled: true, Directory: dir, Stores: []string{ref}})

@@ -438,7 +438,7 @@ func TestWindowsRecoveryPublicationFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	err = WithManifestLock(path, "libsecret", func(editor *ManifestEditor) error {
-		if err := editor.PersistRecovery(RecoveryIntent{Version: MetadataVersion, Backend: "libsecret", Prepared: []ManifestRecord{prepared}, Obsolete: []ManifestRecord{prior}}); err != nil {
+		if err := editor.PersistRecovery(RecoveryIntent{Version: RecoveryVersion, Backend: "libsecret", Prepared: []ManifestRecord{prepared}, Obsolete: []ManifestRecord{prior}}); err != nil {
 			return err
 		}
 		if err := os.Chmod(path, 0400); err != nil {

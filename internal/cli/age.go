@@ -181,7 +181,7 @@ func (c command) ageOperateTerminal(sub string, args []string, terminal *Operato
 		} else if err != nil {
 			outcome = store.AuditFailure
 		}
-		if audit.Record(store.AuditEvent{Version: store.MetadataVersion, Time: time.Now().UTC(), Action: request.Action, Target: request.Target, Outcome: outcome}) != nil {
+		if audit.Record(store.AuditEvent{Version: store.AuditEventVersion, Time: time.Now().UTC(), Action: request.Action, Target: request.Target, Outcome: outcome}) != nil {
 			if err == nil {
 				return c.fail("operation completed; audit recording failed (no rollback claimed)", 1)
 			}

@@ -18,7 +18,7 @@ import (
 )
 
 func auditTestEvent() store.AuditEvent {
-	return store.AuditEvent{Version: store.MetadataVersion, Time: time.Date(2026, 10, 19, 12, 0, 0, 0, time.UTC), Action: store.ActionRotate, Target: "libsecret:synthetic", Keys: []string{"TOKEN"}, Labels: map[string]string{"env": "prod"}, Outcome: store.AuditSuccess}
+	return store.AuditEvent{Version: store.AuditEventVersion, Time: time.Date(2026, 10, 19, 12, 0, 0, 0, time.UTC), Action: store.ActionRotate, Target: "libsecret:synthetic", Keys: []string{"TOKEN"}, Labels: map[string]string{"env": "prod"}, Outcome: store.AuditSuccess}
 }
 
 func auditTestDirectory(t *testing.T) string {
@@ -335,6 +335,19 @@ func TestAuditConfigurationBounds(t *testing.T) {
 	after, err := os.ReadFile(filepath.Join(directory, auditName(0)))
 	if err != nil || !bytes.Equal(before, after) {
 		t.Fatal("rejected event changed persisted audit")
+	}
+}
+
+// An event as an earlier release wrote it, not as this build encodes it.
+func TestAuditReadsStoredEvents(t *testing.T) {
+	log := auditTestLog(t, 0, 0)
+	const event = `{"version":1,"time":"2026-01-31T12:00:00Z","action":"rotate","target":"keychain:team","keys":["TOKEN"],"labels":{},"outcome":"success"}`
+	if err := os.WriteFile(filepath.Join(log.config.Directory, auditName(0)), []byte(event+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	result, err := log.Query(AuditQuery{})
+	if err != nil || len(result.Events) != 1 || result.Events[0].Target != "keychain:team" {
+		t.Fatalf("stored event: %+v, %v", result.Events, err)
 	}
 }
 

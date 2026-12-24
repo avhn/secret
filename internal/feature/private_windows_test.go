@@ -216,7 +216,7 @@ func TestWindowsDoctorRecoveryAndPrivateInput(t *testing.T) {
 	dir := testutil.TempDir(t)
 	path, _ := store.ManifestPath(dir, "wincred:synthetic")
 	if err := store.WithManifestLock(path, "wincred", func(editor *store.ManifestEditor) error {
-		return editor.PersistRecovery(store.RecoveryIntent{Version: store.MetadataVersion, Backend: "wincred", Prepared: []store.ManifestRecord{{Key: "TOKEN", Account: operatorAccountA}}})
+		return editor.PersistRecovery(store.RecoveryIntent{Version: store.RecoveryVersion, Backend: "wincred", Prepared: []store.ManifestRecord{{Key: "TOKEN", Account: operatorAccountA}}})
 	}); err != secure.ErrRecovery {
 		t.Fatal("synthetic recovery was not retained")
 	}

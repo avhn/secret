@@ -2,8 +2,17 @@ package store
 
 import "time"
 
-// MetadataVersion is the schema version of the names-only documents and audit events.
-const MetadataVersion = 1
+// Schema versions. Audit events and recovery records stay on disk and a reader
+// accepts one version only, so each kind has its own number: a change to the
+// reports must not make old files unreadable.
+const (
+	// MetadataVersion is the version of the names-only JSON reports.
+	MetadataVersion = 1
+	// AuditEventVersion is the version of each event in an audit log.
+	AuditEventVersion = 1
+	// RecoveryVersion is the version of the recovery record of a transaction.
+	RecoveryVersion = 1
+)
 
 // MetadataRecord is a names-only record. It deliberately has no value, length,
 // digest or equality field. Labels is independently owned. Line and LabeledStore

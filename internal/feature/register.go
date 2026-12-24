@@ -78,7 +78,7 @@ func (registrar Registrar) register(request RegisterRequest) error {
 		return err
 	}
 	if registrar.Audit != nil {
-		if registrar.Audit.Record(store.AuditEvent{Version: store.MetadataVersion, Time: time.Now().UTC(), Action: store.ActionRegister, Target: request.Target, Keys: []string{request.Key}, Labels: labels, Outcome: store.AuditSuccess}) != nil {
+		if registrar.Audit.Record(store.AuditEvent{Version: store.AuditEventVersion, Time: time.Now().UTC(), Action: store.ActionRegister, Target: request.Target, Keys: []string{request.Key}, Labels: labels, Outcome: store.AuditSuccess}) != nil {
 			return secure.ErrAudit
 		}
 	}

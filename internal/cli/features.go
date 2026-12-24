@@ -384,7 +384,7 @@ func recordOperatorEvents(sink store.AuditSink, result feature.OperatorResult, o
 		outcome = store.AuditFailure
 	}
 	for _, request := range operatorRequests(result) {
-		if err := sink.Record(store.AuditEvent{Version: store.MetadataVersion, Time: time.Now().UTC(), Action: request.Action, Source: request.Source, Target: request.Target, Keys: request.Keys, Labels: request.Labels, Outcome: outcome}); err != nil {
+		if err := sink.Record(store.AuditEvent{Version: store.AuditEventVersion, Time: time.Now().UTC(), Action: request.Action, Source: request.Source, Target: request.Target, Keys: request.Keys, Labels: request.Labels, Outcome: outcome}); err != nil {
 			return secure.ErrAudit
 		}
 	}
