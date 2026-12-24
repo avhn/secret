@@ -140,3 +140,44 @@ func TestAgeCommandsTerminalGate(t *testing.T) {
 		t.Fatal("side effect before consent")
 	}
 }
+
+func TestAgeListWithoutDirectory(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix age filesystem")
+	}
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", home)
+	path := func(name string) string { return filepath.Join(home, name) }
+	for name, mode := range map[string]os.FileMode{"empty": 0700, "unreadable": 0300, "shared": 0755} {
+		if err := os.Mkdir(path(name), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(path(name), mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(path("file"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("absent", path("dangling")); err != nil {
+		t.Fatal(err)
+	}
+	for dir, want := range map[string]int{"absent": 0, "absent/below": 0, "empty": 0, "unreadable": 1, "shared": 1, "file": 1, "file/below": 1, "dangling": 1} {
+		if dir == "unreadable" && os.Geteuid() == 0 {
+			continue
+		}
+		t.Setenv("SECRETS_DIR", path(dir))
+		for args, document := range map[string]string{"list --backend age": "", "list --backend=age --format=json": "{\"version\":1,\"stores\":[]}\n"} {
+			status, out, diagnostic := runCLI(strings.Fields(args)...)
+			if status != want || want == 0 && (out != document || diagnostic != "") || want != 0 && (out != "" || diagnostic == "") {
+				t.Errorf("%s in %s: status %d stdout %q stderr %q", args, dir, status, out, diagnostic)
+			}
+		}
+	}
+	if _, err := os.Lstat(path("absent")); !os.IsNotExist(err) {
+		t.Error("list created the directory")
+	}
+}

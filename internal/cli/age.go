@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
+	"os"
 	"sort"
 	"strings"
 	"time"
@@ -77,36 +79,10 @@ func (c command) ageList(args []string) int {
 	if len(rest) != 0 {
 		return c.failure(usageError("list", "list takes options only"))
 	}
-	// Listing is explicit and age-only. Validate every discovered envelope rather
-	// than silently omitting an invalid target. Default discovery remains unchanged.
-	root, err := store.OpenPrivateDirectory(c.dir)
+	refs, err := c.ageReferences()
 	if err != nil {
 		return c.failure(err)
 	}
-	defer root.Close()
-	directory, err := root.Open(".")
-	if err != nil {
-		return c.failure(store.ErrAge)
-	}
-	defer directory.Close()
-	entries, err := directory.ReadDir(-1)
-	if err != nil {
-		return c.failure(store.ErrAge)
-	}
-	var refs []string
-	for _, entry := range entries {
-		// No store name starts with a dot; macOS leaves ._ companions on some volumes.
-		if !strings.HasSuffix(entry.Name(), ".secret.age") || strings.HasPrefix(entry.Name(), ".") {
-			continue
-		}
-		ref := "age:" + strings.TrimSuffix(entry.Name(), ".secret.age")
-		if _, err := c.ageNames(ref); err != nil {
-			return c.failure(err)
-		}
-		refs = append(refs, ref)
-	}
-	// Keep filesystem order out of this explicit inventory.
-	sort.Strings(refs)
 	if option(options, "--format") == "json" {
 		document, err := feature.LoadInventory(refs, c.dir, nil)
 		if err != nil {
@@ -118,6 +94,45 @@ func (c command) ageList(args []string) int {
 		fmt.Fprintln(c.out, ref)
 	}
 	return 0
+}
+
+// ageReferences validates every envelope in SECRETS_DIR rather than silently
+// leaving an invalid one out. A directory that does not exist yet has no stores.
+func (c command) ageReferences() ([]string, error) {
+	root, err := store.OpenPrivateDirectory(c.dir)
+	if errors.Is(err, store.ErrAge) {
+		if _, statErr := os.Lstat(c.dir); os.IsNotExist(statErr) {
+			return nil, nil
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	directory, err := root.Open(".")
+	if err != nil {
+		return nil, store.ErrAge
+	}
+	defer directory.Close()
+	entries, err := directory.ReadDir(-1)
+	if err != nil {
+		return nil, store.ErrAge
+	}
+	var refs []string
+	for _, entry := range entries {
+		// No store name starts with a dot; macOS leaves ._ companions on some volumes.
+		if !strings.HasSuffix(entry.Name(), ".secret.age") || strings.HasPrefix(entry.Name(), ".") {
+			continue
+		}
+		ref := "age:" + strings.TrimSuffix(entry.Name(), ".secret.age")
+		if _, err := c.ageNames(ref); err != nil {
+			return nil, err
+		}
+		refs = append(refs, ref)
+	}
+	// Keep filesystem order out of this explicit inventory.
+	sort.Strings(refs)
+	return refs, nil
 }
 
 func (c command) ageOperate(sub string, args []string) int {
