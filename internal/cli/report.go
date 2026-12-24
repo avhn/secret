@@ -10,7 +10,6 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/avhn/secret/internal/backend"
 	"github.com/avhn/secret/internal/feature"
 	"github.com/avhn/secret/internal/store"
 )
@@ -62,7 +61,7 @@ func (c command) doctor(args []string) int {
 		refs = append(refs, ref)
 	}
 	if len(names) == 0 {
-		refs, found = c.doctorStores()
+		refs, found = c.doctorStores(option(options, "--format") != "json")
 	}
 	report, err := feature.RunDoctor(feature.DoctorOptions{Home: c.loc.Home, Cwd: cwd, SecretsDir: c.dir, Paths: options["--path"], References: refs, RipgrepConfig: option(options, "--ripgrep-config")})
 	if err != nil {
@@ -80,7 +79,13 @@ func reportReference(ref string) (string, error) {
 	if providerRef(ref) || ageRef(ref) {
 		return ref, nil
 	}
-	path, err := filepath.Abs(strings.TrimPrefix(ref, "file:"))
+	return fileReference(strings.TrimPrefix(ref, "file:"))
+}
+
+// fileReference is for a path that is known to be one, whatever it looks like: a
+// relative file may be named onepassword:team.
+func fileReference(path string) (string, error) {
+	path, err := filepath.Abs(path)
 	return "file:" + path, err
 }
 
@@ -99,34 +104,46 @@ func reportReferences(refs []string) ([]string, error) {
 }
 
 // doctorStores finds the stores that list shows. A manifest that makes list fail
-// becomes a check with its path, because list does not say which one it was.
-func (c command) doctorStores() (refs []string, found []feature.DoctorCheck) {
-	add := func(ref string, err error, path string) {
-		_, exact := quotePath(path)
-		switch {
-		case !exact:
-			found = append(found, feature.DoctorCheck{Kind: "discovery", Target: c.dir, Status: "skipped", Detail: "a store whose name has control or formatting characters was not checked"})
-		case err != nil:
-			found = append(found, feature.DoctorCheck{Kind: "manifest", Target: path, Status: "invalid", Detail: err.Error()})
-		case len(refs) == doctorStoreLimit:
-			found = append(found, feature.DoctorCheck{Kind: "discovery", Target: path, Status: "skipped", Detail: fmt.Sprintf("only the first %d stores are checked at once", doctorStoreLimit)})
-		default:
-			refs = append(refs, ref)
+// becomes a check with its path, because list does not say which one it was. Only
+// the text report follows a link to SECRETS_DIR; without follow no file behind one
+// is opened.
+func (c command) doctorStores(follow bool) (refs []string, found []feature.DoctorCheck) {
+	type candidate struct {
+		path string
+		open func(path string) (string, error)
+	}
+	var candidates []candidate
+	add := func(paths []string, open func(string) (string, error)) {
+		for _, path := range paths {
+			candidates = append(candidates, candidate{path, open})
 		}
 	}
-	for _, path := range c.keystoreManifests() {
-		ref, err := c.keystoreManifest(path)
-		add(ref, err, path)
+	skipped := func(detail string) {
+		found = append(found, feature.DoctorCheck{Kind: "discovery", Target: c.dir, Status: "skipped", Detail: detail})
 	}
-	for _, path := range store.VisiblePaths(c.dir, ".wincred-keys") {
-		ref := "wincred:" + strings.TrimSuffix(filepath.Base(path), ".wincred-keys")
-		_, err := backend.ListNames(c.dir, ref)
-		add(ref, err, path)
+	if follow || !feature.ThroughLink(c.dir) {
+		add(c.keystoreManifests(), c.keystoreManifest)
+		add(store.VisiblePaths(c.dir, ".wincred-keys"), c.wincredManifest)
+	} else {
+		skipped("the directory is reached through a symbolic link, so its keystore lists were not opened")
 	}
 	files, _ := c.loc.Defaults()
-	for _, path := range files {
-		ref, err := reportReference(path)
-		add(ref, err, path)
+	add(files, fileReference)
+	if len(candidates) > doctorStoreLimit {
+		candidates = candidates[:doctorStoreLimit]
+		skipped(fmt.Sprintf("only the first %d stores are checked at once", doctorStoreLimit))
+	}
+	for _, item := range candidates {
+		if _, exact := quotePath(item.path); !exact {
+			skipped("a store whose name has control or formatting characters was not checked")
+			continue
+		}
+		ref, err := item.open(item.path)
+		if err != nil {
+			found = append(found, feature.DoctorCheck{Kind: "manifest", Target: item.path, Status: "invalid", Detail: err.Error()})
+			continue
+		}
+		refs = append(refs, ref)
 	}
 	return refs, found
 }
@@ -201,7 +218,7 @@ func doctorText(report feature.DoctorReport, secretsDir string) string {
 	problems := 0
 	seen := make(map[string]bool)
 	for _, check := range report.Checks {
-		if id := check.Kind + " " + check.Target; seen[id] {
+		if id := check.Kind + " " + check.Target + " " + check.Detail; seen[id] {
 			continue
 		} else {
 			seen[id] = true

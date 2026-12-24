@@ -170,7 +170,19 @@ func (c command) featureCommand(sub string, args []string) (int, bool) {
 
 func (c command) metadataReferences(names []string, discover bool) ([]string, error) {
 	if len(names) == 0 && discover {
-		return c.defaults()
+		refs, err := c.keystoreDefaults()
+		if err != nil {
+			return nil, err
+		}
+		files, err := c.loc.Defaults()
+		for _, path := range files {
+			ref, absErr := fileReference(path)
+			if absErr != nil {
+				return nil, feature.ErrMetadataRead
+			}
+			refs = append(refs, ref)
+		}
+		return refs, err
 	}
 	refs := make([]string, 0, len(names))
 	for _, name := range names {

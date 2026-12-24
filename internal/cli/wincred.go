@@ -13,11 +13,18 @@ import (
 func (c command) wincredDefaults() ([]string, error) {
 	var refs []string
 	for _, path := range store.VisiblePaths(c.dir, ".wincred-keys") {
-		ref := "wincred:" + strings.TrimSuffix(filepath.Base(path), ".wincred-keys")
-		if _, err := backend.ListNames(c.dir, ref); err != nil {
+		ref, err := c.wincredManifest(path)
+		if err != nil {
 			return nil, err
 		}
 		refs = append(refs, ref)
 	}
 	return refs, nil
+}
+
+// wincredManifest returns the reference that one names-only manifest stands for.
+func (c command) wincredManifest(path string) (string, error) {
+	ref := "wincred:" + strings.TrimSuffix(filepath.Base(path), ".wincred-keys")
+	_, err := backend.ListNames(c.dir, ref)
+	return ref, err
 }

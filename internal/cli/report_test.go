@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -422,6 +423,83 @@ func TestStashHintWithDash(t *testing.T) {
 		selected, operands, err := selectors("stash", strings.Fields(strings.ReplaceAll(hint, "'", ""))[2:])
 		if err != nil || len(operands) != 2 || operands[0] != name || selected["env"] != "dev" {
 			t.Errorf("%s: %q parses to %q %v, %v", name, hint, operands, selected, err)
+		}
+	}
+}
+
+func TestDoctorDiscoveryIsBounded(t *testing.T) {
+	dir, _ := featureFixture(t)
+	const total = doctorStoreLimit + 22
+	for i := range total {
+		if err := testutil.WriteFile(filepath.Join(dir, fmt.Sprintf("broken%03d.keys", i)), []byte("nonsense\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, out, _ := runCLI("doctor", "--format=json")
+	var report feature.DoctorReport
+	if err := json.Unmarshal([]byte(out), &report); err != nil {
+		t.Fatal(err)
+	}
+	counts := map[string]int{}
+	for _, check := range report.Checks {
+		counts[check.Kind]++
+	}
+	if counts["manifest"] != doctorStoreLimit || counts["discovery"] != 1 {
+		t.Errorf("%d broken manifests gave %d checks and %d notes", total, counts["manifest"], counts["discovery"])
+	}
+	if _, out, _ := runCLI("doctor"); strings.Count(out, "Skipped: only the first 128 stores are checked at once.") != 1 {
+		t.Errorf("text report:\n%s", out)
+	}
+}
+
+func TestDoctorDiscoveryThroughLink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlink permissions differ on Windows")
+	}
+	dir, _ := featureFixture(t)
+	if err := testutil.WriteFile(filepath.Join(dir, "broken.keys"), []byte("nonsense\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(filepath.Dir(dir), "link")
+	if err := os.Symlink(dir, link); err != nil {
+		t.Fatal(err)
+	}
+	opened := func(args ...string) bool {
+		_, out, _ := runCLI(append([]string{"doctor"}, args...)...)
+		return strings.Contains(out, "invalid manifest backend")
+	}
+	if !opened("--format=json") || !opened() {
+		t.Error("the broken manifest was not reported")
+	}
+	t.Setenv("SECRETS_DIR", link)
+	if _, out, _ := runCLI("doctor", "--format=json"); opened("--format=json") || !strings.Contains(out, "its keystore lists were not opened") {
+		t.Errorf("the JSON report opened a manifest behind the link: %s", out)
+	}
+	if !opened() {
+		t.Error("the text report no longer follows the link")
+	}
+}
+
+func TestDiscoveredFileIsNeverAProvider(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a colon cannot stand in a file name")
+	}
+	dir, _ := featureFixture(t)
+	t.Chdir(filepath.Dir(dir))
+	for _, name := range []string{"onepassword:team", "keychain:team", "age:team", "file:team"} {
+		if err := testutil.WriteFile(name, []byte("A=synthetic\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("SECRETS_ENV", name)
+		want := `"file:` + filepath.Join(filepath.Dir(dir), name) + `"`
+		for _, sub := range []string{"list", "show"} {
+			if status, out, diagnostic := runCLI(sub, "--format=json"); status != 0 || !strings.Contains(out, `"reference":`+want) {
+				t.Errorf("%s %s: status %d stdout %q stderr %q", sub, name, status, out, diagnostic)
+			}
+		}
+		status, out, diagnostic := runCLI("doctor", "--format=json")
+		if status != 0 || !strings.Contains(out, `"kind":"mode","target":`+strings.Replace(want, "file:", "", 1)+`,"status":"private"`) {
+			t.Errorf("doctor %s: status %d stdout %q stderr %q", name, status, out, diagnostic)
 		}
 	}
 }

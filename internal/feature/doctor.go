@@ -246,6 +246,13 @@ func doctorAlias(path string) string {
 	return "direct"
 }
 
+// ThroughLink reports whether an absolute path contains a symbolic link or a part
+// that cannot be inspected. It follows and opens nothing.
+func ThroughLink(path string) bool {
+	alias := doctorAlias(path)
+	return alias != "direct" && alias != "missing"
+}
+
 func doctorPath(path string, add func(string, string, string, string)) {
 	alias := doctorAlias(path)
 	add("alias", path, alias, "metadata-only ancestor inspection; concurrent changes remain possible")

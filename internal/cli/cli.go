@@ -439,8 +439,18 @@ func (c command) keystoreManifests() []string {
 	return append(store.VisiblePaths(c.dir, ".keys"), store.VisiblePaths(c.dir, ".pass-keys")...)
 }
 
-// defaults lists every store that a command without a store name uses.
+// defaults lists every store that a command without a store name uses: keystores,
+// then plain file paths.
 func (c command) defaults() ([]string, error) {
+	refs, e := c.keystoreDefaults()
+	if e != nil {
+		return nil, e
+	}
+	files, e := c.loc.Defaults()
+	return append(refs, files...), e
+}
+
+func (c command) keystoreDefaults() ([]string, error) {
 	var refs []string
 	for _, path := range c.keystoreManifests() {
 		ref, e := c.keystoreManifest(path)
@@ -466,11 +476,7 @@ func (c command) defaults() ([]string, error) {
 		return nil, e
 	}
 	refs = append(refs, wincredRefs...)
-	files, e := c.loc.Defaults()
-	if e != nil {
-		return nil, e
-	}
-	return append(refs, files...), nil
+	return refs, nil
 }
 func stored(key, label string) string {
 	if label != "" {
