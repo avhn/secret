@@ -38,7 +38,7 @@ func TestOptionsAfterOperands(t *testing.T) {
 		{args: []string{"show", "synthetic", "--" + pastedValue}, want: "unsupported option for show" + hint},
 		{args: []string{"show", "synthetic", "--key=" + pastedValue}, want: "show does not support --key"},
 		{args: []string{"show", "synthetic", "--age-identity", pastedValue}, want: "show does not support --age-identity"},
-		{args: []string{"show", "synthetic", "--env"}, want: "option needs an argument"},
+		{args: []string{"show", "synthetic", "--env"}, want: "option --env needs an argument"},
 		{args: []string{"show", "synthetic", "--env", "prod", "--env", "dev"}, want: "conflicting label selector for env"},
 		{args: []string{"stash", "synthetic", "TOKEN", "-" + pastedValue}, want: "unsupported option for stash" + hint},
 		{args: []string{"clip", "synthetic", "TOKEN", "--format=json"}, want: "clip does not support --format"},

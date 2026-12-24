@@ -38,6 +38,10 @@ type AuditConfig struct {
 	MaxFiles  int
 }
 
+// ErrAuditLocked is the secure.ErrAudit of a log that another process has locked, or left locked.
+// Only a person can tell which, so nothing removes the lock.
+var ErrAuditLocked = fmt.Errorf("%w: a lock exists; make sure that no other secret command is still writing this log, then remove .audit-lock from the audit directory", secure.ErrAudit)
+
 // ErrAuditMissing is the secure.ErrAudit of a reader whose directory does not exist.
 var ErrAuditMissing = fmt.Errorf("%w: the audit directory does not exist", secure.ErrAudit)
 
@@ -184,7 +188,7 @@ func (log *AuditLog) Query(query AuditQuery) (AuditRecords, error) {
 		return nil
 	})
 	if err != nil {
-		return AuditRecords{}, secure.ErrAudit
+		return AuditRecords{}, err
 	}
 	if oldest != 0 {
 		ordered := append([]store.AuditEvent(nil), result.Events[oldest:]...)
@@ -315,7 +319,9 @@ func (log *AuditLog) withLock(work func(*os.Root) error) error {
 	}
 	defer root.Close()
 	const lock = ".audit-lock"
-	if createFeatureDirectory(root, lock) != nil {
+	if err := createFeatureDirectory(root, lock); os.IsExist(err) {
+		return ErrAuditLocked
+	} else if err != nil {
 		return secure.ErrAudit
 	}
 	info, err := root.Lstat(lock)

@@ -240,6 +240,17 @@ func TestAuditPermissionsAliasesAndLock(t *testing.T) {
 			if _, err := log.Query(AuditQuery{}); !errors.Is(err, secure.ErrAudit) {
 				t.Fatal("unsafe audit query accepted")
 			}
+			if scenario == "lock" {
+				if err := log.Record(auditTestEvent()); err != ErrAuditLocked {
+					t.Fatalf("record: %v", err)
+				}
+				if _, err := log.Query(AuditQuery{}); err != ErrAuditLocked {
+					t.Fatalf("query: %v", err)
+				}
+				if _, err := os.Lstat(filepath.Join(dir, ".audit-lock")); err != nil {
+					t.Fatal("the lock was removed")
+				}
+			}
 			body, err := os.ReadFile(target)
 			if err != nil || string(body) != "synthetic-provider-stderr-sentinel" {
 				t.Fatal("audit modified symlink target")

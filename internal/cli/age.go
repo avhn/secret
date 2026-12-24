@@ -43,7 +43,7 @@ func ageIdentityOption(sub string, args []string, home string) ([]string, string
 		if !equal {
 			i++
 			if i == len(args) {
-				return nil, "", errOptionArgument
+				return nil, "", missingArgument(arg)
 			}
 			value = args[i]
 		}
@@ -196,11 +196,11 @@ func (c command) ageOperateTerminal(sub string, args []string, terminal *Operato
 		} else if err != nil {
 			outcome = store.AuditFailure
 		}
-		if audit.Record(store.AuditEvent{Version: store.AuditEventVersion, Time: time.Now().UTC(), Action: request.Action, Target: request.Target, Outcome: outcome}) != nil {
+		if recordErr := audit.Record(store.AuditEvent{Version: store.AuditEventVersion, Time: time.Now().UTC(), Action: request.Action, Target: request.Target, Outcome: outcome}); recordErr != nil {
 			if err == nil {
-				return c.fail("operation completed; audit recording failed (no rollback claimed)", 1)
+				return c.fail(auditIncomplete(recordErr), 1)
 			}
-			return c.failure(secure.ErrAudit)
+			return c.failure(recordErr)
 		}
 	}
 	if err != nil {

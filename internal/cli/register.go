@@ -84,7 +84,7 @@ func (terminal *OperatorTerminal) confirmRegistration(request feature.RegisterRe
 }
 func (c command) register(args []string) int {
 	if !backend.OnePasswordEnabled() {
-		return c.failure(backend.ErrUnsupported)
+		return c.fail(backend.ErrUnsupported.Error()+"; see: secret help register", 1)
 	}
 	terminal, err := RequireOperatorTerminal(c.in, c.out)
 	if err != nil {

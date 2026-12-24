@@ -55,7 +55,7 @@ func parseLaunch(args []string, loc store.Locator) (launchOptions, error) {
 		args = args[1:]
 		if !equal {
 			if len(args) == 0 {
-				return o, errOptionArgument
+				return o, missingArgument(option)
 			}
 			value, args = args[0], args[1:]
 		}
@@ -266,7 +266,7 @@ func (c command) prepareLaunchWith(o launchOptions, dispatch func(string) (backe
 				}
 			}
 			if e != nil {
-				return nil, nil, nil, e
+				return nil, nil, nil, c.storeError(e, ref)
 			}
 			// Read every registered record before selecting any export. A failed read
 			// must never silently reduce the redaction set.
@@ -275,7 +275,7 @@ func (c command) prepareLaunchWith(o launchOptions, dispatch func(string) (backe
 				v, er := p.Get(service, r.Account)
 				if er != nil {
 					clear(v)
-					return nil, nil, nil, errors.New("backend lookup failed")
+					return nil, nil, nil, c.storeError(backend.ErrLookup, ref)
 				}
 				owned = append(owned, v)
 				parsed = append(parsed, store.Record{Key: r.Key, Value: v, Labels: r.Labels})
@@ -336,9 +336,6 @@ func (c command) prepareLaunchWith(o launchOptions, dispatch func(string) (backe
 func (c command) launch(mode string, args []string) (status int) {
 	o, e := parseLaunch(args, c.loc)
 	if e != nil {
-		if errors.Is(e, errOptionArgument) {
-			return c.fail(e.Error(), 1)
-		}
 		return c.failure(e)
 	}
 	if o.templateFile != "" && launchTemplateUnsupported() {

@@ -1,7 +1,10 @@
 package cli
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -9,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/avhn/secret/internal/backend"
 	"github.com/avhn/secret/internal/feature"
 	"github.com/avhn/secret/internal/store"
 	"github.com/avhn/secret/internal/testutil"
@@ -232,5 +236,95 @@ func TestAuditCommand(t *testing.T) {
 		if status, out, diagnostic := runCLI(append([]string{"audit"}, tc.args...)...); status != 0 || out != tc.want {
 			t.Errorf("%v: status %d stderr %q got:\n%s\nwant:\n%s", tc.args, status, diagnostic, out, tc.want)
 		}
+	}
+}
+
+// failingProvider stands for a keystore that lost an item or is locked.
+type failingProvider struct{ backend.Provider }
+
+func (failingProvider) Get(string, string) ([]byte, error) {
+	return []byte(pastedValue), errors.New(pastedValue)
+}
+
+func TestStoreErrorsNameTheNextStep(t *testing.T) {
+	dir, _ := featureFixture(t)
+	account := strings.Repeat("0", 32)
+	for name, content := range map[string]string{
+		"team.keys":            "secret-manifest-v1\nbackend=keychain\nTOKEN\t\t" + account + "\n",
+		"win.wincred-keys":     "secret-manifest-v1\nbackend=wincred\nTOKEN\t\t" + account + "\n",
+		"old.onepassword-keys": "synthetic",
+		"a b.secret":           "secret-age-store-v1\nsynthetic\n",
+	} {
+		if err := testutil.WriteFile(filepath.Join(dir, name), []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const lookup, unsupported, invalid = "backend lookup failed", "backend not yet supported in the Go build", "invalid store metadata"
+	hint := func(message, ref string) string {
+		return "secret: " + message + "; check the store with: secret doctor " + ref + "\n"
+	}
+	envelope := pasteable("file:" + filepath.Join(dir, "a b.secret"))
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"show", "onepassword:old"}, hint(unsupported, "onepassword:old")},
+		{[]string{"show", "onepassword:" + pastedValue}, hint(unsupported, "onepassword:NAME")},
+		{[]string{"clip", "onepassword:" + pastedValue, "TOKEN"}, hint(unsupported, "onepassword:NAME")},
+		{[]string{"run", "-f", "onepassword:old", "--", "never-started"}, hint(unsupported, "onepassword:old")},
+		{[]string{"clip", "keychain:team", "TOKEN"}, hint(lookup, "keychain:team")},
+		{[]string{"run", "-f", "keychain:team", "--", "never-started"}, hint(lookup, "keychain:team")},
+		{[]string{"show", "--format=json", "a b"}, hint(invalid, envelope)},
+		{[]string{"diff", "--format=json", "synthetic", "a b"}, hint(invalid, envelope)},
+		{[]string{"show", "--format=json", "keychain:../" + pastedValue}, hint(invalid, "keychain:NAME")},
+		{[]string{"diff", "age:" + pastedValue + "/x"}, hint(invalid, "age:NAME")},
+		{[]string{"register", "onepassword:" + pastedValue, "TOKEN"}, "secret: " + unsupported + "; see: secret help register\n"},
+	} {
+		var out, diagnostic bytes.Buffer
+		c := command{out: &out, errOut: &diagnostic, dir: dir, loc: store.Locator{Home: filepath.Dir(dir), SecretsDir: dir, IsFile: func(string) bool { return false }}}
+		status := 0
+		if strings.Contains(tc.want, lookup) {
+			c.openRead = func(_ context.Context, dir, ref string) ([]store.ManifestRecord, backend.Provider, string, error) {
+				records, err := backend.ListNames(dir, ref)
+				return records, failingProvider{}, "secret/team", err
+			}
+			if tc.args[0] == "run" {
+				status = c.launch("run", tc.args[1:])
+			} else {
+				_, err := c.lookup(tc.args[1], tc.args[2], nil)
+				status = c.failure(c.storeError(err, tc.args[1]))
+			}
+		} else {
+			status = Main(tc.args, nil, &out, &diagnostic)
+		}
+		if status != 1 || out.Len() != 0 || diagnostic.String() != tc.want {
+			t.Errorf("%v: status %d stdout %q stderr %q, want %q", tc.args, status, out.String(), diagnostic.String(), tc.want)
+		}
+	}
+	if runtime.GOOS != "windows" {
+		if _, _, diagnostic := runCLI("clip", "wincred:win", "TOKEN"); diagnostic != hint(unsupported, "wincred:win") {
+			t.Errorf("wincred: %q", diagnostic)
+		}
+	}
+}
+
+func TestLockedAuditLog(t *testing.T) {
+	stores, _ := featureFixture(t)
+	dir := filepath.Join(filepath.Dir(stores), "audit")
+	log, err := feature.OpenAudit(feature.AuditConfig{Enabled: true, Directory: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := testutil.Mkdir(filepath.Join(dir, ".audit-lock"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	const step = "a lock exists; make sure that no other secret command is still writing this log, then remove .audit-lock from the audit directory"
+	if status, _, diagnostic := runCLI("audit", "--audit-dir", dir); status != 1 || diagnostic != "secret: operator audit failed: "+step+"\n" {
+		t.Errorf("query: status %d stderr %q", status, diagnostic)
+	}
+	result := feature.OperatorResult{Action: store.ActionDelete, Target: "keychain:team", Records: []feature.OperatorRecord{{Key: "TOKEN"}}}
+	err = recordOperatorEvents(log, result, nil)
+	if err == nil || !strings.HasPrefix(auditIncomplete(err), "operation completed; ") || !strings.HasSuffix(auditIncomplete(err), step) {
+		t.Errorf("record: %v", err)
 	}
 }

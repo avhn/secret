@@ -176,11 +176,24 @@ func (c command) metadataReferences(names []string, discover bool) ([]string, er
 	for _, name := range names {
 		ref, err := c.loc.Resolve(name)
 		if err != nil {
-			return nil, feature.ErrMetadata
+			return nil, c.storeError(feature.ErrMetadata, name)
 		}
 		refs = append(refs, ref)
 	}
 	return refs, nil
+}
+
+// readMetadata reads the names of every store and says which one failed.
+func (c command) readMetadata(refs []string) ([]store.Metadata, error) {
+	metadata := make([]store.Metadata, 0, len(refs))
+	for _, ref := range refs {
+		item, err := feature.ReadMetadata(ref, c.dir)
+		if err != nil {
+			return nil, c.storeError(err, ref)
+		}
+		metadata = append(metadata, item)
+	}
+	return metadata, nil
 }
 
 func (c command) inventory(sub string, args []string) int {
@@ -205,7 +218,11 @@ func (c command) inventory(sub string, args []string) int {
 	if err != nil {
 		return c.failure(err)
 	}
-	document, err := feature.LoadInventory(refs, c.dir, sel)
+	metadata, err := c.readMetadata(refs)
+	if err != nil {
+		return c.failure(err)
+	}
+	document, err := feature.BuildInventory(metadata, sel)
 	if err != nil {
 		return c.failure(err)
 	}
@@ -249,18 +266,12 @@ func (c command) diff(args []string) int {
 	if err != nil {
 		return c.failure(err)
 	}
-	l, err := feature.ReadMetadata(refs[0], c.dir)
+	metadata, err := c.readMetadata(refs)
 	if err != nil {
 		return c.failure(err)
 	}
-	r := l
-	if len(refs) == 2 {
-		r, err = feature.ReadMetadata(refs[1], c.dir)
-		if err != nil {
-			return c.failure(err)
-		}
-	}
-	document, err := feature.DiffMetadata(l, r, left, right)
+	// One reference compares two selections of the same store.
+	document, err := feature.DiffMetadata(metadata[0], metadata[len(metadata)-1], left, right)
 	if err != nil {
 		return c.failure(err)
 	}
@@ -394,10 +405,16 @@ func recordOperatorEvents(sink store.AuditSink, result feature.OperatorResult, o
 	}
 	for _, request := range operatorRequests(result) {
 		if err := sink.Record(store.AuditEvent{Version: store.AuditEventVersion, Time: time.Now().UTC(), Action: request.Action, Source: request.Source, Target: request.Target, Keys: request.Keys, Labels: request.Labels, Outcome: outcome}); err != nil {
-			return secure.ErrAudit
+			return err
 		}
 	}
 	return nil
+}
+
+// auditIncomplete reports a change that was made but not logged. The reason is one
+// of the fixed audit errors.
+func auditIncomplete(err error) string {
+	return "operation completed; audit recording failed (no rollback claimed): " + err.Error()
 }
 
 func (c command) operate(sub string, args []string) int {
@@ -548,9 +565,9 @@ func (c command) operateTerminal(sub string, args []string, terminal *OperatorTe
 	if audit != nil {
 		if recordErr := recordOperatorEvents(audit, result, err); recordErr != nil {
 			if err == nil {
-				return c.fail("operation completed; audit recording failed (no rollback claimed)", 1)
+				return c.fail(auditIncomplete(recordErr), 1)
 			}
-			fmt.Fprintln(c.errOut, "secret: audit recording failed")
+			c.failure(recordErr)
 		}
 	}
 	if dryRun && (err == nil || errors.Is(err, secure.ErrConflict)) {

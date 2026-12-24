@@ -75,13 +75,9 @@ func (c command) completion(args []string) int {
 	if err != nil {
 		return c.failure(err)
 	}
-	metadata := make([]store.Metadata, 0, len(refs))
-	for _, ref := range refs {
-		item, err := feature.ReadMetadata(ref, c.dir)
-		if err != nil {
-			return c.failure(err)
-		}
-		metadata = append(metadata, item)
+	metadata, err := c.readMetadata(refs)
+	if err != nil {
+		return c.failure(err)
 	}
 	candidates, err := feature.Complete(feature.CompletionRequest{Command: command, Flag: flag, Prefix: option(options, "--prefix"), Selectors: sel}, metadata)
 	if err != nil {

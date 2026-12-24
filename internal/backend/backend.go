@@ -36,6 +36,10 @@ type Provider interface {
 // ErrUnsupported reports a backend that this platform or build does not provide.
 var ErrUnsupported = errors.New("backend not yet supported in the Go build")
 
+// ErrLookup reports that a keystore did not return a value that a manifest lists. The provider's
+// own message is never part of it.
+var ErrLookup = errors.New("backend lookup failed")
+
 var providerPair = regexp.MustCompile(`^secret/[A-Za-z0-9_][A-Za-z0-9_.-]*$`)
 var providerAccount = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
@@ -262,7 +266,7 @@ func stashWithPublish(dir, ref, key string, labels map[string]string, value []by
 		got, err := p.Get(service, account)
 		defer secure.Clear(got)
 		if err != nil || !bytes.Equal(got, normalized) {
-			return errors.New("backend lookup failed")
+			return ErrLookup
 		}
 		if err := stubPublishFailure(p); err != nil {
 			return errors.New("manifest publish failed")

@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/avhn/secret/internal/backend"
+	"github.com/avhn/secret/internal/feature"
 	"github.com/avhn/secret/internal/hook"
 	"github.com/avhn/secret/internal/secure"
 	"github.com/avhn/secret/internal/store"
@@ -60,6 +61,41 @@ func openFailure(e error) error {
 		return e
 	}
 	return errors.New("cannot open store")
+}
+
+// storeError adds the next step to the errors that say neither which store
+// failed nor what to do about it.
+func (c command) storeError(e error, ref string) error {
+	if errors.Is(e, backend.ErrLookup) || errors.Is(e, backend.ErrUnsupported) || errors.Is(e, feature.ErrMetadata) {
+		return fmt.Errorf("%w; check the store with: secret doctor %s", e, c.knownReference(ref))
+	}
+	return e
+}
+
+// knownReference repeats a reference only if its store exists. Any other text may
+// be a pasted value, so only its kind is named.
+func (c command) knownReference(ref string) string {
+	path, unknown := strings.TrimPrefix(ref, "file:"), "REF"
+	var err error
+	if kind, name, _ := strings.Cut(ref, ":"); providerRef(ref) || ageRef(ref) {
+		unknown = kind + ":NAME"
+		switch _, err = (store.Locator{}).Resolve(ref); {
+		case err != nil:
+		case ageRef(ref):
+			path, err = store.AgePath(c.dir, ref)
+		case kind == "onepassword":
+			path = filepath.Join(c.dir, name+".onepassword-keys")
+		default:
+			path, err = store.ManifestPath(c.dir, ref)
+		}
+	}
+	if err == nil {
+		_, err = os.Lstat(path)
+	}
+	if shown := pasteable(ref); err == nil && shown != "FILE" {
+		return shown
+	}
+	return unknown
 }
 func clear(b []byte) {
 	for i := range b {
@@ -184,9 +220,6 @@ func Main(args []string, in *os.File, out, errOut io.Writer) int {
 	}
 	sel, rest, e := selectors(sub, args)
 	if e != nil {
-		if errors.Is(e, errOptionArgument) {
-			return c.fail(e.Error(), 1)
-		}
 		return c.failure(e)
 	}
 	switch sub {
@@ -212,7 +245,7 @@ func Main(args []string, in *os.File, out, errOut io.Writer) int {
 		for _, ref := range refs {
 			lines, er := c.show(ref, sel)
 			if er != nil {
-				return c.failure(er)
+				return c.failure(c.storeError(er, ref))
 			}
 			fmt.Fprintln(out, ref)
 			for _, line := range lines {
@@ -260,7 +293,7 @@ func Main(args []string, in *os.File, out, errOut io.Writer) int {
 			er = store.StashWithSecretsDir(dir, strings.TrimPrefix(ref, "file:"), rest[1], sel, value)
 		}
 		if er != nil {
-			return c.failure(requestError(sub, er, "pass stores need an absolute SECRETS_DIR"))
+			return c.failure(requestError(sub, c.storeError(er, ref), "pass stores need an absolute SECRETS_DIR"))
 		}
 		fmt.Fprintf(out, "stored %s in %s\n", rest[1], strings.TrimPrefix(ref, "file:"))
 	case "get", "clip":
@@ -291,7 +324,7 @@ func Main(args []string, in *os.File, out, errOut io.Writer) int {
 		}
 		value, er := c.lookup(ref, rest[1], sel)
 		if er != nil {
-			return c.failure(er)
+			return c.failure(c.storeError(er, ref))
 		}
 		defer clear(value)
 		if sub == "get" {
@@ -315,7 +348,10 @@ func Main(args []string, in *os.File, out, errOut io.Writer) int {
 	return 0
 }
 
-var errOptionArgument = errors.New("option needs an argument")
+// missingArgument names an option of this command, never other argument text.
+func missingArgument(option string) error {
+	return errors.New("option " + option + " needs an argument")
+}
 
 // selectors reads --env and --label anywhere among the operands, up to a --. In
 // place of FILE any other word with a dash is an operand, as a store may have such
@@ -342,7 +378,7 @@ func selectors(sub string, args []string) (store.Selectors, []string, error) {
 		if !equal {
 			i++
 			if i == len(args) {
-				return nil, nil, errOptionArgument
+				return nil, nil, missingArgument(opt)
 			}
 			value = args[i]
 		}
@@ -567,7 +603,7 @@ func (c command) lookup(ref, key string, sel store.Selectors) ([]byte, error) {
 		value, e := p.Get(service, r.Account)
 		if e != nil {
 			clear(value)
-			return nil, errors.New("backend lookup failed")
+			return nil, backend.ErrLookup
 		}
 		return value, nil
 	}
