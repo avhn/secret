@@ -180,6 +180,9 @@ func (c command) stashHint(o launchOptions) string {
 	if c.ageIdentity != "" && ageRef(o.files[len(o.files)-1]) {
 		hint += " --age-identity " + pasteable(c.ageIdentity)
 	}
+	if strings.HasPrefix(o.lastFile, "-") {
+		hint += " --"
+	}
 	return hint + " " + pasteable(o.lastFile)
 }
 

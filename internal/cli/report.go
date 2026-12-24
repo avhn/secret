@@ -141,7 +141,10 @@ func doctorNotes(check feature.DoctorCheck, secretsDir string) (status, note str
 		if runtime.GOOS == "windows" {
 			return "fix", "Other accounts may read or change it; restrict it to your account."
 		}
-		return "fix", "Other users can reach it. Run: chmod go-rwx " + pasteable(check.Target)
+		if path, exact := quotePath(check.Target); exact {
+			return "fix", "Other users can reach it. Run: chmod go-rwx " + path
+		}
+		return "fix", "Other users can reach it; remove the permissions of group and others."
 	case "mode unsafe":
 		return "fix", "Not a regular file or folder."
 	case "alias missing":

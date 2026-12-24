@@ -371,3 +371,57 @@ func TestTextOutputShowsInvisibleCharacters(t *testing.T) {
 		t.Errorf("JSON reference: %q, %v", out, err)
 	}
 }
+
+func TestDoctorSuggestsOnlyWorkingCommands(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("modes and names differ on Windows")
+	}
+	dir, _ := featureFixture(t)
+	const manual = "        Other users can reach it; remove the permissions of group and others.\n"
+	for name, hidden := range map[string]bool{"plain": false, "FILE": false, "right\u202e": true} {
+		path := filepath.Join(filepath.Dir(dir), name)
+		if err := testutil.WriteFile(path, []byte("A=synthetic\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(path, 0644); err != nil {
+			t.Fatal(err)
+		}
+		link := filepath.Join(dir, "link.secret")
+		_ = os.Remove(link)
+		if err := os.Symlink(path, link); err != nil {
+			t.Fatal(err)
+		}
+		want := "        Other users can reach it. Run: chmod go-rwx " + path + "\n"
+		if hidden {
+			want = manual
+		}
+		// The command for a link names the file that it leads to.
+		if _, out, _ := runCLI("doctor", link); !strings.Contains(out, want) || strings.Contains(out, "go-rwx FILE\n") {
+			t.Errorf("link to %q:\n%s", name, out)
+		}
+		status, note := doctorNotes(feature.DoctorCheck{Kind: "mode", Status: "insecure", Target: path}, dir)
+		if status != "fix" || "        "+note+"\n" != want {
+			t.Errorf("%q: %s %q", name, status, note)
+		}
+	}
+}
+
+func TestStashHintWithDash(t *testing.T) {
+	dir, _ := featureFixture(t)
+	t.Chdir(dir)
+	for name, want := range map[string]string{"synthetic": "synthetic", "-dash": "-- -dash", "--env=prod": "-- '--env=prod'"} {
+		if err := testutil.WriteFile(filepath.Join(dir, name+".secret"), []byte("A=synthetic\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		_, _, diagnostic := runCLI("run", "-f", name, "--key", "MISSING", "--env", "dev", "--", "never-started")
+		hint := "secret stash --env dev " + want + " MISSING\n"
+		if !strings.HasSuffix(diagnostic, hint) {
+			t.Errorf("%s: %q, want suffix %q", name, diagnostic, hint)
+		}
+		// The suggestion parses back to the same store and labels.
+		selected, operands, err := selectors("stash", strings.Fields(strings.ReplaceAll(hint, "'", ""))[2:])
+		if err != nil || len(operands) != 2 || operands[0] != name || selected["env"] != "dev" {
+			t.Errorf("%s: %q parses to %q %v, %v", name, hint, operands, selected, err)
+		}
+	}
+}
