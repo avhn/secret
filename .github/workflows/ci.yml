@@ -105,6 +105,8 @@ jobs:
 
   # Every guard case, once per interpreter: current Bash with GNU tools on
   # Linux, stock Bash 3.2 with BSD tools on macOS. Shards use every core.
+  # Jobs that do not test arm64 use Intel runners, because arm64 ones can queue
+  # for longer than the job runs.
   guard:
     name: guard (${{ matrix.os }})
     needs: scope
@@ -115,7 +117,7 @@ jobs:
         include:
           - os: ubuntu-latest
             bash: bash
-          - os: macos-latest
+          - os: macos-15-intel
             bash: /bin/bash
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
@@ -156,7 +158,7 @@ jobs:
         include:
           - os: ubuntu-latest
             bash: bash
-          - os: macos-latest
+          - os: macos-15-intel
             bash: /bin/bash
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
@@ -208,7 +210,7 @@ jobs:
     name: MCPB and registry regressions
     needs: scope
     if: needs.scope.outputs.code == 'true'
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
