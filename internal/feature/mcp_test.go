@@ -110,7 +110,9 @@ func TestMCPInitializationNotificationParams(t *testing.T) {
 		{"empty object", `,"params":{}`, true},
 		{"spaces", `,"params": { }`, true},
 		{"tabs and carriage return", ",\"params\":\t{ \t } \r", true},
+		{"meta object", `,"params":{"_meta":{"synthetic":1}}`, true},
 		{"nonempty object", `,"params":{"unexpected":true}`, false},
+		{"meta string", `,"params":{"_meta":"x"}`, false},
 		{"null", `,"params":null`, false},
 		{"array", `,"params":[]`, false},
 		{"string", `,"params":""`, false},
@@ -378,6 +380,9 @@ func TestCompletionAndMCPNeverFetchProviderValues(t *testing.T) {
 func FuzzMCPProtocol(f *testing.F) {
 	f.Add([]byte(`{"jsonrpc":"2.0","id":1,"method":"ping"}`))
 	f.Add([]byte(`{"jsonrpc":"2.0","id":1,"method":"get","params":{"value":"synthetic"}}`))
+	for _, params := range []string{`{"_meta":{"progressToken":1}}`, `{"_meta":null}`, `{"_meta":{},"_meta":{}}`, `{"name":"list","arguments":{},"_meta":{"progressToken":"a"}}`} {
+		f.Add([]byte(mcpTestInitialize + `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":` + params + "}\n" + `{"jsonrpc":"2.0","id":2,"method":"tools/list","params":` + params + "}\n"))
+	}
 	f.Fuzz(func(t *testing.T, data []byte) {
 		if len(data) > MaxMCPInputBytes+1 {
 			t.Skip()
@@ -410,6 +415,7 @@ func TestMCPInitializeAcceptsClientExtensions(t *testing.T) {
 		{"missing client name", `{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"version":"1"}}`, false},
 		{"non-string client name", `{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":7}}`, false},
 		{"missing protocol version", `{"capabilities":{},"clientInfo":{"name":"c"}}`, false},
+		{"null meta", `{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"c"},"_meta":null}`, false},
 		{"unknown top-level field", `{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"c"},"unexpected":true}`, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -422,5 +428,56 @@ func TestMCPInitializeAcceptsClientExtensions(t *testing.T) {
 				t.Fatalf("accepted = %v, want %v", responses[0].Error == nil, tt.ok)
 			}
 		})
+	}
+}
+
+func TestMCPClientMeta(t *testing.T) {
+	methods := []struct{ method, fields string }{
+		{"ping", ""}, {"tools/list", ""}, {"tools/call", `"name":"health","arguments":{}`}, {"tools/call", `"name":"list"`},
+	}
+	for _, tt := range []struct {
+		name, fields string
+		ok           bool
+	}{
+		{"progress token", `"_meta":{"progressToken":"synthetic-meta-sentinel"}`, true},
+		{"empty", `"_meta":{}`, true},
+		{"nested", `"_meta": { "a":{"b":[1,null]} }`, true},
+		{"null", `"_meta":null`, false},
+		{"string", `"_meta":"synthetic-meta-sentinel"`, false},
+		{"array", `"_meta":[]`, false},
+		{"number", `"_meta":1`, false},
+		{"duplicate", `"_meta":{},"_meta":{}`, false},
+		{"duplicate inside", `"_meta":{"a":1,"a":2}`, false},
+		{"other case", `"_META":{}`, false},
+		{"unknown sibling", `"_meta":{},"synthetic-meta-sentinel":1`, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			for _, call := range methods {
+				params := tt.fields
+				if call.fields != "" {
+					params = call.fields + "," + params
+				}
+				input := mcpTestInitialize + `{"jsonrpc":"2.0","id":1,"method":"` + call.method + `","params":{` + params + "}}\n"
+				responses, output, err := mcpTestServe(t, mcpTestServer(t), input)
+				if err != nil || len(responses) != 2 {
+					t.Fatalf("%s: %v, %d responses", call.method, err, len(responses))
+				}
+				if (responses[1].Error == nil) != tt.ok {
+					t.Errorf("%s accepted = %t, want %t", call.method, !tt.ok, tt.ok)
+				}
+				if bytes.Contains(output, []byte("synthetic-meta-sentinel")) || bytes.Contains(output, []byte("_meta")) {
+					t.Errorf("%s echoed _meta", call.method)
+				}
+			}
+		})
+	}
+	// _meta does not raise the frame limit and never counts as a tool argument.
+	oversized := `{"jsonrpc":"2.0","id":1,"method":"ping","params":{"_meta":{"a":"` + strings.Repeat("x", MaxMCPInputBytes) + `"}}}` + "\n"
+	if _, _, err := mcpTestServe(t, mcpTestServer(t), oversized); !errors.Is(err, ErrMCPProtocol) {
+		t.Error("oversized _meta accepted")
+	}
+	responses, _, err := mcpTestServe(t, mcpTestServer(t), mcpTestInitialize+mcpTestCall(1, "list", map[string]any{"_meta": map[string]any{}}))
+	if err != nil || responses[1].Error == nil {
+		t.Error("_meta accepted as a tool argument")
 	}
 }

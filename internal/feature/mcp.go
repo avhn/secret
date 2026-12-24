@@ -159,16 +159,15 @@ func (server *MCPServer) Serve(input io.Reader, output io.Writer) error {
 		response := mcpResponse{JSONRPC: "2.0", ID: request.ID}
 		switch request.Method {
 		case "initialize":
-			// Clients may add fields to clientInfo and params (MCP allows _meta and
-			// newer clientInfo keys); only the fields used here are validated.
+			// Clients may add newer clientInfo keys; only the fields used here are
+			// validated.
 			var params struct {
 				ProtocolVersion string                     `json:"protocolVersion"`
 				Capabilities    json.RawMessage            `json:"capabilities"`
 				ClientInfo      map[string]json.RawMessage `json:"clientInfo"`
-				Meta            json.RawMessage            `json:"_meta,omitempty"`
 			}
 			var clientName string
-			validParams := decodeNamesJSON(request.Params, &params) == nil
+			validParams := decodeMCPParams(request.Params, &params) == nil
 			if validParams {
 				if raw, ok := params.ClientInfo["name"]; !ok || json.Unmarshal(raw, &clientName) != nil {
 					clientName = ""
@@ -227,12 +226,30 @@ func (server *MCPServer) Serve(input io.Reader, output io.Writer) error {
 	}
 }
 
+// decodeMCPParams drops the client-reserved _meta object, then decodes the other
+// fields strictly. Its content is never used or echoed, but it must be an object
+// and stays within the frame's duplicate-key, nesting and size limits.
+func decodeMCPParams(data []byte, result any) error {
+	var fields map[string]json.RawMessage
+	if decodeNamesJSON(data, &fields) != nil {
+		return ErrMCPProtocol
+	}
+	if meta, ok := fields["_meta"]; ok {
+		if len(meta) == 0 || meta[0] != '{' {
+			return ErrMCPProtocol
+		}
+		delete(fields, "_meta")
+		data, _ = json.Marshal(fields)
+	}
+	return decodeNamesJSON(data, result)
+}
+
 func emptyMCPParams(data []byte) bool {
 	if len(data) == 0 {
 		return true
 	}
 	var params struct{}
-	return decodeNamesJSON(data, &params) == nil
+	return decodeMCPParams(data, &params) == nil
 }
 
 func (server *MCPServer) call(request mcpRequest) mcpResponse {
@@ -240,7 +257,7 @@ func (server *MCPServer) call(request mcpRequest) mcpResponse {
 		Name      string          `json:"name"`
 		Arguments json.RawMessage `json:"arguments,omitempty"`
 	}
-	if decodeNamesJSON(request.Params, &params) != nil {
+	if decodeMCPParams(request.Params, &params) != nil {
 		return mcpFailure(request.ID, -32602, "Invalid metadata tool parameters")
 	}
 	// Reject unsupported capabilities before parsing arguments or reading any store.

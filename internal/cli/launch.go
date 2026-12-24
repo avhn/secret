@@ -5,9 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/signal"
 	"regexp"
+	"runtime"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -30,6 +33,8 @@ type launchOptions struct {
 	files, required, optional, args []string
 	selectors                       store.Selectors
 	templateFile                    string
+	// lastFile is the last -f operand as typed, for the missing-key hint.
+	lastFile string
 }
 
 func parseLaunch(args []string, loc store.Locator) (launchOptions, error) {
@@ -65,6 +70,7 @@ func parseLaunch(args []string, loc store.Locator) (launchOptions, error) {
 				return o, e
 			}
 			o.files = append(o.files, ref)
+			o.lastFile = value
 		case "--key":
 			o.required = append(o.required, value)
 		case "--optional-key":
@@ -90,7 +96,8 @@ func parseLaunch(args []string, loc store.Locator) (launchOptions, error) {
 // ambient. Explicit optional keys are removed even if no store defines them.
 // Go's process APIs require string environment entries: those copies and GC
 // visibility cannot be erased. Secret bytes never enter command arguments.
-func childEnvironment(ambient []string, selection store.Selection, required, optional []string, envFile string) ([]string, error) {
+// stashHint is the stash command up to its KEY, empty for a read-only store.
+func childEnvironment(ambient []string, selection store.Selection, required, optional []string, stashHint string) ([]string, error) {
 	if err := validateEnvironmentSelection(selection); err != nil {
 		return nil, err
 	}
@@ -115,7 +122,7 @@ func childEnvironment(ambient []string, selection store.Selection, required, opt
 		for _, k := range required {
 			r, ok := selection.Matched[k]
 			if !ok || len(r.Value) == 0 {
-				return nil, fmt.Errorf("%s is missing or empty; stash it with: secret stash %s %s", k, envFile, k)
+				return nil, missingKeyError(k, !ok && slices.Contains(selection.Keys, k), stashHint)
 			}
 			chosen[k] = true
 		}
@@ -143,6 +150,55 @@ func childEnvironment(ambient []string, selection store.Selection, required, opt
 		return nil, err
 	}
 	return result, nil
+}
+
+// missingKeyError names only the key, which childEnvironment has validated.
+// otherLabels means the stores hold the key, but only under unselected labels.
+func missingKeyError(key string, otherLabels bool, stashHint string) error {
+	message := key + " is missing or empty; "
+	if otherLabels {
+		message = key + " exists only under labels that were not selected; select them with --env or --label, or "
+	}
+	if stashHint == "" {
+		return errors.New(message + "add it at its provider, the last store is read-only")
+	}
+	return errors.New(message + "stash it with: " + stashHint + " " + key)
+}
+
+// stashHint names the last -f store, whose values win, with the same selectors.
+func (c command) stashHint(o launchOptions) string {
+	if len(o.files) == 0 || backend.ReadOnlyReference(o.files[len(o.files)-1]) != nil {
+		return ""
+	}
+	hint := "secret stash"
+	// Validated label names and values contain no shell syntax.
+	for _, name := range slices.Sorted(maps.Keys(o.selectors)) {
+		if name == "env" {
+			hint += " --env " + o.selectors[name]
+		} else {
+			hint += " --label " + name + "=" + o.selectors[name]
+		}
+	}
+	if c.ageIdentity != "" && ageRef(o.files[len(o.files)-1]) {
+		hint += " --age-identity " + shellQuote(c.ageIdentity, runtime.GOOS == "windows")
+	}
+	return hint + " " + shellQuote(o.lastFile, runtime.GOOS == "windows")
+}
+
+// shellQuote quotes for a POSIX shell, or for PowerShell on Windows, where a
+// backslash is an ordinary character. Plain text stays unquoted.
+func shellQuote(text string, windows bool) string {
+	special := func(r rune) bool {
+		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("_-./:+", r) || windows && r == '\\')
+	}
+	if text != "" && !strings.ContainsFunc(text, special) {
+		return text
+	}
+	escaped := `'\''`
+	if windows {
+		escaped = "''"
+	}
+	return "'" + strings.ReplaceAll(text, "'", escaped) + "'"
 }
 
 func (c command) prepareLaunch(o launchOptions) (env []string, all [][]byte, selected map[string][]byte, err error) {
@@ -250,7 +306,7 @@ func (c command) prepareLaunchWith(o launchOptions, dispatch func(string) (backe
 		}
 	}
 	selection := store.Merge(selections...)
-	env, err = childEnvironment(os.Environ(), selection, o.required, o.optional, c.loc.SecretsEnv)
+	env, err = childEnvironment(os.Environ(), selection, o.required, o.optional, c.stashHint(o))
 	if err != nil {
 		return nil, nil, nil, err
 	}

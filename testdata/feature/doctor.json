@@ -5,7 +5,7 @@
       "kind": "compatibility",
       "target": "<platform>",
       "status": "limited",
-      "detail": "M4 release tooling is staged; the installed default CLI and hooks remain Bash until M4.1"
+      "detail": "the installed CLI launcher runs the verified Go binary; compat/secret is the Bash rollback; installed agent hooks remain Bash until M4.1"
     },
     {
       "kind": "alias",
@@ -119,7 +119,7 @@
       "kind": "trust",
       "target": "m4",
       "status": "unverified",
-      "detail": "release tooling is staged; launcher or cache presence and matching digests do not prove provenance or activation"
+      "detail": "launcher or cache presence and matching digests do not prove provenance or activation"
     },
     {
       "kind": "config_certification",

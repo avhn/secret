@@ -71,6 +71,17 @@ func Main(args []string, in *os.File, out, errOut io.Writer) int {
 		}
 		return runClipboardClear(in, seconds, clearClipboardIfUnchanged)
 	}
+	page := findCommand(sub)
+	if page == nil {
+		return c.unknownCommand(sub)
+	}
+	sub = page.name
+	if sub == "help" {
+		return c.help(args)
+	}
+	if page.helpRequested(args) {
+		return c.help([]string{sub})
+	}
 	if sub == "hook" {
 		if len(args) != 1 || (args[0] != "claude" && args[0] != "codex") {
 			return c.fail("hook requires claude or codex", 1)
@@ -81,10 +92,7 @@ func Main(args []string, in *os.File, out, errOut io.Writer) int {
 		return 0
 	}
 	switch sub {
-	case "help", "--help", "-h":
-		fmt.Fprint(out, usage)
-		return 0
-	case "version", "--version":
+	case "version":
 		if len(args) != 0 {
 			return c.fail("version takes no arguments", 1)
 		}
@@ -94,10 +102,6 @@ func Main(args []string, in *os.File, out, errOut io.Writer) int {
 		if !isTerminal(out) {
 			return c.fail("get is human-terminal-only; use show or run instead", 1)
 		}
-	case "list", "show", "stash", "clip", "run", "exec",
-		"register", "age-init", "age-rekey", "import", "export", "rename", "rotate", "delete", "diff", "doctor", "completion", "audit", "mcp":
-	default:
-		return c.fail("unknown subcommand; use secret help", 1)
 	}
 	home, homeErr := secure.UserHome()
 	if homeErr != nil && (os.Getenv("SECRETS_DIR") == "" || os.Getenv("SECRETS_ENV") == "") {
@@ -277,6 +281,8 @@ func Main(args []string, in *os.File, out, errOut io.Writer) int {
 			return c.failure(er)
 		}
 		fmt.Fprintf(out, "copied %s; clears in %ds if unchanged\n", rest[1], secs)
+	default:
+		return c.fail("subcommand is not implemented", 1)
 	}
 	return 0
 }

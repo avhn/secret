@@ -24,26 +24,29 @@ type CompletionRequest struct {
 	Selectors store.Selectors
 }
 
-var completionCommands = []string{"age-init", "age-rekey", "audit", "clip", "completion", "delete", "diff", "doctor", "exec", "export", "get", "hook", "import", "list", "mcp", "rename", "rotate", "run", "show", "stash", "version"}
+var completionCommands = []string{"age-init", "age-rekey", "audit", "clip", "completion", "delete", "diff", "doctor", "exec", "export", "get", "help", "hook", "import", "list", "mcp", "rename", "rotate", "run", "show", "stash", "version"}
 
 var completionFlags = map[string][]string{
 	"age-init":  {"--age-identity", "--age-recipients"},
 	"age-rekey": {"--age-identity", "--age-recipients", "--age-new-identity"},
-	"audit":     {"--action", "--key", "--limit", "--outcome", "--target", "--format=json"},
-	"clip":      {"--env", "--label"}, "completion": {},
-	"delete": {"--env", "--label"}, "diff": {"--env", "--label", "--format=json"},
-	"doctor": {"--format=json"}, "exec": {"--env", "--key", "--label", "--optional-key"},
+	"audit":     {"--action", "--directory", "--key", "--limit", "--outcome", "--since", "--target", "--until", "--format=json"},
+	"clip":      {"--env", "--label"}, "completion": {"--command", "--env", "--flag", "--label", "--prefix", "-f"},
+	"delete": {"--env", "--label"}, "diff": {"--env", "--left-label", "--right-label", "--format=json"},
+	"doctor": {"--format=json", "--path", "--ripgrep-config"}, "exec": {"--env", "--key", "--label", "--optional-key", "-f"},
 	"export": {"--from", "--to", "--env", "--key", "--label", "--on-conflict=fail", "--dry-run"},
-	"get":    {"--env", "--label"}, "hook": {},
-	"import": {"--from", "--into", "--label", "--map", "--dry-run"},
-	"list":   {"--format=json"}, "mcp": {}, "rename": {"--env", "--label"},
-	"rotate": {"--env", "--label"}, "run": {"--env", "--key", "--label", "--optional-key", "--template-file"},
+	"get":    {"--env", "--label"}, "help": {}, "hook": {},
+	"import": {"--env", "--from", "--into", "--label", "--map", "--dry-run"},
+	"list":   {"--format=json"}, "mcp": {"--store"}, "rename": {"--env", "--label"},
+	"rotate": {"--env", "--label"}, "run": {"--env", "--key", "--label", "--optional-key", "--template-file", "-f"},
 	"show": {"--env", "--label", "--format=json"}, "stash": {"--env", "--label"}, "version": {},
 }
 
 func init() {
 	for _, command := range []string{"stash", "get", "clip", "run", "exec", "import", "export", "rename", "rotate", "delete"} {
 		completionFlags[command] = append(completionFlags[command], "--age-identity")
+	}
+	for _, command := range []string{"age-init", "age-rekey", "import", "export", "rename", "rotate", "delete"} {
+		completionFlags[command] = append(completionFlags[command], "--audit-dir")
 	}
 	completionFlags["list"] = append(completionFlags["list"], "--backend=age")
 }

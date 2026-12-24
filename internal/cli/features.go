@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -17,14 +18,11 @@ import (
 	"github.com/avhn/secret/internal/store"
 )
 
-// featureOptions accepts only each command's explicit grammar. It never includes
-// argument text in errors, and is not used by the legacy compatibility commands.
-func featureOptions(args []string, specification string) (map[string][]string, []string, error) {
-	allowed := make(map[string]string)
-	for _, option := range strings.Fields(specification) {
-		name := strings.TrimRight(option, "*?")
-		allowed[name] = strings.TrimPrefix(option, name)
-	}
+// featureOptions accepts only the grammar on the command's help page. Errors name
+// known options only, never other argument text. The legacy compatibility commands
+// do not use it.
+func featureOptions(sub string, args []string) (map[string][]string, []string, error) {
+	page := findCommand(sub)
 	options := make(map[string][]string)
 	var positional []string
 	for i := 0; i < len(args); i++ {
@@ -38,24 +36,30 @@ func featureOptions(args []string, specification string) (map[string][]string, [
 			continue
 		}
 		name, value, equal := strings.Cut(arg, "=")
-		kind, ok := allowed[name]
-		if !ok || (len(options[name]) != 0 && kind != "*") {
-			return nil, nil, secure.ErrInvalidRequest
+		option := page.option(name)
+		if option == nil {
+			if knownOption(name) {
+				return nil, nil, usageError(sub, sub+" does not support "+name)
+			}
+			return nil, nil, usageError(sub, "unsupported option for "+sub)
 		}
-		if kind == "?" {
+		if len(options[name]) != 0 && option.kind != "*" {
+			return nil, nil, usageError(sub, name+" may be given only once")
+		}
+		if option.kind == "?" {
 			if equal {
-				return nil, nil, secure.ErrInvalidRequest
+				return nil, nil, usageError(sub, name+" takes no value")
 			}
 			value = "true"
 		} else if !equal {
 			if i+1 == len(args) {
-				return nil, nil, errOptionArgument
+				return nil, nil, usageError(sub, name+" needs a value")
 			}
 			i++
 			value = args[i]
 		}
 		if value == "" {
-			return nil, nil, secure.ErrInvalidRequest
+			return nil, nil, usageError(sub, name+" needs a value")
 		}
 		options[name] = append(options[name], value)
 	}
@@ -69,12 +73,48 @@ func option(options map[string][]string, name string) string {
 	return options[name][0]
 }
 
-func featureSelectors(options map[string][]string) (store.Selectors, error) {
+// checkFormat accepts an absent --format or json.
+func checkFormat(sub string, options map[string][]string) error {
+	if format := option(options, "--format"); format != "" && format != "json" {
+		return usageError(sub, "--format must be json")
+	}
+	return nil
+}
+
+// requestError replaces the generic request refusal of the feature layer, which
+// has no option names, and keeps every other fixed error.
+func requestError(sub string, err error, message string) error {
+	if errors.Is(err, secure.ErrInvalidRequest) {
+		return usageError(sub, message)
+	}
+	return err
+}
+
+// refusedRequest covers refusals that only the feature layer can detect.
+func refusedRequest(sub string) string {
+	return sub + " was refused; check the references, key names, labels and limits, and that SECRETS_DIR is absolute"
+}
+
+func cleanAbsolute(path string) bool { return filepath.IsAbs(path) && filepath.Clean(path) == path }
+
+// explicitReference reports whether a reference is in one of referenceForms.
+func explicitReference(reference string) bool {
+	if path, ok := strings.CutPrefix(reference, "file:"); ok {
+		return cleanAbsolute(path)
+	}
+	if !providerRef(reference) && !ageRef(reference) {
+		return false
+	}
+	_, err := (store.Locator{}).Resolve(reference)
+	return err == nil
+}
+
+func featureSelectors(sub string, options map[string][]string) (store.Selectors, error) {
 	selectors := store.Selectors{}
 	for _, name := range []string{"--env", "--label"} {
 		for _, value := range options[name] {
 			if err := selectors.AddSelector(name, value); err != nil {
-				return nil, secure.ErrInvalidRequest
+				return nil, usageError(sub, name+" is not a valid label, or conflicts with another selector")
 			}
 		}
 	}
@@ -132,18 +172,17 @@ func (c command) metadataReferences(names []string, discover bool) ([]string, er
 }
 
 func (c command) inventory(sub string, args []string) int {
-	spec := "--format"
-	if sub == "show" {
-		spec += " --env* --label*"
-	}
-	options, names, err := featureOptions(args, spec)
+	options, names, err := featureOptions(sub, args)
 	if err != nil {
 		return c.failure(err)
 	}
-	if option(options, "--format") != "json" || (sub == "list" && len(names) != 0) {
-		return c.failure(secure.ErrInvalidRequest)
+	if err := checkFormat(sub, options); err != nil {
+		return c.failure(err)
 	}
-	sel, err := featureSelectors(options)
+	if sub == "list" && len(names) != 0 {
+		return c.failure(usageError(sub, "list takes options only"))
+	}
+	sel, err := featureSelectors(sub, options)
 	if err != nil {
 		return c.failure(err)
 	}
@@ -159,18 +198,23 @@ func (c command) inventory(sub string, args []string) int {
 }
 
 func (c command) diff(args []string) int {
-	options, names, err := featureOptions(args, "--format --env* --left-label* --right-label*")
+	options, names, err := featureOptions("diff", args)
 	if err != nil {
 		return c.failure(err)
 	}
-	format := option(options, "--format")
-	if (format != "" && format != "json") || len(names) < 1 || len(names) > 2 || (len(options["--env"]) != 0 && len(options["--env"]) != 2) {
-		return c.failure(secure.ErrInvalidRequest)
+	if err := checkFormat("diff", options); err != nil {
+		return c.failure(err)
+	}
+	if len(names) < 1 || len(names) > 2 {
+		return c.failure(usageError("diff", "diff needs one or two REF arguments"))
 	}
 	left, right := store.Selectors{}, store.Selectors{}
-	if envs := options["--env"]; len(envs) == 2 {
+	if envs := options["--env"]; len(envs) != 0 {
+		if len(envs) != 2 {
+			return c.failure(usageError("diff", "--env must be given twice, for the left and the right side"))
+		}
 		if left.AddSelector("--env", envs[0]) != nil || right.AddSelector("--env", envs[1]) != nil {
-			return c.failure(secure.ErrInvalidRequest)
+			return c.failure(usageError("diff", "--env is not a valid label value"))
 		}
 	}
 	for _, side := range []struct {
@@ -179,7 +223,7 @@ func (c command) diff(args []string) int {
 	}{{"--left-label", left}, {"--right-label", right}} {
 		for _, label := range options[side.name] {
 			if side.selectors.AddSelector("--label", label) != nil {
-				return c.failure(secure.ErrInvalidRequest)
+				return c.failure(usageError("diff", side.name+" is not a valid label, or conflicts with another selector"))
 			}
 		}
 	}
@@ -202,7 +246,7 @@ func (c command) diff(args []string) int {
 	if err != nil {
 		return c.failure(err)
 	}
-	if format == "json" {
+	if option(options, "--format") == "json" {
 		return c.jsonDocument(document)
 	}
 	for _, record := range document.Records {
@@ -214,33 +258,61 @@ func (c command) diff(args []string) int {
 }
 
 func (c command) doctor(args []string) int {
-	options, refs, err := featureOptions(args, "--format --path* --ripgrep-config")
+	options, names, err := featureOptions("doctor", args)
 	if err != nil {
 		return c.failure(err)
 	}
-	if format := option(options, "--format"); format != "" && format != "json" {
-		return c.failure(secure.ErrInvalidRequest)
+	if err := checkFormat("doctor", options); err != nil {
+		return c.failure(err)
+	}
+	for _, name := range []string{"--path", "--ripgrep-config"} {
+		for _, path := range options[name] {
+			if !cleanAbsolute(path) {
+				return c.failure(usageError("doctor", name+" must be an absolute path without . or .. parts"))
+			}
+		}
 	}
 	cwd, err := os.Getwd()
 	if err != nil {
-		return c.failure(secure.ErrInvalidRequest)
+		return c.fail("cannot locate the working directory", 1)
+	}
+	refs := make([]string, 0, len(names))
+	for _, name := range names {
+		ref, err := c.loc.Resolve(name)
+		if err == nil && !providerRef(ref) && !ageRef(ref) && !strings.HasPrefix(ref, "file:") {
+			// Names and plain paths resolve as in show; the report needs file:ABS_PATH.
+			ref, err = filepath.Abs(ref)
+			ref = "file:" + ref
+		}
+		if err != nil || !explicitReference(ref) {
+			return c.failure(usageError("doctor", "REF must be a store name, a path, "+referenceForms))
+		}
+		refs = append(refs, ref)
 	}
 	report, err := feature.RunDoctor(feature.DoctorOptions{Home: c.loc.Home, Cwd: cwd, SecretsDir: c.dir, Paths: options["--path"], References: refs, RipgrepConfig: option(options, "--ripgrep-config")})
 	if err != nil {
-		return c.failure(err)
+		return c.failure(requestError("doctor", err, "doctor needs absolute HOME and SECRETS_DIR, and at most 128 REF and 128 --path"))
 	}
 	return c.jsonDocument(report)
 }
 
 func (c command) completion(args []string) int {
-	options, rest, err := featureOptions(args, "--command --flag --prefix -f* --env* --label*")
+	options, rest, err := featureOptions("completion", args)
 	if err != nil {
 		return c.failure(err)
 	}
 	if len(rest) != 0 {
-		return c.failure(secure.ErrInvalidRequest)
+		return c.failure(usageError("completion", "completion takes options only"))
 	}
-	sel, err := featureSelectors(options)
+	if name := option(options, "--command"); name != "" && findCommand(name) == nil {
+		return c.failure(usageError("completion", "--command is not a secret command"))
+	}
+	switch option(options, "--flag") {
+	case "", "reference", "--from", "--to", "--into", "--key", "--optional-key", "--label":
+	default:
+		return c.failure(usageError("completion", "--flag must be reference, --from, --to, --into, --key, --optional-key or --label"))
+	}
+	sel, err := featureSelectors("completion", options)
 	if err != nil {
 		return c.failure(err)
 	}
@@ -270,18 +342,41 @@ func (c command) completion(args []string) int {
 }
 
 func (c command) audit(args []string) int {
-	options, rest, err := featureOptions(args, "--directory --format --action --target --key --outcome --limit --since --until")
+	options, rest, err := featureOptions("audit", args)
 	if err != nil {
 		return c.failure(err)
 	}
-	if len(rest) != 0 || option(options, "--directory") == "" || (option(options, "--format") != "" && option(options, "--format") != "json") {
-		return c.failure(secure.ErrInvalidRequest)
+	if err := checkFormat("audit", options); err != nil {
+		return c.failure(err)
+	}
+	if len(rest) != 0 {
+		return c.failure(usageError("audit", "audit takes options only"))
+	}
+	if option(options, "--directory") == "" {
+		return c.failure(usageError("audit", "audit needs --directory"))
+	}
+	if !cleanAbsolute(option(options, "--directory")) {
+		return c.failure(usageError("audit", "--directory must be an absolute path without . or .. parts"))
 	}
 	query := feature.AuditQuery{Action: store.OperatorAction(option(options, "--action")), Target: option(options, "--target"), Key: option(options, "--key"), Outcome: store.AuditOutcome(option(options, "--outcome"))}
+	if query.Action != "" && !query.Action.Valid() {
+		return c.failure(usageError("audit", "--action must be register, age-init, age-rekey, import, export, rotate, rename or delete"))
+	}
+	if query.Target != "" && !explicitReference(query.Target) {
+		return c.failure(usageError("audit", "--target must be "+referenceForms))
+	}
+	if query.Key != "" && store.ValidateIdentity(query.Key, nil) != nil {
+		return c.failure(usageError("audit", "--key is not a valid key name"))
+	}
+	switch query.Outcome {
+	case "", store.AuditSuccess, store.AuditFailure, store.AuditDeclined, store.AuditRecovery:
+	default:
+		return c.failure(usageError("audit", "--outcome must be success, failure, declined or recovery_required"))
+	}
 	if value := option(options, "--limit"); value != "" {
 		query.Limit, err = strconv.Atoi(value)
-		if err != nil {
-			return c.failure(secure.ErrInvalidRequest)
+		if err != nil || query.Limit < 0 || query.Limit > 10000 {
+			return c.failure(usageError("audit", "--limit must be a number up to 10000"))
 		}
 	}
 	for _, bound := range []struct {
@@ -291,7 +386,7 @@ func (c command) audit(args []string) int {
 		if value := option(options, bound.name); value != "" {
 			*bound.target, err = time.Parse(time.RFC3339, value)
 			if err != nil {
-				return c.failure(secure.ErrInvalidRequest)
+				return c.failure(usageError("audit", bound.name+" must be an RFC3339 time, such as 2026-01-31T00:00:00Z"))
 			}
 		}
 	}
@@ -307,14 +402,25 @@ func (c command) audit(args []string) int {
 }
 
 func (c command) mcp(args []string) int {
-	options, rest, err := featureOptions(args, "--store*")
+	options, rest, err := featureOptions("mcp", args)
 	if err != nil {
 		return c.failure(err)
 	}
 	if len(rest) != 0 {
-		return c.failure(secure.ErrInvalidRequest)
+		return c.failure(usageError("mcp", "mcp takes options only"))
 	}
-	server, err := feature.NewMCPServer(feature.MCPConfig{Enabled: len(options["--store"]) != 0, Stores: options["--store"], Directory: c.dir})
+	if len(options["--store"]) == 0 {
+		return c.failure(usageError("mcp", "mcp needs --store"))
+	}
+	for _, reference := range options["--store"] {
+		if !explicitReference(reference) {
+			return c.failure(usageError("mcp", "--store must be "+referenceForms))
+		}
+	}
+	server, err := feature.NewMCPServer(feature.MCPConfig{Enabled: true, Stores: options["--store"], Directory: c.dir})
+	if errors.Is(err, feature.ErrMCPConfig) {
+		return c.failure(usageError("mcp", "--store allows at most 64 different references, and keystores need an absolute SECRETS_DIR"))
+	}
 	if err != nil {
 		return c.failure(err)
 	}
@@ -372,24 +478,90 @@ func (c command) operate(sub string, args []string) int {
 	return c.operateTerminal(sub, args, terminal)
 }
 
-func (c command) operateTerminal(sub string, args []string, terminal *OperatorTerminal) int {
-	spec := "--env* --label* --audit-dir --age-identity"
+// checkOperands names the first missing or malformed operand before the feature
+// layer, whose errors carry no option names, validates the whole request again.
+func checkOperands(sub string, options map[string][]string, rest []string) error {
+	references := map[string]string{}
+	switch sub {
+	case "import", "export":
+		if len(rest) != 0 {
+			return usageError(sub, sub+" takes options only")
+		}
+		target := "--into"
+		if sub == "export" {
+			target = "--to"
+			references["--from"] = option(options, "--from")
+		}
+		for _, name := range []string{"--from", target} {
+			if option(options, name) == "" {
+				return usageError(sub, sub+" needs "+name)
+			}
+		}
+		references[target] = option(options, target)
+	default:
+		operands := []string{"REF", "KEY"}
+		if sub == "rename" {
+			operands = []string{"REF", "OLD", "NEW"}
+		}
+		if len(rest) != len(operands) {
+			return usageError(sub, sub+" needs "+strings.Join(operands, " "))
+		}
+		references["REF"] = rest[0]
+		for i, key := range rest[1:] {
+			if store.ValidateIdentity(key, nil) != nil {
+				return usageError(sub, operands[i+1]+" is not a valid key name")
+			}
+		}
+	}
+	for _, name := range []string{"--from", "--into", "--to", "REF"} {
+		if reference, ok := references[name]; ok && !explicitReference(reference) {
+			return usageError(sub, name+" must be "+referenceForms)
+		}
+	}
 	switch sub {
 	case "import":
-		spec += " --from --into --map* --dry-run?"
+		kind, item, ok := strings.Cut(option(options, "--from"), ":")
+		if !ok || item == "" || (kind != "dotenv" && kind != "op" && kind != "bw") || (kind == "dotenv" && !cleanAbsolute(item)) {
+			return usageError(sub, "--from must be dotenv:ABS_PATH, op:ID or bw:ID")
+		}
+		if kind != "dotenv" && len(options["--map"]) == 0 {
+			return usageError(sub, "import from op or bw needs --map")
+		}
+		for _, mapping := range options["--map"] {
+			if _, key, ok := strings.Cut(mapping, "="); !ok || store.ValidateIdentity(key, nil) != nil {
+				return usageError(sub, "--map must be FIELD=KEY")
+			}
+		}
 	case "export":
-		spec += " --from --to --key* --on-conflict --dry-run?"
+		if strings.HasPrefix(option(options, "--to"), "file:") {
+			return usageError(sub, "--to must be a keystore or age reference, never a file")
+		}
+		if option(options, "--on-conflict") != "fail" {
+			return usageError(sub, "export needs --on-conflict=fail")
+		}
+		for _, key := range options["--key"] {
+			if store.ValidateIdentity(key, nil) != nil {
+				return usageError(sub, "--key is not a valid key name")
+			}
+		}
 	}
-	options, rest, err := featureOptions(args, spec)
+	return nil
+}
+
+func (c command) operateTerminal(sub string, args []string, terminal *OperatorTerminal) int {
+	options, rest, err := featureOptions(sub, args)
 	if err != nil {
 		return c.failure(err)
 	}
 	c.ageIdentity = option(options, "--age-identity")
 	if c.ageIdentity != "" && !backend.ValidateAgeIdentityPath(c.loc.Home, c.ageIdentity) {
-		return c.failure(secure.ErrInvalidRequest)
+		return c.failure(usageError(sub, "--age-identity"+ageKeyPathRule))
 	}
-	sel, err := featureSelectors(options)
+	sel, err := featureSelectors(sub, options)
 	if err != nil {
+		return c.failure(err)
+	}
+	if err := checkOperands(sub, options, rest); err != nil {
 		return c.failure(err)
 	}
 	var audit *feature.AuditLog
@@ -416,31 +588,15 @@ func (c command) operateTerminal(sub string, args []string, terminal *OperatorTe
 	var result feature.OperatorResult
 	switch sub {
 	case "import":
-		if len(rest) != 0 {
-			return c.failure(secure.ErrInvalidRequest)
-		}
 		mappings := make([]feature.FieldMapping, 0, len(options["--map"]))
 		for _, mapping := range options["--map"] {
-			field, key, ok := strings.Cut(mapping, "=")
-			if !ok {
-				return c.failure(secure.ErrInvalidRequest)
-			}
+			field, key, _ := strings.Cut(mapping, "=")
 			mappings = append(mappings, feature.FieldMapping{Field: field, Key: key})
 		}
 		result, err = operator.Import(ctx, feature.ImportRequest{Source: option(options, "--from"), Target: option(options, "--into"), Labels: sel, Mappings: mappings, DryRun: dryRun})
 	case "export":
-		if len(rest) != 0 {
-			return c.failure(secure.ErrInvalidRequest)
-		}
 		result, err = operator.Export(ctx, feature.ExportRequest{Source: option(options, "--from"), Target: option(options, "--to"), Selectors: sel, Keys: options["--key"], OnConflict: option(options, "--on-conflict"), DryRun: dryRun})
 	default:
-		count := 2
-		if sub == "rename" {
-			count = 3
-		}
-		if len(rest) != count {
-			return c.failure(secure.ErrInvalidRequest)
-		}
 		request := feature.LifecycleRequest{Action: store.OperatorAction(sub), Reference: rest[0], Key: rest[1], Labels: sel}
 		if sub == "rename" {
 			request.NewKey = rest[2]
@@ -470,7 +626,7 @@ func (c command) operateTerminal(sub string, args []string, terminal *OperatorTe
 		}
 	}
 	if err != nil {
-		return c.failure(err)
+		return c.failure(requestError(sub, err, refusedRequest(sub)))
 	}
 	if !dryRun {
 		if _, err := fmt.Fprintf(c.out, "%s completed: %s\n", result.Action, result.Target); err != nil {

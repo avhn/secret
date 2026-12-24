@@ -21,20 +21,28 @@ func (c command) openProviderRead(ctx context.Context, reference string) ([]stor
 }
 func parseRegister(args []string) (feature.RegisterRequest, error) {
 	if len(args) < 2 {
-		return feature.RegisterRequest{}, secure.ErrInvalidRequest
+		return feature.RegisterRequest{}, usageError("register", "register needs onepassword:NAME KEY")
 	}
 	request := feature.RegisterRequest{Target: args[0], Key: args[1]}
-	options, rest, err := featureOptions(args[2:], "--reference --account --auth --label*")
-	if err != nil || len(rest) != 0 {
-		return feature.RegisterRequest{}, secure.ErrInvalidRequest
-	}
-	labels, err := featureSelectors(options)
+	options, rest, err := featureOptions("register", args[2:])
 	if err != nil {
-		return feature.RegisterRequest{}, secure.ErrInvalidRequest
+		return feature.RegisterRequest{}, err
+	}
+	if len(rest) != 0 {
+		return feature.RegisterRequest{}, usageError("register", "register needs onepassword:NAME KEY before its options")
+	}
+	for _, name := range []string{"--reference", "--account", "--auth"} {
+		if option(options, name) == "" {
+			return feature.RegisterRequest{}, usageError("register", "register needs "+name)
+		}
+	}
+	labels, err := featureSelectors("register", options)
+	if err != nil {
+		return feature.RegisterRequest{}, err
 	}
 	request.Labels = labels
 	request.Provider = store.OnePasswordReference{Reference: option(options, "--reference"), AccountUUID: option(options, "--account"), Auth: option(options, "--auth")}
-	return request, feature.ValidateRegisterRequest(request)
+	return request, requestError("register", feature.ValidateRegisterRequest(request), "register was refused; check the store name, key, labels and 1Password reference")
 }
 
 // Registration has its own challenge rather than extending writable-operator

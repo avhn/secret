@@ -12,6 +12,8 @@ import (
 	"github.com/avhn/secret/internal/store"
 )
 
+const ageKeyPathRule = " must be an absolute path under HOME/.secrets/.age-keys"
+
 func ageRef(reference string) bool { return strings.HasPrefix(reference, "age:") }
 func (c command) ageConfig() backend.AgeConfig {
 	return backend.AgeConfig{Home: c.loc.Home, SecretsDir: c.dir, IdentityFile: c.ageIdentity}
@@ -62,12 +64,18 @@ func (c command) ageNames(reference string) ([]store.ManifestRecord, error) {
 	return envelope.Records, nil
 }
 func (c command) ageList(args []string) int {
-	options, rest, err := featureOptions(args, "--backend --format")
+	options, rest, err := featureOptions("list", args)
 	if err != nil {
 		return c.failure(err)
 	}
-	if len(rest) != 0 || option(options, "--backend") != "age" || (option(options, "--format") != "" && option(options, "--format") != "json") {
-		return c.failure(secure.ErrInvalidRequest)
+	if err := checkFormat("list", options); err != nil {
+		return c.failure(err)
+	}
+	if option(options, "--backend") != "age" {
+		return c.failure(usageError("list", "--backend must be age"))
+	}
+	if len(rest) != 0 {
+		return c.failure(usageError("list", "list takes options only"))
 	}
 	// Listing is explicit and age-only. Validate every discovered envelope rather
 	// than silently omitting an invalid target. Default discovery remains unchanged.
@@ -117,27 +125,31 @@ func (c command) ageOperate(sub string, args []string) int {
 		return c.failure(err)
 	}
 	defer terminal.Close()
-	spec := "--age-identity --age-recipients --audit-dir"
-	if sub == "age-rekey" {
-		spec += " --age-new-identity"
-	}
-	options, rest, err := featureOptions(args, spec)
+	return c.ageOperateTerminal(sub, args, terminal)
+}
+
+func (c command) ageOperateTerminal(sub string, args []string, terminal *OperatorTerminal) int {
+	options, rest, err := featureOptions(sub, args)
 	if err != nil {
 		return c.failure(err)
 	}
 	if len(rest) != 1 || !ageRef(rest[0]) {
-		return c.failure(secure.ErrInvalidRequest)
+		return c.failure(usageError(sub, sub+" needs one age:NAME"))
 	}
 	if _, err := store.AgePath(c.dir, rest[0]); err != nil {
-		return c.failure(secure.ErrInvalidRequest)
+		return c.failure(usageError(sub, "age:NAME needs a simple name and an absolute SECRETS_DIR"))
 	}
-	for _, name := range []string{"--age-identity", "--age-recipients"} {
-		if !backend.ValidateAgeIdentityPath(c.loc.Home, option(options, name)) {
-			return c.failure(secure.ErrInvalidRequest)
+	required := []string{"--age-identity", "--age-recipients"}
+	if sub == "age-rekey" {
+		required = append(required, "--age-new-identity")
+	}
+	for _, name := range required {
+		if option(options, name) == "" {
+			return c.failure(usageError(sub, sub+" needs "+name))
 		}
-	}
-	if sub == "age-rekey" && !backend.ValidateAgeIdentityPath(c.loc.Home, option(options, "--age-new-identity")) {
-		return c.failure(secure.ErrInvalidRequest)
+		if !backend.ValidateAgeIdentityPath(c.loc.Home, option(options, name)) {
+			return c.failure(usageError(sub, name+ageKeyPathRule))
+		}
 	}
 	request := OperatorRequest{Action: store.OperatorAction(sub), Target: rest[0]}
 	// No identity or recipient file is touched before exact target confirmation.
