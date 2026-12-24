@@ -16,8 +16,9 @@ Describe the command or tool call and the decision you observed. **Never
 include a real credential.** A synthetic value such as `synthetic-token`
 reproduces every case.
 
-The items under [what it does not protect](#what-it-does-not-protect) are
-outside the model. Reports about them are welcome as hardening suggestions.
+Secret does not claim to stop what is listed under
+[what it does not protect](#what-it-does-not-protect). Reports about those
+items are welcome as hardening suggestions.
 
 ## The parts
 
@@ -45,8 +46,8 @@ You can use each part alone.
 - `stash` reads the value from a hidden prompt or stdin. It writes a private
   file and renames it over the store under a lock. It refuses symlinks and
   targets that are not regular files.
-- `get` prints only to a terminal. Commands that change records require a
-  terminal and a typed confirmation.
+- `get` prints only to a terminal. `import`, `export`, `rotate`, `rename` and
+  `delete` need a terminal and a typed confirmation.
 - A writer that is killed leaves its lock in place. Secret never removes
   another process's lock; you check and remove it.
 
@@ -140,7 +141,8 @@ that ends with it, and reads confirmations only from the console. See
 - **`get` and `exec`.** Neither redacts. The guard denies both to agents.
 - **What the child does.** A child can write a value to a file, send it over
   the network or put it in its own arguments, where the process list shows
-  it. Descendants that a `run` child leaves running are not supervised.
+  it. `run` stops the child's process group when it ends; a process that
+  moved itself to another group or session keeps running.
 - **The clipboard.** `clip` exposes the value to everything that reads the
   clipboard. The guard allows `clip` for agents because the value does not
   reach their output; the skill limits it to your explicit request, which a
@@ -164,11 +166,14 @@ not show who wrote a file or detect an older valid copy put back.
   `workdir`. If it differs from the session directory, relative paths are
   checked against the wrong directory.
 - **Indirection.** The guard does not evaluate commands. A variable set
-  elsewhere, a file of commands, a computed string or `eval` can name a
+  elsewhere, a file of commands, a computed string, `eval`, an alias, a
+  function or an interpreter that reads paths from its input can name a
   protected file without spelling it. A script written and run in one
-  command, a copy, a symlink or an archive made in the same command is not
-  traced. Archive extraction to disk is allowed and member names are not
-  inspected.
+  command, text piped into an interpreter, a copy, a symlink or an archive
+  made in the same command is not traced, and neither is a Git directory built
+  by hand. Archive extraction to disk is allowed and member names are not
+  inspected. Unusual glob classes and rare option abbreviations can also get
+  past it.
 - **Inherited variables in arguments.** `basename "$TOKEN"` or `ls "$TOKEN"`
   can print an inherited value. Only `echo` and `printf` are checked. `curl`
   can upload an unresolved shell variable.

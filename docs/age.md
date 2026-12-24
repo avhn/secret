@@ -100,12 +100,13 @@ renames it over the store. It never writes plaintext to disk.
 
 - Encryption protects values at rest. Key names, labels, recipients and the
   approximate file size stay visible.
-- Reading a value detects a corrupted or swapped file. It does not detect an
-  older valid copy put back in place, and it does not show who wrote the file.
+- Reading a value detects a damaged file and changed names, labels or
+  recipients. It does not detect another valid store, or an older copy, put in
+  its place, and it does not show who wrote the file.
 - A store holds at most 16 MiB of values and 1,024 keys.
 - `secret` clears its own copies of plaintext and key material after use. The
-  age library, the Go runtime, swap and core dumps can keep copies. This is
-  not secure erasure.
+  age library keeps the private key in a string that cannot be cleared, and the
+  Go runtime, swap and core dumps can keep copies. This is not secure erasure.
 - A process running as you, or an agent that works around the guard, can read
   the key files.
 - Only native X25519 recipients work. `secret` uses the pinned library

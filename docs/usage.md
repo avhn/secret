@@ -21,7 +21,8 @@ secret show ~/.secrets.env                    # API_TOKEN=<40 bytes>
 secret stash ~/.secrets.env API_TOKEN         # hidden prompt, atomic write
 ```
 
-A bare `NAME` means `~/.secrets/NAME.secret`. A path means that file.
+A bare `NAME` means `~/.secrets/NAME.secret`, or `~/.secrets/.NAME.secret` if
+the first does not exist. A path means that file.
 `file:PATH` forces a literal file path, including one that looks like another
 kind of reference.
 
@@ -108,7 +109,9 @@ SECRET_KEYCHAIN=/absolute/team.keychain-db secret show keychain:team
 `run` puts the selected keys into the command's environment and replaces
 every loaded value in its output with `<redacted>`. `--key` names a required
 key and `--optional-key` one that may be missing. Without either, `run`
-exports every matching key. Later `-f` stores override earlier ones.
+exports every matching key. Later `-f` stores override earlier ones. A key
+that the stores hold but you did not select is removed from the command's
+environment, even if your shell had exported it.
 
 `run` and `exec` return the command's exit status. As in a shell, 127 means that
 the command was not found and 126 that it cannot run: no execute permission, a
@@ -275,7 +278,7 @@ in the stores on the line. It never prints an error, contacts a keystore or
 creates a file. `age:` stores appear once you have typed `age:`.
 
 For your own scripts, `secret completion --command CMD` prints candidates one
-per line, and with `--flag` the names in the stores given with `-f`.
+per line. Add `--flag --key -f STORE` to list the key names of a store.
 
 ## MCP server
 

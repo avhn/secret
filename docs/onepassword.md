@@ -15,9 +15,9 @@ Run it in your own terminal. See [import](usage.md#import-and-export).
 
 `onepassword:NAME` stores, which would read a value from 1Password each time
 you use it, are switched off in every release. No environment variable, flag
-or build option turns them on. `secret register` and every command given an
-`onepassword:` reference exit with status 1. `secret doctor` may check that
-`op` exists and never runs it.
+or build option turns them on. `secret register` and every other command that
+is given an `onepassword:` reference exit with status 1. The exception is
+`secret doctor`, which reports whether `op` exists and never runs it.
 
 The feature stays off until two things exist: a licensing review, and tests
 against a real 1Password service account. So far it has run only against a

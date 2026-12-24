@@ -376,8 +376,8 @@ class ConfiguredLauncherTests(unittest.TestCase):
         self.assertIn("## Configured value-consuming launchers\n", document)
         self.assertIn("Windows long-lived exec shipped in v0.3.4", self.document)
         for marker in ("not the names-only", "printed absolute executable path", "human-approved",
-                       "unfiltered", "ignoring EOF", "terminate the wrapper", "real-host evidence",
-                       "no hook", "agent-denial"):
+                       "unfiltered", "ignoring EOF", "blocked on output", "terminates the server directly",
+                       "real-host evidence", "does not let your agent", "still\n  denies it"):
             self.assertIn(marker, self.document)
         self.assertEqual(set(re.findall(r"(?<![\d.])(\d+\.\d+\.\d+)(?![\d.])", self.document)), {"0.3.4", "0.4.1"})
 

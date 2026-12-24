@@ -194,9 +194,9 @@ sh scripts/verify-release.sh /absolute/private/assets FULL_AUTHENTICATED_C \
 
 This checks every file against the committed checksums, the tag and C, and
 every attestation with gh. It may contact GitHub's trust service: a local
-bundle does not make the check offline. Keep one bundle file per digest. A
-verified bundle is authentic; whether your Desktop version runs it is a
-separate question (see [setup](setup.md#claude-desktop-bundle)).
+bundle does not make the check offline. Keep one bundle file per digest. This
+shows that the Desktop bundle is genuine, not that your version of Claude
+Desktop can run it (see [setup](setup.md#claude-desktop-bundle)).
 
 ## Pre-downloaded and offline installation
 

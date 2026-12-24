@@ -88,8 +88,8 @@ server's environment: `env` in Desktop, Cursor and VS Code JSON,
 `[mcp_servers.secret.env]` in Codex and ChatGPT TOML, `environment` in
 OpenCode, or `--env SECRETS_DIR=ABSOLUTE_MANIFEST_DIRECTORY` before `--` in
 Claude Code. Each keystore works on its own platform only. The server reads an
-`age:` store's key names without your identity file and cannot authenticate
-them.
+`age:` store's key names without your identity file, so it cannot tell whether
+someone altered the list.
 
 ## Clients
 
@@ -320,12 +320,12 @@ If `~/.codex/hooks.json` already exists, merge the `PreToolUse` groups into it
 by hand. Then trust the hook in `/hooks`.
 
 The guard allows plain `rg` only when ripgrep's configuration excludes store
-files. Install the example configuration, or merge its globs into your own:
+files. Save the [example configuration](../examples/ripgreprc) as
+`~/.config/ripgrep/config`, or merge its globs into your own, and add this to
+your shell profile:
 
 ```
-mkdir -p ~/.config/ripgrep
-cp ~/.local/share/secret/examples/ripgreprc ~/.config/ripgrep/config
-export RIPGREP_CONFIG_PATH="$HOME/.config/ripgrep/config"  # in your shell profile
+export RIPGREP_CONFIG_PATH="$HOME/.config/ripgrep/config"
 ```
 
 The guard prevents accidents. It does not see tools outside its hooks, and a
@@ -355,7 +355,8 @@ Some MCP servers need a credential in their environment. `secret exec` can
 start such a server, so the client's configuration holds a key name and no
 value. This is not the names-only server above, and you set it up yourself: do
 not let an agent add it as a way to reach values. It works on Linux and
-macOS. Windows long-lived exec shipped in v0.3.4 and works the same way.
+macOS. Windows long-lived exec shipped in v0.3.4 and differs in one point,
+listed under the limits.
 
 Replace the command with the installer's printed absolute executable path and
 the store with a human-approved absolute file path. `exec -f` takes a plain
@@ -390,14 +391,16 @@ Limits:
 - `exec` output is unfiltered. The launched server receives the selected
   values and can print or send them anywhere.
 - The server owns its shutdown. When the client closes stdin, the server must
-  exit. A server ignoring EOF keeps running until the client decides to
-  terminate the wrapper, which is the `secret` process. On Windows, killing
-  only a process between the client and `secret` may leave `secret` running.
-  See [Windows launchers](windows.md#long-lived-configured-exec-launchers).
+  exit. A server ignoring EOF or blocked on output keeps running until the
+  client terminates it. On Linux and macOS `secret` replaces itself with the
+  server, so the client terminates the server directly. On Windows `secret.exe`
+  stays as the parent, and killing only a process between the client and
+  `secret` may leave it running. See
+  [Windows launchers](windows.md#long-lived-configured-exec-launchers).
 - The example was tested with simulated clients. Startup, reconnect and
   shutdown in Claude Code, Codex or OpenCode have no real-host evidence yet.
-- A launcher grants no hook exception and changes no agent-denial rule: the
-  guard still denies `exec` in an agent's shell.
+- Adding a launcher does not let your agent run `secret exec`. The guard still
+  denies it.
 
 ## Update, rollback and remove
 
