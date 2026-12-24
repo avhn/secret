@@ -644,8 +644,8 @@ func TestWindowsExecFullStatusAndInvalidStreams(t *testing.T) {
 		}
 	}
 	c.out, c.errOut = out, diagnostic
-	if c.execChild([]string{filepath.Join(dir, "missing.exe")}, os.Environ()) != 1 {
-		t.Fatal("missing executable accepted")
+	if status := c.execChild([]string{filepath.Join(dir, "missing.exe")}, os.Environ()); status != 127 {
+		t.Fatalf("missing executable: status %d", status)
 	}
 	signals := make(chan os.Signal, 1)
 	signals <- os.Interrupt
