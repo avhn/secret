@@ -278,7 +278,7 @@ func (c command) lineCandidates(shell, line string) (string, []string) {
 				return fmt.Sprintf("command %d", child), []string{line[words[child].start:]}
 			}
 			marker = true
-		case marker || !strings.HasPrefix(word.text, "-"):
+		case marker || !strings.HasPrefix(word.text, "-"), option == nil && l.readsSelectors() && isOperand(word.text, l.operands):
 			l.addStore(l.page.operand(l.operands), word)
 			l.operands++
 		case option == nil:
@@ -322,6 +322,12 @@ func (c command) lineCandidates(shell, line string) (string, []string) {
 		return "none", nil
 	}
 	return completionReply(l.optionNames(), "", false)
+}
+
+// readsSelectors reports the commands that selectors parses. show leaves it as soon
+// as it gets --format.
+func (l *completionLine) readsSelectors() bool {
+	return slices.Contains([]string{"show", "stash", "get", "clip"}, l.page.name) && len(l.options["--format"]) == 0
 }
 
 // completionReply falls back to file names only when no candidate matches.

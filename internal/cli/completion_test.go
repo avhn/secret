@@ -150,6 +150,12 @@ func TestCompleteLine(t *testing.T) {
 
 		{"secret get synthetic ", "words", "OTHER|TOKEN"},
 		{"secret get --env prod synthetic O", "words", "OTHER"},
+		{"secret get -dash ", "words", "DASH"}, // the parser reads a store here
+		{"secret stash --env dev -dash D", "words", "DASH"},
+		{"secret clip --key=x T", "none", ""}, // here --key=x is a store without keys
+		{"secret get synthetic -dash T", "words", "TOKEN"},
+		{"secret show --format json -dash h", "words", "hidden"},
+		{"secret rotate -dash k", "words", "keychain:team"}, // no store name there
 		{"secret get --env dev synthetic O", "none", ""},
 		{"secret clip 'with space' ", "words", "SPACED"},
 		{"secret clip synthetic TOKEN ", "none", ""},

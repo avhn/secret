@@ -353,9 +353,14 @@ func missingArgument(option string) error {
 	return errors.New("option " + option + " needs an argument")
 }
 
-// selectors reads --env and --label anywhere among the operands, up to a --. In
-// place of FILE any other word with a dash is an operand, as a store may have such
-// a name. After FILE it is an unsupported option.
+// isOperand classifies a word that is not an option of the command, for selectors
+// and completion. In place of FILE a word with a dash is an operand, as a store may
+// have such a name. After FILE it is an unsupported option.
+func isOperand(word string, operands int) bool {
+	return operands == 0 || !strings.HasPrefix(word, "-")
+}
+
+// selectors reads --env and --label anywhere among the operands, up to a --.
 func selectors(sub string, args []string) (store.Selectors, []string, error) {
 	s := store.Selectors{}
 	var operands []string
@@ -366,7 +371,7 @@ func selectors(sub string, args []string) (store.Selectors, []string, error) {
 		}
 		opt, value, equal := strings.Cut(arg, "=")
 		if opt != "--env" && opt != "--label" {
-			if len(operands) != 0 && strings.HasPrefix(arg, "-") {
+			if !isOperand(arg, len(operands)) {
 				if knownOption(opt) {
 					return nil, nil, usageError(sub, sub+" does not support "+opt)
 				}
