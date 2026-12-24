@@ -37,9 +37,9 @@ def next_patch(version):
 
 
 def replace(text, pairs):
-    """Replace whole version numbers, so 0.6.3 never matches inside 10.6.3."""
+    """Replace whole version numbers, so 0.6.1 matches in neither 10.6.1 nor 0.6.10."""
     table = dict(pairs)
-    pattern = r"(?<![\d.])(?:" + "|".join(re.escape(old) for old in table) + ")"
+    pattern = r"(?<![\d.])(?:" + "|".join(re.escape(old) for old in table) + r")(?!\d)"
     return re.sub(pattern, lambda match: table[match[0]], text)
 
 

@@ -60,5 +60,56 @@ class RuntimeInventoryTests(unittest.TestCase):
         self.assertIn("regenerate the canonical inventory with Bash 4+", result.stderr)
 
 
+class ShardTests(unittest.TestCase):
+    """A split suite may only succeed when every case really ran and passed."""
+
+    CASES = """
+one() {
+    printf 'guard\\t%s\\tdecision\\tdeny\\n' "$1" >>"$SECRET_TEST_INVENTORY"
+    in_shard guard "$1" || return 0
+    if [[ "${2:-pass}" == pass ]]; then PASSED=$((PASSED + 1)); else FAILED=$((FAILED + 1)); fi
+    printf 'guard\\t%s\\t%s\\n' "$1" "${2:-pass}" >>"$SECRET_TEST_RESULTS"
+}
+"""
+    FOOTER = 'printf "%s passed, %s failed (synthetic)\\n" "$PASSED" "$FAILED"\n[[ "$FAILED" -eq 0 ]]\n'
+
+    def run_suite(self, body, footer=FOOTER, jobs=2):
+        with tempfile.TemporaryDirectory(prefix="shard-test-") as directory:
+            root = pathlib.Path(directory)
+            shutil.copyfile(ROOT / "tests/shard.sh", root / "shard.sh")
+            (root / "suite.sh").write_text(f'set -euo pipefail\nsource "{root}/shard.sh"\nPASSED=0 FAILED=0\n'
+                                           + self.CASES + body + footer)
+            (root / "run.sh").write_text(
+                f'set -euo pipefail\ncd "{root}"\nsource ./shard.sh\nrc=0\n'
+                'run_suite suite.sh inventory results log || rc=$?\ncat log\nexit "$rc"\n')
+            for shell in {"/bin/bash", shutil.which("bash")}:
+                env = dict(os.environ, SECRET_TEST_JOBS=str(jobs), BASH_BIN=shell)
+                env.pop("SECRET_TEST_SHARD", None)
+                result = subprocess.run([shell, root / "run.sh"], env=env, capture_output=True, text=True, timeout=30)
+                yield result
+
+    def check(self, status, body, **options):
+        for jobs in (1, 2, 3):
+            for result in self.run_suite(body, jobs=jobs, **options):
+                with self.subTest(jobs=jobs):
+                    self.assertEqual(result.returncode, status, result.stdout + result.stderr)
+
+    def test_complete_runs_report_their_cases(self):
+        self.check(0, "one a; one b; one a; one c; one d\n")
+        self.check(1, "one a; one b fail; one c\n")
+
+    def test_broken_runs_are_never_mistaken_for_results(self):
+        cases = "one a; one b; one c\n"
+        self.check(2, cases, footer=self.FOOTER.replace("[[", "kill -9 $$; [["))  # Killed after its totals.
+        self.check(2, cases + "exit 0\n")  # Ended before its totals.
+        self.check(2, cases + "FAILED=$((FAILED + 1))\n")  # A failure without a row.
+        self.check(2, cases + "printf 'guard\\tlost\\tdecision\\tdeny\\n' >>\"$SECRET_TEST_INVENTORY\"\n")
+        self.check(2, cases, footer=self.FOOTER + "exit 3\n")
+
+    def test_shards_must_agree_on_the_cases(self):
+        for result in self.run_suite('one a; one "b$SHARD_INDEX"; one c\n'):
+            self.assertEqual(result.returncode, 2, result.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

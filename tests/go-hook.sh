@@ -16,10 +16,13 @@ log_tail() {
 }
 # shellcheck source=tests/shard.sh
 source "$root/tests/shard.sh"
+rc=0
 SECRET_GUARD="$binary hook $host" \
-    run_suite "$root/tests/test-$suite.sh" "$tmp/inventory" "$tmp/results" "$tmp/log" || true
-if ! grep -Eq '^[0-9]+ passed, [0-9]+ failed' "$tmp/log"; then
-    printf '%s: suite did not finish\n' "$suite" >&2
+    run_suite "$root/tests/test-$suite.sh" "$tmp/inventory" "$tmp/results" "$tmp/log" || rc=$?
+# Failed cases (1) are compared with the reviewed divergences below. Any other
+# status means the run itself is broken.
+if ((rc > 1)); then
+    printf '%s: suite did not run to completion\n' "$suite" >&2
     log_tail "$suite" "$tmp/log"
     exit 1
 fi

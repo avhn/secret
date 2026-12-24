@@ -24,26 +24,32 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 - The MCP server accepts the reserved `_meta` object on `ping`, `tools/list`,
   `tools/call` and `notifications/initialized`. Clients that send it, for example
-  for progress tokens, got "invalid parameters". `_meta` must be an object, now
-  also on `initialize`.
+  for progress tokens, got "invalid parameters". `_meta` must be an object or
+  null, now also on `initialize`.
 - The missing-key hint names the store that was searched, with its labels, quoted
   for the shell. It always named `~/.secrets.env` before.
+- Stores named with a leading dot, such as `~/.secrets/.team.secret`, are listed
+  once and last. A hidden `._NAME.keys` file, which macOS leaves on some volumes,
+  no longer makes `list` fail. Both now match the Bash CLI.
 - `doctor` no longer says that the installed CLI is Bash.
 - Completion no longer offers `--label` for `diff`, which rejects it.
 
 #### Changed
 
-- `secret help WORD` exits 1 for an unknown command. It printed the full help and
-  exited 0.
+- `secret help WORD` exits 1 for an unknown command or a second word. It printed
+  the full help and exited 0.
 - `audit` checks its filters before it opens the directory.
 - The README and the site are shorter and lead with the install command and one
   worked example.
 - CI runs the lanes a change needs and no suite twice. `scripts/ci-scope.sh`
   stops prose and site changes after lint and runs the exhaustive guard suites
   only when the guard, its cases or the Go policy changed; `release/*` branches
-  run everything. `main` does not repeat a commit that passed as a pull request.
-- `tests/shard.sh` splits the guard and Codex suites across cores. Every shard
-  records every case and the merge fails if a case never ran.
+  run everything. `main` does not repeat lanes that passed on the same commit as a
+  pull request.
+- `tests/shard.sh` splits the guard and Codex suites across cores. A run counts
+  only when exit statuses, totals, result rows and the recorded cases agree.
+- macOS runs the shell suites with its stock Bash 3.2 only and Linux with Bash 5.
+  Before, macOS ran them with both.
 - `go test` runs with `-count=1` in CI. The result cache cost macOS runners about
   ten minutes of file checks after the tests had finished.
 - One complete green candidate run replaces two identical ones. Two independent

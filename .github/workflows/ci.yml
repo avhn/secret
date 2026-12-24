@@ -18,8 +18,8 @@ permissions:
 
 jobs:
   # Run what the change needs. Prose and site changes stop after lint, the
-  # exhaustive guard suites need a guard change, and a commit that already
-  # passed as a pull request is not tested again when main moves to it.
+  # exhaustive guard suites need a guard change, and lanes that passed on this
+  # exact commit as a pull request do not run again when main moves to it.
   # Release candidates (release/*) always run everything.
   scope:
     runs-on: ubuntu-latest
@@ -40,18 +40,28 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
           HEAD_REF: ${{ github.head_ref }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        # Explicit bash adds pipefail: a failed step must not leave empty outputs,
+        # which would skip every gated job.
+        shell: bash
         run: |
+          set --
           if [ "$EVENT_NAME" = push ]; then
-            runs="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs"
-            passed="$(gh api "$runs?head_sha=$GITHUB_SHA&event=pull_request&status=success" --jq .total_count)" || passed=0
-            if [ "${passed:-0}" -gt 0 ]; then set -- --none; else set -- --all; fi
-            sh scripts/ci-scope.sh "$@" | tee -a "$GITHUB_OUTPUT"
-            exit
+            # Trust the jobs that ran, not the run's conclusion: skipped jobs are green too.
+            api="repos/$GITHUB_REPOSITORY/actions"
+            passed="$RUNNER_TEMP/passed"
+            run="$(gh api "$api/workflows/ci.yml/runs?head_sha=$HEAD_SHA&event=pull_request&status=success" \
+              --jq '[.workflow_runs[] | select(.head_repository.full_name == env.GITHUB_REPOSITORY)][0].id // empty')" || run=
+            : > "$passed"
+            if [ -n "$run" ]; then
+              gh api "$api/runs/$run/jobs?per_page=100" --jq '.jobs[] | select(.conclusion == "success").name' > "$passed" || : > "$passed"
+            fi
+            set -- --passed "$passed"
           fi
-          case "$HEAD_REF" in release/*) set -- --all ;; *) set -- ;; esac
-          git diff --name-only "$BASE_SHA...$HEAD_SHA" > "$RUNNER_TEMP/changed"
+          case "$HEAD_REF" in release/*) set -- --all ;; esac
+          # Both sides of a rename count, and paths stay unquoted.
+          git -c core.quotePath=false diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA" > "$RUNNER_TEMP/changed"
           sh scripts/ci-scope.sh "$@" < "$RUNNER_TEMP/changed" | tee -a "$GITHUB_OUTPUT"
 
   lint:
@@ -78,8 +88,8 @@ jobs:
           test -z "$(git ls-files -- .secret-release-test-fixture)"
       - name: Release scripts, version identities and workflow contracts
         run: python3 -I tests/test-release.py
-      - name: Offline synthetic host classification (no model calls)
-        run: python3 -I tests/test-host-hooks.py
+      - name: Setup examples against the CLI's own command table
+        run: python3 -I tests/test-setup.py
       - run: python3 -I tests/test-go-divergence.py
       - run: python3 -I tests/test-go-hook-divergence.py
       - run: python3 -I tests/test-hook-variants.py
@@ -179,7 +189,7 @@ jobs:
         run: '"$BASH_BIN" tests/test-launchers.sh'
 
   packaging-and-setup:
-    name: MCPB, registry and setup regressions
+    name: MCPB and registry regressions
     needs: scope
     if: needs.scope.outputs.code == 'true'
     runs-on: macos-latest
@@ -220,8 +230,6 @@ jobs:
           python3 -I scripts/package_mcpb.py --version 0.7.0 --audit-report "$report"
       - name: Registry generation and publication contract without external publication
         run: python3 -I tests/test-registry.py
-      - name: Setup examples and exact synthetic argv
-        run: python3 -I tests/test-setup.py
 
   libsecret:
     name: libsecret (ubuntu-latest)
@@ -543,13 +551,13 @@ jobs:
         shell: bash
         env:
           CGO_ENABLED: "1"
-        # The corpus replay is single-goroutine and already ran above. Hook
-        # packages are portable Go, so their race run needs only one system.
+        # The corpus replay is single-goroutine and already ran above. The policy
+        # package is portable Go, so its race run needs only one system.
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
             go test -race -count=1 -timeout 30m -skip '^TestGuardDeniedCorpus$' ./...
           else
-            go list ./... | grep -v '^github.com/avhn/secret/internal/hook' | xargs go test -race -count=1 -timeout 30m
+            go list ./... | grep -v '^github.com/avhn/secret/internal/hook/policy$' | xargs go test -race -count=1 -timeout 30m
           fi
       - name: Bounded feature fuzzing
         if: runner.os == 'Linux'
