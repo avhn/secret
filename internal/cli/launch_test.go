@@ -113,6 +113,37 @@ func TestParseLaunchTemplate(t *testing.T) {
 	}
 }
 
+func TestParseLaunchKeys(t *testing.T) {
+	storeRef := "file:" + filepath.Join(t.TempDir(), "synthetic.store")
+	for _, tc := range []struct {
+		options            string
+		required, optional string
+		bad                bool
+	}{
+		{"--key A --optional-key B", "A", "B", false},
+		{"--key=A --optional-key=B", "A", "B", false},
+		{"--key=A --key B --optional-key=C --optional-key D", "A|B", "C|D", false},
+		{"--key=A=B", "A=B", "", false}, // childEnvironment refuses the name
+		{"--keys=A", "", "", true},
+		{"-f=" + storeRef, "", "", true},
+	} {
+		args := append([]string{"-f", storeRef}, strings.Fields(tc.options)...)
+		o, err := parseLaunch(append(args, "--", "synthetic-child", "--key=X"), store.Locator{})
+		if (err != nil) != tc.bad {
+			t.Fatalf("%s: %v", tc.options, err)
+		}
+		if required, optional := strings.Join(o.required, "|"), strings.Join(o.optional, "|"); !tc.bad && (required != tc.required || optional != tc.optional || len(o.args) != 2) {
+			t.Errorf("%s: required %q optional %q args %q", tc.options, required, optional, o.args)
+		}
+	}
+	_, ref := featureFixture(t)
+	for _, option := range []string{"--key=", "--key=bad-" + pastedValue, "--optional-key=" + pastedValue + "=x"} {
+		if status, out, diagnostic := runCLI("run", "-f", ref, option, "--", "never-started"); status != 1 || out != "" || diagnostic != "secret: invalid selector name\n" {
+			t.Errorf("%s: status %d stderr %q", option, status, diagnostic)
+		}
+	}
+}
+
 func TestLaunchTemplateSelectionAndCleanup(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("Unix supervised launch")

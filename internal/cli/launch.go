@@ -43,27 +43,21 @@ func parseLaunch(args []string, loc store.Locator) (launchOptions, error) {
 	o := launchOptions{selectors: store.Selectors{}}
 	marker := false
 	for len(args) > 0 {
-		option := args[0]
-		if option == "--" {
+		if args[0] == "--" {
 			marker = true
 			o.args = args[1:]
 			break
 		}
-		value := ""
-		switch option {
-		case "-f", "--key", "--optional-key", "--env", "--label", "--template-file":
-			if len(args) < 2 {
+		option, value, equal := strings.Cut(args[0], "=")
+		if !slices.Contains([]string{"-f", "--key", "--optional-key", "--env", "--label", "--template-file"}, option) || equal && option == "-f" {
+			return o, errors.New("expected -f, --key, --optional-key, --env, --label, --template-file, or --")
+		}
+		args = args[1:]
+		if !equal {
+			if len(args) == 0 {
 				return o, errOptionArgument
 			}
-			value = args[1]
-			args = args[2:]
-		default:
-			if strings.HasPrefix(option, "--env=") || strings.HasPrefix(option, "--label=") || strings.HasPrefix(option, "--template-file=") {
-				option, value, _ = strings.Cut(option, "=")
-				args = args[1:]
-			} else {
-				return o, errors.New("expected -f, --key, --optional-key, --env, --label, --template-file, or --")
-			}
+			value, args = args[0], args[1:]
 		}
 		switch option {
 		case "-f":

@@ -300,8 +300,8 @@ func (c command) lineCandidates(shell, line string) (string, []string) {
 	}
 	if name, value, equal := strings.Cut(current.text, "="); equal && !marker && strings.HasPrefix(name, "--") {
 		option := l.page.option(name)
-		// run and exec take these two only as separate words.
-		if option == nil || option.kind == "?" || launches && (name == "--key" || name == "--optional-key") {
+		// run and exec take -f only as a separate word, and it has one dash.
+		if option == nil || option.kind == "?" {
 			return "none", nil
 		}
 		values, files := l.values(name, option.placeholder(), value)

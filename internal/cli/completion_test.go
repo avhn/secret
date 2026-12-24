@@ -155,7 +155,9 @@ func TestCompleteLine(t *testing.T) {
 		{"secret clip synthetic TOKEN ", "none", ""},
 		{"secret run -f synthetic -f keychain:team --key ", "words", "OTHER|PASSWORD|TOKEN"},
 		{"secret run --key T -f synthetic --optional-key T", "words", "TOKEN"},
-		{"secret run -f synthetic --key=T", "none", ""}, // the parser refuses it
+		{"secret run -f synthetic --key=T", "words", "--key=TOKEN"},
+		{"secret exec --key=TOKEN -f synthetic --optional-key=O", "words", "--optional-key=OTHER"},
+		{"secret run -f=syn", "none", ""}, // the parser refuses it
 		{"secret export --from=" + file("synthetic.secret") + " --key=T", "words", "--key=TOKEN"},
 		{"secret export --to keychain:team --key ", "none", ""},
 		{"secret run -f synthetic --env ", "words", "prod"},
