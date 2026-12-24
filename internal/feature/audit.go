@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/rand"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -28,12 +29,17 @@ const (
 // existing non-symlinked ancestors. Only the final 0700 directory may be created.
 // MaxBytes defaults to 1 MiB per file, MaxFiles to four files including the active
 // file. Limits are capped at 16 MiB and 16 files. No ambient settings enable audit.
+// Existing is for readers: a missing Directory is ErrAuditMissing, not created.
 type AuditConfig struct {
 	Enabled   bool
+	Existing  bool
 	Directory string
 	MaxBytes  int
 	MaxFiles  int
 }
+
+// ErrAuditMissing is the secure.ErrAudit of a reader whose directory does not exist.
+var ErrAuditMissing = fmt.Errorf("%w: the audit directory does not exist", secure.ErrAudit)
 
 // AuditLog implements store.AuditSink and answers queries. A disabled or nil log does nothing.
 // Files are private (ACLs on Windows, modes on Unix). A separate lock directory serializes
@@ -81,9 +87,9 @@ func OpenAudit(config AuditConfig) (*AuditLog, error) {
 		return nil, secure.ErrAudit
 	}
 	log.config = config
-	root, err := openAuditDirectory(config.Directory, true)
+	root, err := openAuditDirectory(config.Directory, !config.Existing)
 	if err != nil {
-		return nil, secure.ErrAudit
+		return nil, err
 	}
 	defer root.Close()
 	if err := log.validateFiles(root); err != nil {
@@ -274,6 +280,10 @@ func openAuditDirectory(path string, create bool) (*os.Root, error) {
 			if err == nil || os.IsExist(err) {
 				info, err = root.Lstat(name)
 			}
+		}
+		if os.IsNotExist(err) && !create {
+			root.Close()
+			return nil, ErrAuditMissing
 		}
 		if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 || !featureDirectoryMode(info, index == len(parts)-1) {
 			root.Close()

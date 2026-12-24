@@ -294,6 +294,34 @@ func TestAuditValidationAndConcurrency(t *testing.T) {
 	}
 }
 
+func TestAuditReaderCreatesNothing(t *testing.T) {
+	directory := auditTestDirectory(t)
+	for _, path := range []string{directory, filepath.Join(directory, "below")} {
+		if _, err := OpenAudit(AuditConfig{Enabled: true, Existing: true, Directory: path}); !errors.Is(err, ErrAuditMissing) || !errors.Is(err, secure.ErrAudit) {
+			t.Errorf("missing directory: %v", err)
+		}
+		if _, err := os.Lstat(directory); !os.IsNotExist(err) {
+			t.Fatal("a reader created the directory")
+		}
+	}
+	if _, err := OpenAudit(AuditConfig{Enabled: true, Directory: directory}); err != nil {
+		t.Fatalf("writer: %v", err)
+	}
+	log, err := OpenAudit(AuditConfig{Enabled: true, Existing: true, Directory: directory})
+	if err != nil {
+		t.Fatalf("reader: %v", err)
+	}
+	if result, err := log.Query(AuditQuery{}); err != nil || len(result.Events) != 0 {
+		t.Errorf("empty log: %+v, %v", result, err)
+	}
+	if err := os.Chmod(directory, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := OpenAudit(AuditConfig{Enabled: true, Existing: true, Directory: directory}); err != secure.ErrAudit {
+		t.Errorf("unsafe directory: %v", err)
+	}
+}
+
 func TestAuditConfigurationBounds(t *testing.T) {
 	directory := auditTestDirectory(t)
 	for _, config := range []AuditConfig{

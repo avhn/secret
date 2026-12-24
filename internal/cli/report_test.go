@@ -199,3 +199,38 @@ func TestJSONReferences(t *testing.T) {
 		}
 	}
 }
+
+func TestAuditCommand(t *testing.T) {
+	stores, _ := featureFixture(t)
+	dir := filepath.Join(filepath.Dir(stores), "audit")
+	status, out, diagnostic := runCLI("audit", "--audit-dir", dir)
+	if status != 1 || out != "" || !strings.HasPrefix(diagnostic, "secret: the directory in --audit-dir does not exist; ") || strings.Contains(diagnostic, dir) {
+		t.Errorf("missing directory: status %d stdout %q stderr %q", status, out, diagnostic)
+	}
+	if _, err := os.Lstat(dir); !os.IsNotExist(err) {
+		t.Fatal("audit created the directory that it reads")
+	}
+	log, err := feature.OpenAudit(feature.AuditConfig{Enabled: true, Directory: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	event := store.AuditEvent{Version: store.AuditEventVersion, Time: time.Date(2026, 1, 31, 12, 0, 0, 0, time.UTC), Action: store.ActionDelete, Target: "keychain:team", Keys: []string{"TOKEN"}, Outcome: store.AuditSuccess}
+	if err := log.Record(event); err != nil {
+		t.Fatal(err)
+	}
+	const text = "TIME                  ACTION  OUTCOME  STORE          KEYS\n2026-01-31T12:00:00Z  delete  success  keychain:team  TOKEN\n"
+	const document = `{"version":1,"events":[{"version":1,"time":"2026-01-31T12:00:00Z","action":"delete","target":"keychain:team","keys":["TOKEN"],"labels":{},"outcome":"success"}]}` + "\n"
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--audit-dir", dir}, text},
+		{[]string{"--directory", dir}, text},
+		{[]string{"--audit-dir", dir, "--format=json"}, document},
+		{[]string{"--directory=" + dir, "--format", "json"}, document},
+	} {
+		if status, out, diagnostic := runCLI(append([]string{"audit"}, tc.args...)...); status != 0 || out != tc.want {
+			t.Errorf("%v: status %d stderr %q got:\n%s\nwant:\n%s", tc.args, status, diagnostic, out, tc.want)
+		}
+	}
+}

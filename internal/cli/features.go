@@ -319,7 +319,10 @@ func (c command) audit(args []string) int {
 			}
 		}
 	}
-	log, err := feature.OpenAudit(feature.AuditConfig{Enabled: true, Directory: option(options, "--audit-dir")})
+	log, err := feature.OpenAudit(feature.AuditConfig{Enabled: true, Existing: true, Directory: option(options, "--audit-dir")})
+	if errors.Is(err, feature.ErrAuditMissing) {
+		return c.fail("the directory in --audit-dir does not exist; give the one that import, rotate or another command wrote to", 1)
+	}
 	if err != nil {
 		return c.failure(err)
 	}
