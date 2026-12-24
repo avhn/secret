@@ -180,3 +180,23 @@ func FuzzStoreParse(f *testing.F) {
 		}
 	})
 }
+
+func TestVisiblePathsCleanTheDirectoryLikeJoin(t *testing.T) {
+	root := t.TempDir()
+	for _, dir := range []string{"stores", "far/deep"} {
+		if err := os.MkdirAll(filepath.Join(root, dir), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(root, "far", "deep"), filepath.Join(root, "hop")); err != nil {
+		t.Skip("symlinks are not available")
+	}
+	want := filepath.Join(root, "stores", "one.secret")
+	if err := os.WriteFile(want, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(root, "hop") + "/../stores"
+	if got := VisiblePaths(dir, ".secret"); len(got) != 1 || got[0] != want {
+		t.Errorf("VisiblePaths(%q) = %q", dir, got)
+	}
+}

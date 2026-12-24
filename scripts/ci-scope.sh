@@ -44,7 +44,7 @@ esac
 [ -s "$work/changed" ] || report true true
 
 code=false guard=false
-while IFS= read -r path; do
+while IFS= read -r path || [ -n "$path" ]; do
     case "$path" in
     docs/* | site/* | resources/* | AGENTS.md | CLAUDE.md | CHANGELOG.md | CONTRIBUTING.md | \
         LICENSE | README.md | ROADMAP.md | SECURITY.md) ;;

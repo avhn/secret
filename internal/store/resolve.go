@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 
 	"github.com/avhn/secret/internal/secure"
@@ -73,13 +74,17 @@ func (l Locator) Resolve(name string) (string, error) {
 }
 
 // DirectoryNames lists dir in byte order. A missing or unreadable directory has no
-// names, as for a shell glob without matches.
+// names, as for a shell glob without matches. It cleans dir first because
+// filepath.Join does, so "link/.." names the same directory in both places.
 func DirectoryNames(dir string) []string {
-	entries, _ := os.ReadDir(dir)
-	names := make([]string, 0, len(entries))
-	for _, entry := range entries {
-		names = append(names, entry.Name())
+	handle, err := os.Open(filepath.Clean(dir))
+	if err != nil {
+		return nil
 	}
+	defer handle.Close()
+	// Names only: os.ReadDir would stop at the first entry it cannot inspect.
+	names, _ := handle.Readdirnames(-1)
+	sort.Strings(names)
 	return names
 }
 
