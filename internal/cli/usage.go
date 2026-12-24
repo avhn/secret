@@ -68,7 +68,6 @@ removed from the child environment.
 
 var (
 	formatOption     = commandOption{"--format json", "", "print names-only JSON"}
-	jsonOnlyOption   = commandOption{"--format json", "", "accepted for scripts; output is always JSON"}
 	envOption        = commandOption{"--env ENV", "*", "same as --label env=ENV"}
 	labelOption      = commandOption{"--label N=V", "*", "select a label; repeated labels must all match"}
 	exactLabelOption = commandOption{"--label N=V", "*", "label of the exact record; repeatable"}
@@ -298,27 +297,27 @@ file operations are unsupported on Windows.
 		exit:     "0 success, with or without differences; 1 usage or store error.",
 	},
 	{
-		name: "doctor", group: groupInspect, summary: "report store, provider and hook status as JSON",
+		name: "doctor", group: groupInspect, summary: "check permissions, keystores and unfinished changes",
 		usage: []string{"doctor [--format json] [--path ABS_PATH ...]\n[--ripgrep-config ABS_PATH] [REF ...]"},
 		options: []commandOption{
-			jsonOnlyOption,
-			{"--path ABS_PATH", "*", "also inspect the mode and aliases of a path"},
+			formatOption,
+			{"--path ABS_PATH", "*", "also check the permissions of a path"},
 			{"--ripgrep-config ABS_PATH", "", "check the ripgrep exclusions in this file"},
 		},
-		details: `REF is a store name, path or reference; see secret help list. Nothing is
-repaired, unlocked or decrypted. Recovery entries are tracked candidates, not
-proven or all historical orphans; verify them manually.
-Host hook activation and release trust are reported as unverified. The Bash
-hooks conservatively deny new secret subcommands to agents, including names-only
-ones. No installed-host protection or Windows operator support is claimed.`,
+		details: `Checks every store that secret list shows, or only the given ones. REF is a
+store name, path or reference; see secret help list. Nothing is repaired,
+unlocked or decrypted. Entries to verify by hand come from the last interrupted
+change; older ones may exist.
+Doctor cannot tell whether an agent's hook is active, or whether a release is
+genuine.`,
 		examples: []string{"secret doctor", "secret doctor demo"}, exit: "0 when a report was printed, whatever it says; 1 usage error.",
 	},
 	{
-		name: "audit", group: groupInspect, summary: "query names-only operator events as JSON",
+		name: "audit", group: groupInspect, summary: "query the log of record changes",
 		usage: []string{"audit --directory ABS_PATH [--format json] [--action ACTION]\n[--target REF] [--key KEY] [--outcome OUTCOME] [--limit N]\n[--since RFC3339] [--until RFC3339]"},
 		options: []commandOption{
 			{"--directory ABS_PATH", "", "audit directory, required"},
-			jsonOnlyOption,
+			formatOption,
 			{"--action ACTION", "", "register, age-init, age-rekey, import, export,\nrotate, rename or delete"},
 			{"--target REF", "", "events for one explicit store reference"},
 			{"--key KEY", "", "events that name this key"},

@@ -252,51 +252,7 @@ func (c command) diff(args []string) int {
 	if option(options, "--format") == "json" {
 		return c.jsonDocument(document)
 	}
-	for _, record := range document.Records {
-		if _, err := fmt.Fprintf(c.out, "%s left=%t [%s] right=%t [%s]\n", record.Key, record.Left.Present, store.CanonicalLabels(record.Left.Labels), record.Right.Present, store.CanonicalLabels(record.Right.Labels)); err != nil {
-			return c.fail("metadata output failed", 1)
-		}
-	}
-	return 0
-}
-
-func (c command) doctor(args []string) int {
-	options, names, err := featureOptions("doctor", args)
-	if err != nil {
-		return c.failure(err)
-	}
-	if err := checkFormat("doctor", options); err != nil {
-		return c.failure(err)
-	}
-	for _, name := range []string{"--path", "--ripgrep-config"} {
-		for _, path := range options[name] {
-			if !cleanAbsolute(path) {
-				return c.failure(usageError("doctor", name+" must be an absolute path without . or .. parts"))
-			}
-		}
-	}
-	cwd, err := os.Getwd()
-	if err != nil {
-		return c.fail("cannot locate the working directory", 1)
-	}
-	refs := make([]string, 0, len(names))
-	for _, name := range names {
-		ref, err := c.loc.Resolve(name)
-		if err == nil && !providerRef(ref) && !ageRef(ref) && !strings.HasPrefix(ref, "file:") {
-			// Names and plain paths resolve as in show; the report needs file:ABS_PATH.
-			ref, err = filepath.Abs(ref)
-			ref = "file:" + ref
-		}
-		if err != nil || !explicitReference(ref) {
-			return c.failure(usageError("doctor", "REF must be a store name, a path, "+referenceForms))
-		}
-		refs = append(refs, ref)
-	}
-	report, err := feature.RunDoctor(feature.DoctorOptions{Home: c.loc.Home, Cwd: cwd, SecretsDir: c.dir, Paths: options["--path"], References: refs, RipgrepConfig: option(options, "--ripgrep-config")})
-	if err != nil {
-		return c.failure(requestError("doctor", err, "doctor needs absolute HOME and SECRETS_DIR, at most 128 REF and 128 --path, and paths without control characters"))
-	}
-	return c.jsonDocument(report)
+	return c.text(diffText(document))
 }
 
 func (c command) audit(args []string) int {
@@ -355,6 +311,9 @@ func (c command) audit(args []string) int {
 	document, err := log.Query(query)
 	if err != nil {
 		return c.failure(err)
+	}
+	if option(options, "--format") != "json" {
+		return c.text(auditText(document))
 	}
 	return c.jsonDocument(document)
 }

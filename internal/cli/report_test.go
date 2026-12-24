@@ -1,0 +1,139 @@
+package cli
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/avhn/secret/internal/feature"
+	"github.com/avhn/secret/internal/store"
+	"github.com/avhn/secret/internal/testutil"
+)
+
+func TestDoctorReport(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("modes and paths differ on Windows")
+	}
+	dir, _ := featureFixture(t)
+	write := func(name, text string, mode os.FileMode) string {
+		path := filepath.Join(dir, name)
+		if err := testutil.WriteFile(path, []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(path, mode); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	loose := write("loose name.secret", "A=synthetic\n", 0644)
+	broken := write("broken.keys", "nonsense\n", 0600)
+	write("team.pass-keys", "secret-manifest-v1\nbackend=pass\n", 0600)
+	write("line\nbreak.secret", "A=synthetic\n", 0600)
+	if err := os.Symlink(loose, filepath.Join(dir, "linked.secret")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("synthetic.secret", filepath.Join(dir, "private.secret")); err != nil {
+		t.Fatal(err)
+	}
+	// The keystores of the machine that runs the test follow the stores.
+	status, out, diagnostic := runCLI("doctor")
+	stores, rest, _ := strings.Cut(out, "\nKeystores\n")
+	want := "Stores\n" +
+		"  ok    " + dir + "\n" +
+		"  ok    " + filepath.Join(dir, "team.pass-keys") + "\n" +
+		"  fix   " + filepath.Join(dir, "linked.secret") + "\n" +
+		"        Other users can reach it. Run: chmod go-rwx '" + loose + "'\n" +
+		"  fix   " + loose + "\n" +
+		"        Other users can reach it. Run: chmod go-rwx '" + loose + "'\n" +
+		"  ok    " + filepath.Join(dir, "private.secret") + "\n" +
+		"        Linked to " + filepath.Join(dir, "synthetic.secret") + "\n" +
+		"  ok    " + filepath.Join(dir, "synthetic.secret") + "\n" +
+		"  fix   " + broken + "\n" +
+		"        Stops secret list: invalid manifest backend.\n" +
+		"  note  " + dir + "\n" +
+		"        Skipped: a store whose name has control or formatting characters was not checked.\n"
+	if status != 0 || diagnostic != "" || stores != want {
+		t.Errorf("status %d, stderr %q, got:\n%s\nwant:\n%s", status, diagnostic, stores, want)
+	}
+	if !strings.HasSuffix(rest, "\n3 problems found. No value was read, and agent hooks are not checked here.\n") {
+		t.Errorf("ending: %q", rest)
+	}
+
+	// The document for scripts carries the same checks, under stable names.
+	_, out, _ = runCLI("doctor", "--format=json")
+	var report feature.DoctorReport
+	if err := json.Unmarshal([]byte(out), &report); err != nil {
+		t.Fatal(err)
+	}
+	if last := report.Checks[len(report.Checks)-2]; last != (feature.DoctorCheck{Kind: "manifest", Target: broken, Status: "invalid", Detail: "invalid manifest backend"}) {
+		t.Errorf("manifest check: %+v", last)
+	}
+}
+
+func TestDoctorReportOnNamedStores(t *testing.T) {
+	isolateCLI(t)
+	_, out, _ := runCLI("doctor")
+	dir := os.Getenv("SECRETS_DIR")
+	if !strings.HasPrefix(out, "Stores\n  note  "+dir+"\n        Not created yet. secret stash creates it with the first key.\n\nKeystores\n") ||
+		!strings.HasSuffix(out, "\nNo problems found. No value was read, and agent hooks are not checked here.\n") {
+		t.Errorf("first run:\n%s", out)
+	}
+	_, out, _ = runCLI("doctor", "absent")
+	if !strings.Contains(out, "  fix   "+filepath.Join(dir, "absent.secret")+"\n        Not found.\n") || !strings.Contains(out, "\n1 problem found.") {
+		t.Errorf("missing store:\n%s", out)
+	}
+}
+
+func TestDoctorTextListsRecoveryCandidates(t *testing.T) {
+	out := doctorText(feature.DoctorReport{
+		Checks:     []feature.DoctorCheck{{Kind: "recovery", Target: "keychain:team", Status: "manual_verification"}},
+		Candidates: []feature.DoctorCandidate{{Reference: "keychain:team", Phase: "prepared", Key: "TOKEN", Labels: map[string]string{"env": "dev"}, Account: "0123"}},
+	}, "")
+	for _, want := range []string{"  fix   keychain:team\n", "  keychain:team  TOKEN [env=dev], account 0123 (prepared)\n", "\n1 problem found."} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+}
+
+func TestDiffReport(t *testing.T) {
+	dir, ref := featureFixture(t)
+	other := filepath.Join(dir, "other.secret")
+	if err := testutil.WriteFile(other, []byte("TOKEN=synthetic\nLONG_KEY_NAME=synthetic\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"synthetic", "other"}, "left   " + ref + "\nright  file:" + other + "\n\nTOKEN          both\nOTHER          neither\nLONG_KEY_NAME  right only\n"},
+		{[]string{"--env", "dev", "--env", "prod", "synthetic"}, "left   " + ref + " [env=dev]\nright  " + ref + " [env=prod]\n\nTOKEN  both        right [env=prod]\nOTHER  right only  right [env=prod]\n"},
+	} {
+		// Paths print as resolved; references keep their spelling.
+		want := strings.ReplaceAll(tt.want, "file:", "")
+		if status, out, diagnostic := runCLI(append([]string{"diff"}, tt.args...)...); status != 0 || strings.ReplaceAll(out, "file:", "") != want {
+			t.Errorf("%v: status %d %s got:\n%s\nwant:\n%s", tt.args, status, diagnostic, out, want)
+		}
+	}
+}
+
+func TestAuditReport(t *testing.T) {
+	at := time.Date(2026, 1, 31, 12, 0, 0, 5e8, time.FixedZone("", 3600))
+	got := auditText(feature.AuditRecords{Events: []store.AuditEvent{
+		{Time: at, Action: store.ActionImport, Source: "dotenv:/a/.env", Target: "file:/a/team.secret", Keys: []string{"A", "B"}, Labels: map[string]string{"env": "dev"}, Outcome: store.AuditSuccess},
+		{Time: at, Action: store.ActionDelete, Target: "keychain:team", Keys: []string{"A"}, Outcome: store.AuditDeclined},
+	}})
+	want := "TIME                  ACTION  OUTCOME   STORE                                  KEYS\n" +
+		"2026-01-31T11:00:00Z  import  success   dotenv:/a/.env to file:/a/team.secret  A, B [env=dev]\n" +
+		"2026-01-31T11:00:00Z  delete  declined  keychain:team                          A\n"
+	if got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+	if got := auditText(feature.AuditRecords{}); got != "No matching events.\n" {
+		t.Errorf("empty: %q", got)
+	}
+}

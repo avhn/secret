@@ -325,42 +325,56 @@ func selectors(args []string) (store.Selectors, []string, error) {
 func providerRef(ref string) bool {
 	return store.ProviderReference(ref) || strings.HasPrefix(ref, "onepassword:")
 }
+
+// keystoreManifest returns the reference that one names-only manifest stands for.
+func (c command) keystoreManifest(path string) (string, error) {
+	info, e := os.Lstat(path)
+	if e != nil {
+		return "", errors.New("cannot read manifest")
+	}
+	if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 || (runtime.GOOS != "windows" && info.Mode().Perm()&0077 != 0) {
+		return "", errors.New("invalid or mismatched manifest")
+	}
+	data, e := store.ReadFile(path)
+	if errors.Is(e, store.ErrTooLarge) {
+		return "", e
+	}
+	if e != nil {
+		return "", errors.New("cannot read manifest")
+	}
+	backendName := ""
+	suffix := ".keys"
+	if bytes.HasPrefix(data, []byte("secret-manifest-v1\nbackend=keychain\n")) {
+		backendName = "keychain"
+	} else if bytes.HasPrefix(data, []byte("secret-manifest-v1\nbackend=libsecret\n")) {
+		backendName = "libsecret"
+	} else if strings.HasSuffix(path, ".pass-keys") && bytes.HasPrefix(data, []byte("secret-manifest-v1\nbackend=pass\n")) {
+		backendName = "pass"
+		suffix = ".pass-keys"
+	} else {
+		return "", errors.New("invalid manifest backend")
+	}
+	ref := backendName + ":" + strings.TrimSuffix(filepath.Base(path), suffix)
+	expected, e := store.ManifestPath(c.dir, ref)
+	if e != nil || expected != path {
+		return "", errors.New("invalid manifest backend")
+	}
+	_, e = backend.ListNames(c.dir, ref)
+	return ref, e
+}
+
+// keystoreManifests lists the manifests that keystoreManifest reads.
+func (c command) keystoreManifests() []string {
+	return append(store.VisiblePaths(c.dir, ".keys"), store.VisiblePaths(c.dir, ".pass-keys")...)
+}
+
+// defaults lists every store that a command without a store name uses.
 func (c command) defaults() ([]string, error) {
 	var refs []string
-	for _, path := range append(store.VisiblePaths(c.dir, ".keys"), store.VisiblePaths(c.dir, ".pass-keys")...) {
-		info, er := os.Lstat(path)
-		if er != nil {
-			return nil, errors.New("cannot read manifest")
-		}
-		if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 || (runtime.GOOS != "windows" && info.Mode().Perm()&0077 != 0) {
-			return nil, errors.New("invalid or mismatched manifest")
-		}
-		data, er := store.ReadFile(path)
-		if errors.Is(er, store.ErrTooLarge) {
-			return nil, er
-		}
-		if er != nil {
-			return nil, errors.New("cannot read manifest")
-		}
-		backendName := ""
-		suffix := ".keys"
-		if bytes.HasPrefix(data, []byte("secret-manifest-v1\nbackend=keychain\n")) {
-			backendName = "keychain"
-		} else if bytes.HasPrefix(data, []byte("secret-manifest-v1\nbackend=libsecret\n")) {
-			backendName = "libsecret"
-		} else if strings.HasSuffix(path, ".pass-keys") && bytes.HasPrefix(data, []byte("secret-manifest-v1\nbackend=pass\n")) {
-			backendName = "pass"
-			suffix = ".pass-keys"
-		} else {
-			return nil, errors.New("invalid manifest backend")
-		}
-		ref := backendName + ":" + strings.TrimSuffix(filepath.Base(path), suffix)
-		expected, er := store.ManifestPath(c.dir, ref)
-		if er != nil || expected != path {
-			return nil, errors.New("invalid manifest backend")
-		}
-		if _, er = backend.ListNames(c.dir, ref); er != nil {
-			return nil, er
+	for _, path := range c.keystoreManifests() {
+		ref, e := c.keystoreManifest(path)
+		if e != nil {
+			return nil, e
 		}
 		refs = append(refs, ref)
 	}

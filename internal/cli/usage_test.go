@@ -440,7 +440,7 @@ func TestDoctorAcceptsStoreNames(t *testing.T) {
 	path := strings.TrimPrefix(ref, "file:")
 	target := func(path string) string { return `"target":"` + strings.ReplaceAll(path, `\`, `\\`) + `"` }
 	for _, name := range []string{"synthetic", path, ref} {
-		status, out, diagnostic := runCLI("doctor", name)
+		status, out, diagnostic := runCLI("doctor", "--format=json", name)
 		if status != 0 || !strings.Contains(out, `"kind":"mode",`+target(path)) {
 			t.Errorf("doctor %q: status %d stderr %q", name, status, diagnostic)
 		}
@@ -448,7 +448,7 @@ func TestDoctorAcceptsStoreNames(t *testing.T) {
 			t.Error("doctor still claims a Bash default CLI")
 		}
 	}
-	status, out, _ := runCLI("doctor", "missing-store")
+	status, out, _ := runCLI("doctor", "--format=json", "missing-store")
 	if status != 0 || !strings.Contains(out, target(filepath.Join(dir, "missing-store.secret"))+`,"status":"missing"`) {
 		t.Error("doctor did not report a missing store name")
 	}
