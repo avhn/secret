@@ -47,7 +47,7 @@ func TestSizeLimitsAreExplained(t *testing.T) {
 	}
 	for _, args := range [][]string{{"list"}, {"show"}} {
 		var out, errOut bytes.Buffer
-		if status := Main(args, null, &out, &errOut); status != 1 || errOut.String() != "secret: store is larger than 16 MiB\n" {
+		if status := Main(args, null, &out, &errOut); status != 1 || errOut.String() != "secret: store is larger than 16 MiB; secret doctor shows which file\n" {
 			t.Errorf("manifest, %q: status %d, %q", args, status, errOut.String())
 		}
 	}
