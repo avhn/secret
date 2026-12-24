@@ -92,6 +92,23 @@ each execution. Install/update verification is not ongoing same-user tamper
 protection. You do not need Go, Node, npm, Python packaging tools or lipo to
 install the standalone CLI or run MCP.
 
+## Tab completion
+
+The installers do not edit profiles. To complete commands, options, store names
+and key names with Tab, add the line for your shell to its startup file and open
+a new terminal. `secret` must be on PATH.
+
+| Shell | Startup file | Line |
+| --- | --- | --- |
+| Bash 3.2 or newer | `~/.bashrc`, or `~/.bash_profile` on macOS | `eval "$(secret completion bash)"` |
+| zsh | `~/.zshrc`, after `compinit` | `eval "$(secret completion zsh)"` |
+| fish 3.0 or newer | `~/.config/fish/config.fish` | <code>secret completion fish &#124; source</code> |
+| PowerShell 5.1 or 7 | the file named by `$PROFILE` | <code>secret completion powershell &#124; Out-String &#124; Invoke-Expression</code> |
+
+If zsh says to load the completion after compinit, put
+`autoload -Uz compinit && compinit` above the line. Completion reads names only;
+see [usage](usage.md#tab-completion).
+
 ## Migrate an earlier installation
 
 The names and paths in this guide apply from v0.4.0 onward. The published

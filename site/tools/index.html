@@ -95,8 +95,8 @@
 <dd>Compares names, labels, presence and backend between stores or label sets.</dd>
 <dt id="cli-doctor"><code>secret doctor [REF ...]</code></dt>
 <dd>Reports tracked recovery candidates and manual verification guidance, not a complete orphan inventory or installed-host trust.</dd>
-<dt id="cli-completion"><code>secret completion</code></dt>
-<dd>Emits literal candidates, not shell code, and reads only explicit <code>-f</code> scopes.</dd>
+<dt id="cli-completion"><code>secret completion bash|zsh|fish|powershell</code></dt>
+<dd>Prints a script that completes commands, options, store names and key names with Tab. It reads names only. <code>secret help completion</code> has the line for each shell's startup file.</dd>
 <dt id="cli-audit"><code>secret audit --directory ABS_PATH</code></dt>
 <dd>Queries names-only audit events. Audit is off unless an operator receives <code>--audit-dir ABS_PATH</code>.</dd>
 <dt id="cli-mcp"><code>secret mcp --store REF [--store REF ...]</code></dt>

@@ -333,8 +333,11 @@ and provider account IDs, never values, hashes or lengths.`,
 		examples: []string{"secret audit --directory /abs/audit --action rotate --limit 20"}, exit: exitDefault,
 	},
 	{
-		name: "completion", group: groupInspect, summary: "print completion candidates, one per line",
-		usage: []string{"completion [--command CMD] [--flag FLAG] [--prefix TEXT]\n[-f REF ...] [--env ENV] [--label N=V ...]"},
+		name: "completion", group: groupInspect, summary: "print a completion script for your shell",
+		usage: []string{
+			"completion bash|zsh|fish|powershell",
+			"completion [--command CMD] [--flag FLAG] [--prefix TEXT]\n[-f REF ...] [--env ENV] [--label N=V ...]",
+		},
 		options: []commandOption{
 			{"--command CMD", "", "candidates for this command"},
 			{"--flag FLAG", "", "names instead of options, for reference, --from,\n--to, --into, --key, --optional-key or --label"},
@@ -342,8 +345,17 @@ and provider account IDs, never values, hashes or lengths.`,
 			{"-f REF", "*", "store whose names may be read"},
 			envOption, labelOption,
 		},
-		details:  "Without --flag it prints commands, or the options of CMD. It reads only the\nexplicit -f stores and emits literal names, not shell code.",
-		examples: []string{"secret completion --command run", "secret completion --command run --flag --key -f demo"}, exit: exitDefault,
+		details: `Add one line to your shell's startup file; no installer edits it for you:
+  bash        eval "$(secret completion bash)"
+  zsh         eval "$(secret completion zsh)"  (after compinit)
+  fish        secret completion fish | source
+  powershell  secret completion powershell | Out-String | Invoke-Expression
+Tab then completes commands, options and store names, and the key names and
+labels of the stores already on the line. It reads names only, never values, and
+contacts no provider.
+The options are for your own scripts. They print one candidate per line:
+commands, the options of CMD, or with --flag the names in the -f stores.`,
+		examples: []string{"secret completion zsh", "secret completion --command run --flag --key -f demo"}, exit: exitDefault,
 	},
 	{
 		name: "mcp", group: groupIntegrate, summary: "serve names-only store metadata over MCP stdio",

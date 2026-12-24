@@ -19,8 +19,7 @@ func TestCompleteNamesOnly(t *testing.T) {
 		request CompletionRequest
 		want    []string
 	}{
-		{"commands", CompletionRequest{Prefix: "ro"}, []string{"rotate"}},
-		{"flags", CompletionRequest{Command: "show", Prefix: "--f"}, []string{"--format=json"}},
+		{"no flag", CompletionRequest{Command: "show"}, []string{}},
 		{"keys", CompletionRequest{Command: "run", Flag: "--key"}, []string{"A", "DEV", "PROD", "PROVIDER", "Z"}},
 		{"selected keys", CompletionRequest{Command: "run", Flag: "--key", Selectors: store.Selectors{"env": "prod"}}, []string{"A", "PROD", "PROVIDER", "Z"}},
 		{"optional keys", CompletionRequest{Flag: "--optional-key", Prefix: "PR"}, []string{"PROD", "PROVIDER"}},
@@ -95,7 +94,7 @@ func TestCompleteImportSources(t *testing.T) {
 
 func TestCompleteValidationAndIsolation(t *testing.T) {
 	for _, request := range []CompletionRequest{
-		{Command: "get-synthetic-secret"}, {Flag: "--value"}, {Prefix: "\x1b[31m"}, {Prefix: "\xff"},
+		{Flag: "--value"}, {Prefix: "\x1b[31m"}, {Prefix: "\xff"},
 		{Flag: "--key", Selectors: store.Selectors{"bad-name": "prod"}},
 	} {
 		if _, err := Complete(request, nil); !errors.Is(err, ErrCompletion) {

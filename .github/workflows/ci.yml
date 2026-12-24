@@ -189,6 +189,14 @@ jobs:
         run: python3 -I tests/test-onepassword.py
       - name: Offline host fault fixtures (no model calls)
         run: python3 -I tests/test-host-hooks.py --fixture "$RUNNER_TEMP/host-hook-fixture"
+      # Linux covers all four shells; macOS adds stock Bash 3.2 and its own zsh.
+      - name: Shell completion
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends fish zsh
+          fi
+          bash tests/test-completion.sh "$RUNNER_TEMP/secret"
       - name: Bash rollback cases and broken final launcher
         run: '"$BASH_BIN" tests/test-compat.sh'
       # plugin.yml runs the launcher suite on macOS with stock Bash 3.2.

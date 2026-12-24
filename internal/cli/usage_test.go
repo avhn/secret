@@ -136,7 +136,7 @@ func TestUnknownCommand(t *testing.T) {
 func checkUsageError(t *testing.T, sub, want string, status int, out, diagnostic string) {
 	t.Helper()
 	first, rest, _ := strings.Cut(diagnostic, "\n")
-	if status != 1 || out != "" || first != "secret: "+want || !strings.HasPrefix(rest, "usage: secret "+sub) || strings.Count(rest, "\n") != 1 {
+	if status != 1 || out != "" || first != "secret: "+want || !strings.HasPrefix(rest, "usage: secret "+sub) || strings.Count(rest, "\n") != len(findCommand(sub).usage) {
 		t.Errorf("%s: status %d stderr %q, want %q", sub, status, diagnostic, want)
 	}
 	if strings.Contains(diagnostic, pastedValue) {
@@ -172,7 +172,9 @@ func TestFeatureUsageErrors(t *testing.T) {
 		{[]string{"audit", "--directory", dir, "--limit", "10001"}, "--limit must be a number up to 10000"},
 		{[]string{"audit", "--directory", dir, "--since", pastedValue}, "--since must be an RFC3339 time, such as 2026-01-31T00:00:00Z"},
 		{[]string{"audit", pastedValue}, "audit takes options only"},
-		{[]string{"completion", pastedValue}, "completion takes options only"},
+		{[]string{"completion", pastedValue}, "SHELL must be bash, zsh, fish or powershell"},
+		{[]string{"completion", "bash", pastedValue}, "a shell name takes no other arguments"},
+		{[]string{"completion", "bash", "--command", "run"}, "a shell name takes no other arguments"},
 		{[]string{"completion", "--command", pastedValue}, "--command is not a secret command"},
 		{[]string{"completion", "--flag", pastedValue}, "--flag must be reference, --from, --to, --into, --key, --optional-key or --label"},
 		{[]string{"mcp"}, "mcp needs --store"},
@@ -346,10 +348,16 @@ func TestCompletionMatchesParsers(t *testing.T) {
 			}
 		}
 	}
-	commands, err := feature.Complete(feature.CompletionRequest{}, nil)
-	if err != nil {
-		t.Fatal(err)
+	isolateCLI(t)
+	complete := func(args ...string) []string {
+		t.Helper()
+		status, out, diagnostic := runCLI(append([]string{"completion"}, args...)...)
+		if status != 0 || diagnostic != "" {
+			t.Fatalf("completion %q: status %d stderr %q", args, status, diagnostic)
+		}
+		return strings.Fields(out)
 	}
+	commands := complete()
 	var want []string
 	for _, page := range commandPages {
 		// register stays inactive, so completion does not offer it.
@@ -363,10 +371,7 @@ func TestCompletionMatchesParsers(t *testing.T) {
 	}
 	for _, sub := range commands {
 		t.Run(sub, func(t *testing.T) {
-			candidates, err := feature.Complete(feature.CompletionRequest{Command: sub}, nil)
-			if err != nil {
-				t.Fatal(err)
-			}
+			candidates := complete("--command", sub)
 			var offered []string
 			for _, candidate := range candidates {
 				name, _, _ := strings.Cut(candidate, "=")
@@ -386,7 +391,10 @@ func TestCompletionMatchesParsers(t *testing.T) {
 			}
 		})
 	}
-	for _, flag := range []string{"reference", "--from", "--to", "--into", "--key", "--optional-key", "--label"} {
+	if got := complete("--command", "show", "--prefix", "--f"); !slices.Equal(got, []string{"--format=json"}) {
+		t.Errorf("fixed value printed as %q", got)
+	}
+	for _, flag := range completionNameFlags {
 		if _, err := feature.Complete(feature.CompletionRequest{Flag: flag}, nil); err != nil {
 			t.Errorf("documented --flag %s rejected", flag)
 		}

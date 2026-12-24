@@ -126,7 +126,8 @@ reference and take the same commands.
 | `import`, `export` | you | Copies records from dotenv, 1Password (`op`), Bitwarden (`bw`) or another store. |
 | `rotate`, `rename`, `delete` | you | Changes one record after a confirmation at your terminal. |
 | `age-init`, `age-rekey` | you | Creates or rekeys an encrypted store. |
-| `diff`, `doctor`, `audit`, `completion` | you | Names-only comparison, diagnostics, audit log queries, completion candidates. |
+| `diff`, `doctor`, `audit` | you | Names-only comparison, diagnostics, audit log queries. |
+| `completion` | you | Prints the [Tab completion script](docs/setup.md#tab-completion) for Bash, zsh, fish or PowerShell. |
 | `mcp` | your MCP client | Serves the names-only tools `list`, `show`, `diff` and `health`. |
 
 `secret help` lists the commands; `secret help CMD` prints the options, examples

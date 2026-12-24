@@ -13,42 +13,15 @@ import (
 
 var ErrCompletion = errors.New("invalid completion request or metadata")
 
-// CompletionRequest selects static commands/flags or names from caller-supplied
-// metadata. Flag is reference, --key, --optional-key or --label for dynamic names;
-// an empty Flag selects commands or the specified command's static flags.
+// CompletionRequest selects names from caller-supplied metadata. Flag is reference,
+// --from, --to, --into, --key, --optional-key or --label; an empty Flag selects
+// nothing. Commands and their options come from the CLI's own table.
 // Results are literal candidates, not executable shell source.
 type CompletionRequest struct {
 	Command   string
 	Flag      string
 	Prefix    string
 	Selectors store.Selectors
-}
-
-var completionCommands = []string{"age-init", "age-rekey", "audit", "clip", "completion", "delete", "diff", "doctor", "exec", "export", "get", "help", "hook", "import", "list", "mcp", "rename", "rotate", "run", "show", "stash", "version"}
-
-var completionFlags = map[string][]string{
-	"age-init":  {"--age-identity", "--age-recipients"},
-	"age-rekey": {"--age-identity", "--age-recipients", "--age-new-identity"},
-	"audit":     {"--action", "--directory", "--key", "--limit", "--outcome", "--since", "--target", "--until", "--format=json"},
-	"clip":      {"--env", "--label"}, "completion": {"--command", "--env", "--flag", "--label", "--prefix", "-f"},
-	"delete": {"--env", "--label"}, "diff": {"--env", "--left-label", "--right-label", "--format=json"},
-	"doctor": {"--format=json", "--path", "--ripgrep-config"}, "exec": {"--env", "--key", "--label", "--optional-key", "-f"},
-	"export": {"--from", "--to", "--env", "--key", "--label", "--on-conflict=fail", "--dry-run"},
-	"get":    {"--env", "--label"}, "help": {}, "hook": {},
-	"import": {"--env", "--from", "--into", "--label", "--map", "--dry-run"},
-	"list":   {"--format=json"}, "mcp": {"--store"}, "rename": {"--env", "--label"},
-	"rotate": {"--env", "--label"}, "run": {"--env", "--key", "--label", "--optional-key", "--template-file", "-f"},
-	"show": {"--env", "--label", "--format=json"}, "stash": {"--env", "--label"}, "version": {},
-}
-
-func init() {
-	for _, command := range []string{"stash", "get", "clip", "run", "exec", "import", "export", "rename", "rotate", "delete"} {
-		completionFlags[command] = append(completionFlags[command], "--age-identity")
-	}
-	for _, command := range []string{"age-init", "age-rekey", "import", "export", "rename", "rotate", "delete"} {
-		completionFlags[command] = append(completionFlags[command], "--audit-dir")
-	}
-	completionFlags["list"] = append(completionFlags["list"], "--backend=age")
 }
 
 // Complete never opens a store or invokes a provider. Callers supply only the
@@ -58,24 +31,13 @@ func Complete(request CompletionRequest, metadata []store.Metadata) ([]string, e
 	if !safeMetadataText(request.Prefix, 4096, true) || validateMetadataSelectors(request.Selectors) != nil {
 		return nil, ErrCompletion
 	}
-	flags, known := completionFlags[request.Command]
-	if request.Command != "" && !known {
-		return nil, ErrCompletion
-	}
 	candidates := make(map[string]bool)
 	add := func(candidate string) {
 		if strings.HasPrefix(candidate, request.Prefix) {
 			candidates[candidate] = true
 		}
 	}
-	if request.Flag == "" {
-		if request.Command == "" {
-			flags = completionCommands
-		}
-		for _, flag := range flags {
-			add(flag)
-		}
-	} else {
+	if request.Flag != "" {
 		switch request.Flag {
 		case "reference", "--from", "--to", "--into", "--key", "--optional-key", "--label":
 		default:

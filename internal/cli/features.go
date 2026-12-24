@@ -299,51 +299,6 @@ func (c command) doctor(args []string) int {
 	return c.jsonDocument(report)
 }
 
-func (c command) completion(args []string) int {
-	options, rest, err := featureOptions("completion", args)
-	if err != nil {
-		return c.failure(err)
-	}
-	if len(rest) != 0 {
-		return c.failure(usageError("completion", "completion takes options only"))
-	}
-	if name := option(options, "--command"); name != "" && findCommand(name) == nil {
-		return c.failure(usageError("completion", "--command is not a secret command"))
-	}
-	switch option(options, "--flag") {
-	case "", "reference", "--from", "--to", "--into", "--key", "--optional-key", "--label":
-	default:
-		return c.failure(usageError("completion", "--flag must be reference, --from, --to, --into, --key, --optional-key or --label"))
-	}
-	sel, err := featureSelectors("completion", options)
-	if err != nil {
-		return c.failure(err)
-	}
-	// Completion has no ambient discovery. Only explicit -f scopes may be read.
-	refs, err := c.metadataReferences(options["-f"], false)
-	if err != nil {
-		return c.failure(err)
-	}
-	metadata := make([]store.Metadata, 0, len(refs))
-	for _, ref := range refs {
-		item, err := feature.ReadMetadata(ref, c.dir)
-		if err != nil {
-			return c.failure(err)
-		}
-		metadata = append(metadata, item)
-	}
-	candidates, err := feature.Complete(feature.CompletionRequest{Command: option(options, "--command"), Flag: option(options, "--flag"), Prefix: option(options, "--prefix"), Selectors: sel}, metadata)
-	if err != nil {
-		return c.failure(err)
-	}
-	for _, candidate := range candidates {
-		if _, err := fmt.Fprintln(c.out, candidate); err != nil {
-			return c.fail("metadata output failed", 1)
-		}
-	}
-	return 0
-}
-
 func (c command) audit(args []string) int {
 	options, rest, err := featureOptions("audit", args)
 	if err != nil {

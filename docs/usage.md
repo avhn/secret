@@ -227,8 +227,21 @@ Doctor reports tracked recovery candidates and manual verification guidance.
 It does not prove a complete historical orphan inventory or installed-host
 trust.
 
-Completion emits literal candidates, not shell code, and reads only explicit
-`-f` scopes.
+### Tab completion
+
+`secret completion bash|zsh|fish|powershell` prints a script to load from your
+shell's startup file; [setup](setup.md#tab-completion) has the line for each
+shell. It completes commands, options and their fixed values, store names, and
+the key names and labels of the stores already on the line. After `--` in `run`
+and `exec` your shell completes the child command as usual.
+
+Each Tab press runs `secret` once. It lists `SECRETS_DIR`, reads names-only
+metadata of the stores on the line, and never prints an error, evaluates a name,
+contacts a provider or creates a file. `age:` stores appear once you have typed
+`age:`.
+
+For your own scripts, `secret completion --command CMD` prints literal
+candidates, one per line, and with `--flag` the names in explicit `-f` stores.
 
 ### Audit log
 
