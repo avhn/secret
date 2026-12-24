@@ -32,6 +32,8 @@ conversation. This is accident prevention, not a vault or a sandbox.
 4. When a key is missing, ask the user to run `secret stash FILE KEY` in their
    own terminal and type the value at the hidden prompt. Never request a value
    in chat, and do not ask them to send it back.
+5. `secret help CMD` prints the options and limits of one command. Use this form:
+   the guard denies `secret CMD --help` for most commands.
 
 ## Examples
 

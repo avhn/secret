@@ -52,11 +52,10 @@ in a non-inheritable kill-on-close Job without breakaway fallback; redirected
 operator consent/value input is rejected. Literal output redaction covers UTF-8
 and UTF-16LE/BE, not transformed values or other code pages.
 
-The v0.6.3 release targets Windows amd64 and arm64; its native candidate/public
-installations are required gates. The published v0.6.2 native public asset
-installations passed in Registry run [44460694060](https://github.com/avhn/secret/actions/runs/44460694060).
-Cross-builds and test compilation do not certify native installations. The native
-8.3 fixture volume lacked short names, so short-alias coverage remains synthetic.
+Every release is installed natively on Windows amd64 and arm64, first as a
+candidate and then from the published assets. Cross-builds and test compilation
+do not certify native installations. The native 8.3 fixture volume lacked short
+names, so short-alias coverage remains synthetic.
 
 Successful replacement flushes file data and uses handle-relative native rename
 without deleting the destination first or falling back to a copy. Real flush and
@@ -68,7 +67,7 @@ not jointly atomic. Windows age, pass and 1Password remain unsupported. The
 PowerShell parser is unwired: production Windows shell calls remain denied, and
 no installed-hook or fail-closed PowerShell/CMD host protection is claimed.
 
-## v0.6.3 installer and MCP boundaries
+## Installer and MCP boundaries
 
 Pinned HTTPS one-liners execute a script before payload verification and trust
 GitHub HTTPS, repository ownership/tag governance and the reviewed installer.
@@ -101,9 +100,8 @@ requires one approved store reference, with no default. Locked-CLI validation an
 native payload smoke are not actual Desktop install/interpolation/restart evidence;
 that host integration is not host-tested. Registry identity `io.github.avhn/secret`
 and versioned bundle metadata do not imply publication or host protection.
-All four plugin manifests become 0.6.3 without changing installed Bash hooks.
-M4.1 Go activation remains waiting sponsorship. No new fail-closed host claim
-follows from installers, MCP, the Registry or synthetic tests.
+Plugin manifests ship the Bash hooks; the Go hook stays inactive. Installers, MCP,
+the Registry and synthetic tests do not support a fail-closed host claim.
 
 ## What it protects
 

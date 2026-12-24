@@ -1,14 +1,9 @@
-# Windows support (staged Go CLI)
+# Windows support
 
-M5a's staged Go CLI gate passed on native Windows amd64 hosted runners (PR #29,
-run [40246119003](https://github.com/avhn/secret/actions/runs/40246119003)). The
-The published v0.5.0 installer simplification ships raw `secret-v0.5.0-windows-amd64.exe` and
-`secret-v0.5.0-windows-arm64.exe` assets plus `install.ps1`. Its public native installs on
-both architectures passed in Registry run
-[41378456500](https://github.com/avhn/secret/actions/runs/41378456500).
-The final CLI is `secret.exe`; installed hooks remain the Bash guard.
-Plugin manifests become 0.6.3
-without Go hook activation, which stays M4.1, waiting sponsorship.
+`secret.exe` runs natively on Windows amd64 and arm64. Every release installs the
+published binary on both architectures before the Registry record goes out. The
+Claude Code and Codex plugins still run the Bash guard, and no Windows host
+protection is claimed.
 See [MCP setup](setup.md), [installation and rollback](install.md) and the
 [M5a implementation and evidence plan](design/m5a-plan.md).
 
@@ -271,7 +266,7 @@ locally.
 
 ## Hosted verification gate
 
-The [M5a tracker](../ROADMAP.md#m5a-windows-cli-and-credential-manager) links the
+The [M5a tracker](design/milestones.md#m5a-windows-cli-and-credential-manager) links the
 green hosted run. It covers the native Windows package job and the isolated CLI
 job: cmd and PowerShell matrices with stdin, redaction, ACL and shim checks,
 required UNC loopback, junction and subst fixtures, ConPTY console, Job and

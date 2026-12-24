@@ -11,6 +11,10 @@ These are the approved Mute Agent logo resources for `secret`.
   `packaging/mcpb/icon.png` for the Desktop MCPB manifest and bundle.
 - `logo-512.png`: reviewed 512 x 512 render of `logo.svg` for larger raster use.
 
+`#5B3DF5` is the one brand violet: the README badges and the site use it for
+the mark, the redaction bar and links. The bar on the site home page has the
+proportions of the mark's cutout (200 by 84, corner radius 18).
+
 The tile uses a `#6A4BFF` to `#2B1690` gradient with a white mark. PNGs are
 reviewed, committed bytes rendered from the SVG, not regenerated in builds.
 
