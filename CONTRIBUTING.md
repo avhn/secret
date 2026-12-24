@@ -1,43 +1,79 @@
 # Contributing
 
-## Set up
+## Quick start
 
-Clone the repository and use Bash 3.2 or newer, Perl, jq, Python 3, ripgrep and ShellCheck for the current shell suites. The Go module requires Go 1.27.5 or newer; CI pins Go 1.27.5 with `GOTOOLCHAIN=local` for all checks, including bounded fuzzing. Provider integration needs an isolated Linux Secret Service session or a disposable macOS Keychain. Never run tests against your normal credential stores.
-
-## Test locally
-
-The shell suites use disposable directories and synthetic values only. CI runs
-them on Linux and macOS, including stock `/bin/bash` 3.2. Do not use real stores.
-For documentation-only onboarding changes, run:
+You need Go 1.27.5 or newer, Bash 3.2 or newer, Perl, jq, Python 3, ripgrep
+and ShellCheck.
 
 ```bash
-python3 -I tests/test-setup.py
-python3 -I tests/test-mcpb.py
-python3 -I tests/test-release.py WorkflowTest
-python3 -I tests/test-plugin.py "$PWD" "$(mktemp -d)" --manifest-only
+git clone https://github.com/avhn/secret && cd secret
+go build ./...
+go test -count=1 ./...
+bash tests/test-secret.sh
 ```
 
-These offline checks do not prove installed-host protection or native runtime support.
+Then make your change on a branch, add a test for it, and run the checks for
+the part you touched:
 
-```bash
-bash tests/test-secret.sh    # CLI; Perl, Python 3 and ripgrep
-bash tests/test-backends.sh  # disposable provider stub
-bash tests/inventory.sh --check --suite guard  # every Claude Code guard case, split across cores; jq
-bash tests/inventory.sh --check --suite codex  # every Codex guard case
-SECRET_TEST_FILTER='git_globals_*' bash tests/test-guard.sh  # one group while you work
-shellcheck compat/secret bin/secret hooks/guard-secrets tests/*.sh
-```
+| You changed | Run |
+| --- | --- |
+| Go code | `gofmt -l .`, `go vet ./...`, `go test -count=1 ./...`, `go test -race ./internal/...` |
+| `compat/secret` or a shell test | `bash tests/test-secret.sh`, `bash tests/test-backends.sh`, ShellCheck (below) |
+| The guard | `SECRET_TEST_FILTER='git_globals_*' bash tests/test-guard.sh` while you work, then the full guard suites (below) |
+| Docs or setup examples | `python3 -I tests/test-setup.py`, `python3 -I scripts/site/validate.py` |
 
-The four CLI/provider suites also accept `SECRET_CLI=/absolute/path/to/secret` to run an alternate executable instead of `compat/secret`. Build a regular Go CLI for `secret`, `libsecret` and `keychain`, and a separate `go build -tags secretstub` executable for `backends`. The tag enables the disposable directory provider only in that test binary; the default build ignores `SECRET_BACKEND_STUB_DIR`. `bash tests/go-cli.sh SUITE /absolute/path/to/binary` compares every case with `testdata/inventory/go-expected-divergence.tsv`: listed failures must still fail and unlisted cases must pass. The current `deliberate` entries cover Bash-specific Perl fault injection, not Go filter tests; Go filter failure and signal injection are covered in `internal/cli/supervise_test.go`. Do not add values to diagnostics or argv.
+Open a pull request. CI on GitHub Actions decides: it runs the shell suites on
+Ubuntu and on macOS with stock Bash 3.2, and the Go checks on Ubuntu, macOS and
+Windows. `scripts/ci-scope.sh` picks the jobs a change needs, so a docs-only
+change stops after lint. Wait for green before you merge; local checks alone
+are not enough.
 
-The Claude and Codex guard suites also accept `SECRET_GUARD='/absolute/path/to/secret hook claude'` and `SECRET_GUARD='/absolute/path/to/secret hook codex'` respectively. Run `bash tests/go-hook.sh guard /absolute/path/to/secret claude` and `bash tests/go-hook.sh codex /absolute/path/to/secret codex` to require exact case outcomes from `testdata/inventory/go-hook-divergence.tsv`. The listed `pending-M2-ast` shell cases are not yet protected by Go; the Bash guard remains installed. Malformed-call denials are recorded in [hook tightening decisions](docs/design/hook-tightening.md). Do not broaden a divergence list without classifying the cause.
+## Rules
 
-In isolated provider environments, run `SECRET_REQUIRE_LIBSECRET=1 bash tests/test-libsecret.sh` on Linux and `SECRET_REQUIRE_KEYCHAIN=1 bash tests/test-keychain.sh` on macOS. These suites use synthetic fixtures; CI provides the required isolation. Run the Go versions only on the corresponding isolated CI runners, never against a normal keyring or Keychain. For Go changes, check `gofmt -l .`, `go vet ./...` and `go test ./...`; CI also runs the race detector and a `go mod tidy` diff check. The macOS shell jobs use stock Bash 3.2. CI runs only the lanes a change needs; `scripts/ci-scope.sh` holds the rules.
+- **Never test against real credentials.** Every suite uses disposable
+  directories and synthetic values. Do not point a test at your real stores,
+  Keychain or keyring, and do not install hooks into your real HOME.
+- Put a focused, table-driven test in the same commit as each behavior
+  change.
+- A guard test supplies a synthetic tool call, a disposable file layout and
+  the exact expected decision. Test the protected path and a nearby safe case.
+- If a guard expectation changes, say why in the pull request. Never weaken
+  one to make a test pass.
+- In Go, keep values as `[]byte`, and out of errors, logs, arguments, JSON and
+  the audit log.
+- Keep shell code compatible with Bash 3.2: no associative arrays, `mapfile`,
+  `readarray` or `${var,,}`.
+- Update [ROADMAP.md](ROADMAP.md), [CHANGELOG.md](CHANGELOG.md) and the docs
+  in the same pull request as the behavior.
+- Commits are signed, lowercase conventional commits (`type(scope): summary`)
+  without co-author trailers. Write no em or en dashes and no emojis.
+- Tags, releases, registry publication and changes to installed defaults need
+  the owner's explicit go-ahead each time. A green check does not grant it.
 
-## M3 operator and metadata tests
+## Layout
 
-These commands exist in the Go CLI only, not in the retained Bash `compat/secret`.
-Use disposable synthetic files and HOME directories; never use an actual store.
+| Path | Contents |
+| --- | --- |
+| `cmd/secret`, `internal/` | The Go CLI. `internal/cli/usage.go` holds the command table and help texts. |
+| `compat/secret` | The original Bash CLI, kept byte for byte. |
+| `bin/secret` | Launcher for a verified release binary in a release checkout. |
+| `hooks/guard-secrets` | The Bash guard that the plugins install. |
+| `hooks/guard-go` | Go hook launcher. No plugin uses it. |
+| `skills/`, `codex/`, `.claude-plugin/`, `.codex-plugin/` | Skill, Codex hook template and plugin manifests. |
+| `tests/`, `testdata/` | Suites and synthetic fixtures. |
+| `scripts/`, `packaging/` | Release, installer and Desktop bundle tooling. |
+| `docs/design/` | Plans, decisions and the test record of each milestone. |
+
+The plugins run the Bash guard. Switching them to the Go hook waits for tests
+in real Claude Code and Codex sessions that show what the host does when a hook
+fails. Do not change `hooks/hooks.json`, `hooks/guard-secrets` or the Codex
+hook configuration as part of other work.
+
+## All suites
+
+Use Go 1.27.5 with `GOTOOLCHAIN=local` to match CI, including for fuzzing.
+
+### Go
 
 ```bash
 gofmt -l .
@@ -48,60 +84,183 @@ GOOS=darwin go vet ./...
 go test -count=1 ./...
 go test -race ./internal/...
 go test ./internal/cli ./internal/feature ./internal/secure ./internal/backend ./internal/store
-build_dir="$(mktemp -d)"
-go build -o "$build_dir/secret" ./cmd/secret
-python3 -I tests/test-operator.py "$build_dir/secret"
-bash tests/test-completion.sh "$build_dir/secret"
+go mod verify
+go mod tidy -diff
+go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
 ```
 
-The completion suite starts real shells with a disposable HOME. It skips a shell
-that is not installed.
+Vetting for another OS does not replace the native CI job.
 
-The Unix PTY suite covers exact consent, hidden bounded value entry, cancellation,
-terminal restoration, lifecycle/import, JSON, MCP allowlisting and template cleanup
-on normal and catchable-signal exits. It skips cleanly where PTYs are unavailable.
-It never installs hooks or contacts providers. Mock provider and transaction tests
-run in the ordinary Go suite; real operator tests are platform-scoped and skip
-unless their required-provider environment gate is explicitly enabled.
+### Shell
 
-Only on the corresponding isolated GitHub runners, run
-`SECRET_REQUIRE_LIBSECRET=1 go test -v ./internal/backend -run '^(TestLibsecretIntegration|TestOperatorLibsecretIntegration)$' -count=1`
-or
-`SECRET_REQUIRE_KEYCHAIN=1 go test -v ./internal/backend -run '^(TestKeychainIntegration|TestOperatorKeychainIntegration)$' -count=1`.
-The Linux test starts a private D-Bus session with a disposable HOME/keyring; the
-macOS test selects a disposable explicit keychain without changing the default or
-search list. Required dependencies or provider failures fail the enabled gate.
-Operator tests exercise import/export, collision-before-fetch, fresh-account
-rotation/rename/delete, exact cleanup and provider-boundary argv sampling with
-synthetic sentinels. Do not enable these gates locally.
+```bash
+bash tests/test-secret.sh    # CLI; Perl, Python 3 and ripgrep
+bash tests/test-backends.sh  # disposable provider stub
+bash tests/inventory.sh --check --suite guard  # every Claude Code guard case, split across cores; jq
+bash tests/inventory.sh --check --suite codex  # every Codex guard case
+SECRET_TEST_FILTER='git_globals_*' bash tests/test-guard.sh  # one group while you work
+bash tests/test-compat.sh    # compat/secret is unchanged and runs alone
+shellcheck compat/secret bin/secret hooks/guard-secrets hooks/guard-go install.sh scripts/*.sh tests/*.sh
+```
 
-Ubuntu CI runs each feature fuzz target with Go 1.27.5 and a bounded budget:
+On macOS, also run the suites with the stock shell, for example
+`BASH_BIN=/bin/bash /bin/bash tests/test-compat.sh`.
+
+`testdata/inventory/` lists every shell test case and its expected result.
+When you add or change a case, regenerate it with
+`bash tests/inventory.sh --write --suite NAME` and review the diff.
+`tests/inventory.sh --check` runs the suite it checks, so do not run that suite
+a second time. New case helpers call `in_shard` right after they record the
+inventory row; `SECRET_TEST_JOBS=N` sets the number of shards.
+
+### The Go CLI against the shell suites
+
+The four CLI suites (`secret`, `backends`, `libsecret`, `keychain`) test
+`compat/secret` unless you set `SECRET_CLI=/absolute/path/to/secret`.
+
+```bash
+build_dir="$(mktemp -d)"
+go build -o "$build_dir/secret" ./cmd/secret
+bash tests/go-cli.sh secret "$build_dir/secret"
+go build -tags secretstub -o "$build_dir/secret-stub" ./cmd/secret
+bash tests/go-cli.sh backends "$build_dir/secret-stub"
+```
+
+`tests/go-cli.sh` compares every case with
+`testdata/inventory/go-expected-divergence.tsv`: listed cases must still fail
+and all others must pass. The `secretstub` tag enables a directory-backed
+provider for the `backends` suite only. Never ship a binary built with it.
+
+### The Go hook against the guard suites
+
+The guard suites test `hooks/guard-secrets` unless you set
+`SECRET_GUARD='/absolute/path/to/secret hook claude'` (or `hook codex`).
+
+```bash
+bash tests/go-hook.sh guard /absolute/path/to/secret claude
+bash tests/go-hook.sh codex /absolute/path/to/secret codex
+python3 -I tests/gen-go-hook-divergence.py /absolute/path/to/secret
+python3 -I tests/gen-hook-variants.py
+```
+
+`tests/go-hook.sh` requires the exact outcomes in
+`testdata/inventory/go-hook-divergence.tsv`. The third command regenerates
+that file. Every row needs a named entry in
+[hook tightening decisions](docs/design/hook-tightening.md); do not add a row
+without classifying its cause. The fourth regenerates the denied-command
+variants. Never remove a failing variant or change an expectation to hide an
+allow.
+
+### Terminal, MCP and age tests
+
+```bash
+python3 -I tests/test-operator.py "$build_dir/secret"
+bash tests/test-completion.sh "$build_dir/secret"
+python3 -I tests/test-age.py "$build_dir/secret"
+python3 -I tests/test-onepassword.py
+```
+
+The operator and age suites drive the CLI through a pseudo-terminal: confirmations,
+hidden input, cancellation, import, JSON output, the MCP server, template cleanup,
+and age stores with killed writers. They skip where no PTY is available. The age
+suite generates fresh keys for every test; never commit a private key. The
+completion suite starts each installed shell with a disposable HOME. The last one
+runs the inactive 1Password code against a fake `op`.
+
+Before you change the age dependency, review the exact version, the module
+graph, licenses and the vulnerability scan. Only the pinned core age library
+is allowed.
+
+### Fuzzing
+
+CI runs each target for 15 seconds. Run one target per invocation:
 
 ```bash
 for target in FuzzMetadataSelection FuzzPrivateImporterJSON FuzzMCPProtocol; do
   go test ./internal/feature -run '^$' -fuzz "^$target$" -fuzztime=15s -parallel=2
 done
+go test ./internal/store -run '^$' -fuzz '^FuzzAgeEnvelope$' -fuzztime=15s -parallel=2
+go test ./internal/backend -run '^$' -fuzz '^FuzzAgeDecrypt$' -fuzztime=15s -parallel=2
+go test ./internal/backend -run '^$' -fuzz '^FuzzAgeKeyFiles$' -fuzztime=15s -parallel=2
 ```
 
-Use the same Go 1.27.5 toolchain and `GOTOOLCHAIN=local` for fuzzing, builds,
-vet, ordinary tests, race tests and release builds. Do not retry or filter
-fuzz failures. An older release rebuilds only with the toolchain its tag pins; see
-[docs/release.md](docs/release.md).
+Do not retry or filter a fuzz failure.
 
-Keep JSON metadata names-only, audit opt-in and MCP explicitly allowlisted. The M2 guard
-still conservatively denies new secret subcommands; do not relax it for tests.
-Hosted PTY/provider results, native OS tests and all prior shell, Bash 3.2,
-inventory, exact hook and race gates are required before calling M3 complete.
+### Keystore tests (CI only)
 
-## M5e PowerShell oracle tests (Windows only)
+These talk to a real Secret Service or Keychain, so they run only on the
+isolated CI runners. Do not set these variables on your machine.
 
-Production PowerShell classification remains disabled. These tests use synthetic
-source, parse and statically bind without execution, and exercise a Windows-only
-test adapter through the full Go hook. They do not install hooks, invoke models,
-access credential providers or prove real-host failure blocking.
+- Linux: `SECRET_REQUIRE_LIBSECRET=1 bash tests/test-libsecret.sh` and
+  `SECRET_REQUIRE_LIBSECRET=1 go test -v ./internal/backend -run '^(TestLibsecretIntegration|TestOperatorLibsecretIntegration)$' -count=1`
+- macOS: `SECRET_REQUIRE_KEYCHAIN=1 bash tests/test-keychain.sh` and
+  `SECRET_REQUIRE_KEYCHAIN=1 go test -v ./internal/backend -run '^(TestKeychainIntegration|TestOperatorKeychainIntegration)$' -count=1`
+- Windows clipboard: `SECRET_REQUIRE_WINDOWS_CLIPBOARD=1`, on a GitHub-hosted
+  runner only.
 
-Use Go 1.27.5 with `GOTOOLCHAIN=local`. From the checkout on Windows, invoke the
-committed driver under each tested executable, not an arbitrary `pwsh` on PATH:
+Without the variables, the two shell suites skip where their provider or its
+isolation is missing.
+
+### Docs, installer, release and packaging
+
+```bash
+export GOTOOLCHAIN=local
+python3 -I tests/test-setup.py
+python3 -I tests/test-release.py
+python3 -I tests/test-registry.py
+python3 -I tests/test-mcpb.py
+python3 -I scripts/site/validate.py
+bash tests/test-launchers.sh
+bash tests/test-install.sh
+python3 -I tests/test-host-hooks.py # offline classification, no model calls
+# Full assembly requires macOS/lipo and the pinned packaging tools below:
+assets="$(mktemp -d)"
+sh scripts/build-release.sh "$assets"
+python3 -I tests/test-plugin.py "$PWD" "$assets" --stage cli-only --manifest-only
+python3 -I tests/test-plugin.py "$PWD" "$assets" --stage cli-only
+# On macOS, also run the shell suites with stock Bash 3.2:
+/bin/bash tests/test-launchers.sh
+/bin/bash tests/test-install.sh
+```
+
+`tests/test-setup.py` parses every JSON, TOML and command example in
+[docs/setup.md](docs/setup.md) and checks its arguments against the CLI
+source. Read it before you move a section of that file.
+
+A full release build needs exactly Go 1.27.5, native macOS `lipo`,
+Node 26.15.1, npm 11.21.3, Python 3.14.10 and the locked MCPB 2.1.2 validator
+(`npm ci --prefix packaging/mcpb --ignore-scripts`). `tests/test-mcpb.py` needs
+that validator too. See [docs/release.md](docs/release.md), including the
+[advisory review](docs/release.md#packaging-tools-and-advisory-review) for
+the packaging tools. An older release rebuilds only with the toolchain its tag
+pins.
+
+Build assets and run test installs under disposable HOME and cache
+directories. Keep downloaded files in new empty directories, keep scripts
+elsewhere and run Python readers with `-I`.
+
+`--stage cli-only` is the default and matches what ships: the Go CLI with the
+Bash hooks. `--stage m4.1` checks the future switch to the Go hook and is not a
+required check.
+
+`.secret-release-test-fixture` and `SECRET_RELEASE_TEST_ROOT` exist for
+disposable test checkouts only. The marker file must never appear in a shipped
+tree, even as a dangling symlink, and the variable alone must never bypass
+verification.
+
+On a disposable Windows machine, run the installer suite under both PowerShell
+editions:
+
+```powershell
+powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tests/test-install.ps1
+pwsh -NoProfile -NonInteractive -File tests/test-install.ps1
+```
+
+### PowerShell parser tests (Windows only)
+
+The Go hook has a PowerShell classifier that is not wired into any hook. Its
+tests compare the classifier with the real PowerShell parser, on synthetic
+source that is parsed and never executed:
 
 ```powershell
 $env:GOTOOLCHAIN = 'local'
@@ -116,151 +275,36 @@ $core = 'C:\absolute\disposable\PowerShell-7.6.11\pwsh.exe'
 if ($LASTEXITCODE -ne 0) { throw 'Core oracle failed' }
 ```
 
-The driver asserts Desktop 5.1 or exactly Core 7.6.11 and verifies its own executable
-matches the oracle path. It runs the Go tests without building or installing a CLI.
-Both edition lanes are required in CI, record the runner image/full versions and
-fail on missing or broken oracles. On other systems the native tests skip unless
-`SECRET_PS_ORACLE` is set; `SECRET_PS_ORACLE_REQUIRED=1` forbids that skip.
+The driver accepts PowerShell 5.1 or exactly 7.6.11. On other systems the
+tests skip unless `SECRET_PS_ORACLE` is set; `SECRET_PS_ORACLE_REQUIRED=1`
+forbids the skip. `SECRET_PS_ORACLE_BUDGET` changes the local mutation count
+(CI uses 2,000 per edition). When a run prints a counterexample, save it in
+`testdata/hook/powershell/replay.jsonl` before you fix the mismatch. The
+[fixture README](testdata/hook/powershell/README.md) has the protocol and pins.
 
-The differential pass uses a fixed seed and 2,000 mutations per edition. Optional
-`SECRET_PS_ORACLE_BUDGET` changes the local generation count, not the required CI
-budget. Persist any printed minimized synthetic counterexample in
-`testdata/hook/powershell/replay.jsonl` before fixing a mismatch. Replay is always
-loaded alongside the corpus. The runner sends bounded batches of up to 250
-sources per fresh no-profile process, with indexed projections/errors and strict
-count, order and field checks. See the fixture README for protocol and capture/
-watchdog bounds; no hook deadline or CI generation budget changes. Oracle fault
-tests run without PowerShell. Native logs include classifier p99 and worst-case
-40 KiB timing, public/protected path controls, symlink availability and 8.3 support
-on the named fixture volume. Keep all prior Go, Windows, shell
-and inventory gates. See the [pins and evidence contract](testdata/hook/powershell/README.md)
-and [M5e plan](docs/design/m5e-plan.md); passing parser CI does not finish M5e.
+### Tests in real hosts
 
-## M5d encrypted-store tests
-
-Use Go 1.27.5 with `GOTOOLCHAIN=local`, including bounded fuzzing. Review
-the exact age pin, complete module graph, every new license, checksums and
-reachable vulnerability scan before any
-dependency change. See [the binding M5d plan](docs/design/m5d-plan.md) and
-[age guarantees and recovery](docs/age.md). Core age imports only, never a crypto
-subprocess. Keep plaintext and identity material in owned byte buffers; never
-print it or put it in argv, diagnostics, audit or JSON.
+`.github/workflows/host-hooks.yml` can run Claude Code and Codex with the
+hooks, to observe what a host does when a hook fails. It is switched off and
+is not a required check. Only the owner can enable it, with a protected
+`host-hook-tests` environment and API keys stored as environment secrets.
+Never ask for or paste a key in chat, and never add model calls to pull
+request checks. The offline part runs anywhere:
 
 ```bash
-go mod verify
-go mod tidy -diff
-go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
-go test ./internal/store -run '^$' -fuzz '^FuzzAgeEnvelope$' -fuzztime=15s -parallel=2
-go test ./internal/backend -run '^$' -fuzz '^FuzzAgeDecrypt$' -fuzztime=15s -parallel=2
-go test ./internal/backend -run '^$' -fuzz '^FuzzAgeKeyFiles$' -fuzztime=15s -parallel=2
-python3 -I tests/test-age.py /absolute/fresh/secret
+python3 -I tests/test-host-hooks.py
+go build -tags hosthookfixture -o ABSOLUTE_FIXTURE tests/host-hook-fixture.go
+python3 -I tests/test-host-hooks.py --fixture ABSOLUTE_FIXTURE
 ```
 
-Each fuzz invocation runs one target only. The PTY/crash suite builds a test-only
-fixture generator and creates identities independently for every test, writing
-them directly under disposable HOME roots. No private keys belong in corpus
-files or fixtures. Tests cover ciphertext-only persistence, exact consent,
-create-only init, authenticated source selection drift, rekey, private paths,
-full-stream authentication, injected publication failures and killed writers
-whose tokened locks are never stolen. Windows runs codec tests and asserts age
-filesystem rejection before access; native Linux/macOS PTYs remain required.
-Keep all previous Go, race, shell, provider, Bash 3.2 and exact inventory gates.
-M5d passed its hosted gate in PR #28; changed inputs still require the applicable
-hosted jobs. Local tests alone do not establish new native or release evidence.
-
-## Release, launcher and offline host tests
-
-`bin/secret` launches the verified Go release and `compat/secret` keeps the Bash
-CLI. The Claude Code and Codex hooks run the Bash guard. `onFailure: "block"`,
-`guard-go` activation and the Go hook output contract wait for real-host evidence
-(M4.1). See [installation](docs/install.md) and [releases](docs/release.md).
-
-The release path is `scripts/build-release.sh`, `scripts/verify-release.sh`,
-`scripts/install-release.sh`, `hooks/guard-go` and `bin/secret`. Its workflows are
-`release.yml`, `plugin.yml` and inactive `host-hooks.yml`. Synthetic fixtures
-live in `testdata/plugin/` and `testdata/host-hooks/`; `tests/host-hook-fixture.go`
-is test-only under `-tags hosthookfixture`, never a shipped binary.
-
-Use exactly Go 1.27.5, matching GOROOT/PATH and `GOTOOLCHAIN=local` for release
-builds. Complete assembly also requires native macOS lipo, Node 26.15.1,
-npm 11.21.3, Python 3.14.10 and the locked MCPB 2.1.2 validator. Install it with
-`npm ci --prefix packaging/mcpb --ignore-scripts`. Review the narrowly bounded
-Zod advisory exception in `scripts/package_mcpb.py` and the
-[fresh-audit policy](docs/release.md#packaging-tools-and-advisory-review);
-never suppress unrelated findings or lifecycle-script safeguards.
-Run tests from the trusted checkout, keeping downloads in fresh empty
-directories and readers/scripts outside them. Never install into your real HOME.
-
-```bash
-export GOTOOLCHAIN=local
-python3 -I tests/test-release.py
-bash tests/test-launchers.sh
-bash tests/test-install.sh
-python3 -I tests/test-mcpb.py
-python3 -I tests/test-registry.py
-python3 -I tests/test-setup.py
-# Full assembly requires macOS/lipo and the pinned packaging tools above:
-assets="$(mktemp -d)"
-sh scripts/build-release.sh "$assets"
-python3 -I tests/test-plugin.py "$PWD" "$assets" --stage cli-only --manifest-only
-python3 -I tests/test-plugin.py "$PWD" "$assets" --stage cli-only
-python3 -I tests/test-host-hooks.py # offline classification, no model calls
-shellcheck compat/secret bin/secret hooks/guard-secrets hooks/guard-go install.sh scripts/*.sh tests/*.sh
-# On macOS, also run retained shell suites with stock Bash 3.2:
-/bin/bash tests/test-launchers.sh
-/bin/bash tests/test-install.sh
-```
-
-On disposable native Windows hosts, run the installer suite in each available
-PowerShell edition (5.1 and 7), never against the real user install or PATH:
-
-```powershell
-powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tests/test-install.ps1
-pwsh -NoProfile -NonInteractive -File tests/test-install.ps1
-```
-
-The installer suites use synthetic transport/verifier fixtures; setup tests parse
-all fenced JSON/TOML/CLI examples, verify argv against the Go CLI source and
-exercise synthetic shell launchers with disposable HOME/TMPDIR, no network or
-real stores. Windows escaping is checked as data in the Python
-suite, not native client evidence. MCPB tests require the locked validator and
-Go cache; Registry tests are offline and never publish. None starts a model or
-proves Desktop install/interpolation/restart behavior.
-
-CI runs independent macOS full assembly plus native Linux/macOS/Windows
-amd64/arm64 candidate and public-install jobs. Release workflows explicitly use
-`--stage cli-only`, the final Go CLI plus unchanged Bash hook contract.
-The test default is `cli-only`; `--stage m4.1` preserves the stronger
-activation assertions for that milestone. Do not use it as a release gate or
-weaken other assertions. Tests assert
-statuses, JSON and filesystem execution witnesses, not diagnostics alone.
-`.secret-release-test-fixture` is forbidden in the shipped tree, S and C,
-including dangling symlinks. Only disposable synthetic checkout copies may use
-it with `SECRET_RELEASE_TEST_ROOT`; environment alone must never bypass trust.
-
-The real-host harness is inactive pending sponsorship, not an M4 required check.
-`python3 -I tests/test-host-hooks.py` runs offline tests without credentials or
-models. To include test-only compiled faults, build
-`go build -tags hosthookfixture -o ABSOLUTE_FIXTURE tests/host-hook-fixture.go`
-and pass `--fixture ABSOLUTE_FIXTURE`. See
-[host evidence](docs/design/host-failure-evidence.md) for pins and spend limits.
-Owner-approved activation requires protected `host-hook-tests` reviewers and
-trusted refs, `vars.SECRET_HOST_TESTS == 'enabled'`, and applicable
-`ANTHROPIC_API_KEY` / `OPENAI_API_KEY` environment secrets provisioned by the owner.
-Only then dispatch trusted refs manually; never add model calls to PR checks.
-Missing auth, absent healthy controls or model outages leave M4.1 incomplete.
-
-Creating/pushing tags, creating release drafts, publishing releases, promoting
-installed defaults/manifests, changing default branches and publishing external
-package metadata each require separate explicit owner go-ahead. No successful
-local check, workflow or earlier approval authorizes those outward actions.
-
-## Propose changes
-
-Work on a branch and open a pull request. Include focused table-driven tests in the same commit as behavior changes. A useful guard test supplies a synthetic tool envelope, a disposable filesystem layout and a precise expected allow/deny decision, including relevant stderr or exit status; test both the protected path and a nearby safe case. If an expectation changes, classify and explain the security reason rather than quietly weakening it. Update [ROADMAP.md](ROADMAP.md), [CHANGELOG.md](CHANGELOG.md) and relevant docs in the same PR.
-
-GitHub Actions is the gate: open a PR to run the Ubuntu and macOS shell and provider jobs, plus the Go job on Ubuntu, macOS and Windows. Wait for all applicable runner checks to pass before merging; local checks alone are not sufficient. Use signed, lowercase conventional commits (`type(scope): summary`), no co-author trailers, no em or en dashes, and no emojis.
+See [host evidence](docs/design/host-failure-evidence.md) for the pins and
+spend limits.
 
 ## Security and licensing
 
-Report suspected value leaks via [GitHub private vulnerability reporting](SECURITY.md#reporting), not a public issue or PR. Reproduce with synthetic values only; never include live credentials. This project is [GPL-3.0-or-later licensed](LICENSE). Contributions are submitted under GPL-3.0-or-later; no CLA is required. See [SECURITY.md](SECURITY.md) for the threat model and reporting guidance.
+Report a suspected value leak through
+[private vulnerability reporting](SECURITY.md#reporting), not a public issue
+or pull request, and reproduce it with synthetic values only.
+
+The project is licensed [GPL-3.0-or-later](LICENSE). You submit contributions
+under the same license. There is no CLA.

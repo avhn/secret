@@ -1,46 +1,38 @@
-# Opt-in age stores (staged Go CLI)
+# Encrypted age stores
 
-M5d adds encrypted-at-rest stores to the staged Go CLI on Linux and macOS.
-It does not replace the Bash CLI, change plaintext defaults, activate Go hooks,
-change plugin manifests or authorize a release. Native hosted CI remains the
-milestone gate. Windows builds and tests the codec but rejects age filesystem
-operations before opening paths, pending M5a.
+An `age:NAME` store is a file store encrypted at rest with the
+[age](https://github.com/FiloSottile/age) format, on Linux and macOS. You
+choose it per store; the default stores stay plaintext. Windows and the Bash
+CLI do not support age stores.
 
-## References and key provisioning
+## Keys
 
-An explicit `age:NAME` reference maps to `SECRETS_DIR/NAME.secret.age` (normally
-`HOME/.secrets/NAME.secret.age`). Names use the same simple grammar as provider
-references. Bare names still mean plaintext `.secret` files. Default `list` and
-Bash discovery never discover age stores; use `list --backend age` explicitly.
-An age envelope passed as a plaintext file reference is rejected, not parsed as
-an empty dotenv file.
+`age:NAME` is the file `~/.secrets/NAME.secret.age` (under `SECRETS_DIR` if you
+set it). A bare `NAME` still means the plaintext `NAME.secret`. `secret list`
+shows age stores only with `--backend age`.
 
-Provision keys yourself using a trusted human-operated tool. The CLI does not
-generate keys, escrow them, discover identities or use an identity environment
-variable. Keep backups under your own key-management policy. Losing every
-matching identity makes the ciphertext unrecoverable.
+You create and back up the keys yourself, with a tool you trust such as
+`age-keygen`. `secret` does not generate keys, keep a copy, search for
+identities or read an identity from the environment. **If you lose every
+identity that can open a store, its contents are gone.**
 
-Identity and recipient files must be explicit absolute paths under the private
-`HOME/.secrets/.age-keys/` namespace. That namespace is already covered by the
-hook path policy. Directories must be owned by the current user and 0700; files
-must be owned, regular and 0600 or stricter. Every path component is anchored
-and aliases, including ancestor symlinks, are rejected. Existing permissions
-are never silently repaired. Human setup can create the namespace with
-`mkdir -m 700` before provisioning files; `age-init` also explicitly initializes
-missing private directories, only after confirmation.
+Key files must meet these rules, and `secret` never fixes them for you:
 
-Files contain one native X25519 identity or canonical recipient per line.
-Empty lines and lines beginning with `#` are ignored; CRLF is accepted. Each
-file is capped at 64 KiB and 32 distinct entries. SSH, plugin, hybrid,
-post-quantum, scrypt and passphrase keys or recipients are unsupported.
-Recipients are public but integrity-sensitive and get the same path protection.
-Never paste private keys or credential values into a chat or agent command.
+- Absolute paths under `~/.secrets/.age-keys/`. Create the directory with
+  `mkdir -m 700`, or let `age-init` create it after you confirm.
+- Directories owned by you with mode 0700. Regular files owned by you with
+  mode 0600 or stricter. No symlinks anywhere in the path.
+- One native X25519 identity or recipient per line. Empty lines and lines that
+  start with `#` are ignored. At most 64 KiB and 32 entries per file.
+- SSH, plugin, hybrid, post-quantum, scrypt and passphrase keys are not
+  supported.
 
-## Human-operated workflows
+The guard already denies agents access to `~/.secrets/`. Never paste a private
+key into a chat or an agent command.
 
-Invoke the staged Go binary directly in your own terminal, not through an
-agent tool. Substitute your absolute key-file paths in these examples. No key
-material or credential value belongs in argv.
+## Commands
+
+Run these in your own terminal. Replace the paths with your key files.
 
 ```sh
 secret age-init age:team \
@@ -58,87 +50,66 @@ secret age-rekey age:team \
   --age-new-identity "$HOME/.secrets/.age-keys/next.identity"
 ```
 
-`age-init` and `age-rekey` require both stdin and stdout terminals, then hidden
-exact confirmation of the action and target, for example `age-init age:team`.
-There is no `--yes`, piped confirmation or operator JSON. Init is create-only
-under the anchored lock and refuses any existing target without reading its
-bytes. Ordinary writes and rekey require an initialized, existing target.
-Both init and rekey decrypt and fully verify the candidate with the supplied
-identity before publication. Every configured matching identity can decrypt;
-a removed identity fails on the new file, but old ciphertext remains readable
-with old identities. Rekey does not erase old copies or backups.
+- `age-init` creates a store and never replaces an existing one. Every other
+  write needs a store that `age-init` created.
+- `age-init` and `age-rekey` need a terminal on stdin and stdout and ask you
+  to type the action and target, for example `age-init age:team`, at a hidden
+  prompt. There is no `--yes`.
+- Both decrypt the new file with the identity you gave before they publish it.
+- Every command that uses a value needs `--age-identity FILE`: `stash`, `get`,
+  `clip`, `run`, `exec`, `import`, `export`, `rotate`, `rename` and `delete`.
+- `show`, `diff`, completion and the MCP server need no identity. They read
+  key names, labels and account identifiers from the unencrypted header of
+  the file. That header is authenticated only when a command decrypts the
+  store, so do not base a decision about values on names alone.
 
-`--age-identity FILE` is accepted only by value-consuming commands: stash, get,
-clip, run/exec, import/export and lifecycle. Names-only show, JSON, diff,
-completion and explicitly allowlisted metadata MCP need no identity. They
-expose names, labels and stable account identifiers, not ciphertext sizes,
-recipients, hashes or value lengths. Their outer metadata is unauthenticated
-and must never be used as authorization.
+`run` decrypts and verifies the whole store before it starts the child,
+including keys you did not select. All of them are redacted from the output.
+A wrong identity or a damaged file stops the command before the child starts.
+`run` rejects `--template-file` together with an age store, so that decrypted
+values are not written to disk.
 
-Run decrypts every age record, including unselected values, before starting
-any child. Those values join the literal redaction set, and every loaded name
-is removed from inherited environment variables before selection. A failed
-identity or authentication aborts before spawn. Mixing age, plaintext and
-provider references retains the usual later-file precedence. Age plus
-`--template-file` is rejected before decryption to avoid persisting decrypted
-age values through templates. Exec remains unfiltered and restricted to human
-or configured-launcher use; the accident-prevention boundary is unchanged.
+`import` can add records from `dotenv:`, `op:` and `bw:` sources to an age
+store. `export` copies from an age store to another age store or a keystore.
+Both only add records, and `export` requires `--on-conflict=fail`. Nothing
+copies an age store to a plaintext file. The source stays as it was.
 
-Import keeps its existing `dotenv:ABS_PATH`, `op:ID` and `bw:ID` source grammar
-and can target an initialized age store. Age sources use export to another
-initialized age store or a provider. Export requires `--on-conflict=fail`;
-both transfers are insert-only and consent-gated. No age-to-plaintext route is
-supported, including `import --from age:NAME --into file:...`. Confirmed source
-key and label identities are reselected on the authenticated snapshot; selection
-drift aborts before destination mutation. Sources are left untouched, with no
-erasure claim. Lifecycle rename preserves stable accounts; rotation and rekey
-do too.
+With `--audit-dir`, `age-init` and `age-rekey` record the action, the target
+and the outcome. The log never holds key paths, recipients or values.
 
-Audit remains off unless `--audit-dir ABS_PATH` is supplied. Init and rekey
-record only their action, target and outcome, plus schema/time fields. No
-identity path, recipient list, fingerprint, ciphertext size or value appears
-in an event. New operator commands remain human-only; hook denials are not
-relaxed.
+## Rekey and old copies
 
-## Envelope and transaction guarantees
+After `age-rekey`, identities you removed cannot open the new file. They still
+open every old copy and backup. `age-rekey` does not erase old copies. If a key
+leaked, rotate the values too.
 
-The bounded binary v1 envelope contains `secret-age-store-v1\n`, a big-endian
-u32 metadata length, sorted canonical X25519 recipients, a canonical names-only
-`backend=age` manifest, then one binary age stream. Limits are 1 MiB metadata,
-18 MiB envelope, 16 MiB dotenv plaintext and 1,024 key/label identities.
-The decrypted payload contains a version prefix, SHA-256 binding of the exact
-outer framing and metadata, and a length-delimited warning-free, duplicate-free
-dotenv payload that must match the manifest exactly. Value consumers read the
-whole stream to authenticated EOF and reject truncation and trailing data.
-Neither library errors nor partial plaintext cross the backend boundary.
+## Interrupted writes
 
-Under the shared tokened `.write-lock`, writes reread and authenticate,
-recheck identities and conflicts, mutate in memory, encrypt and verify the
-complete candidate, then write ciphertext only to marked private scratch.
-File sync precedes anchored rename. Age requires directory sync after rename;
-a failure there reports uncertain durability, never rollback. Failures before
-rename leave the old file unchanged. There is no plaintext temp file, backup
-or journal.
+`secret` writes the new ciphertext to a private scratch file, syncs it, and
+renames it over the store. It never writes plaintext to disk.
 
-After SIGKILL, the tokened lock and possibly marked ciphertext scratch remain.
-Never steal that lock or automatically roll forward. A human must verify the
-writer is no longer running and manually remove the stale lock. The next lock
-owner cleans only recognized marked scratch. Never blindly remove unrelated
-directories. The synthetic crash suite demonstrates this recovery protocol,
-not arbitrary power-loss behavior on every filesystem.
+- If a write fails before the rename, the old file is unchanged.
+- If the directory sync after the rename fails, `secret` reports that it
+  cannot be sure the change will survive a crash. It does not roll back.
+- If the writer is killed, a `.write-lock` and possibly a scratch file with
+  ciphertext remain. `secret` never removes another process's lock. Check that
+  the writer is gone and delete the lock yourself. The next write removes its
+  own leftover scratch file. Do not delete other directories.
 
-## Security limits
+## Limits
 
-The core `filippo.io/age v1.3.2` library is pinned and license/security reviewed
-in [the M5d plan](design/m5d-plan.md). No executable, plugin, subprocess prompt
-or PATH-selected crypto tool is used. Only native X25519 recipients are allowed.
+- Encryption protects values at rest. Key names, labels, recipients and the
+  approximate file size stay visible.
+- Reading a value detects a corrupted or swapped file. It does not detect an
+  older valid copy put back in place, and it does not show who wrote the file.
+- A store holds at most 16 MiB of values and 1,024 keys.
+- `secret` clears its own copies of plaintext and key material after use. The
+  age library, the Go runtime, swap and core dumps can keep copies. This is
+  not secure erasure.
+- A process running as you, or an agent that works around the guard, can read
+  the key files.
+- Only native X25519 recipients work. `secret` uses the pinned library
+  `filippo.io/age v1.3.2` and no external program.
 
-Encryption protects values at rest, not visible names, labels, recipients or
-approximate file size. The binding detects corruption and substitution, not
-replay of an older valid envelope or sender authorship. There is no key escrow,
-rollback prevention or secure-erasure guarantee. Application-owned plaintext
-and key-file buffers are byte slices and are cleared on every path. The age
-identity parser requires an immutable Go string and exposes no wipe API;
-library/runtime copies, garbage collection, swap and core dumps limit cleanup.
-A malicious same-user process and a determined agent are outside the model.
-No synthetic test establishes installed-host fail-closed protection.
+The file format and the review of the library are in the
+[design notes](design/m5d-plan.md).

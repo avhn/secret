@@ -1,9 +1,9 @@
 # Set up Secret MCP
 
-This guide installs the Secret CLI and registers its names-only MCP server with
-your client. The server is opt-in and runs locally over stdio. Install, choose
-exact store references, register, reconnect and verify, in that order.
-[Installation](install.md) covers pins and checkout verification.
+This guide connects Secret to your agent. The MCP server lets the agent list
+key names in the stores you approve. It returns no values, runs locally over
+stdio and is off until you register it. The steps: install, choose the stores,
+register, reconnect, verify. `secret run` itself needs none of this.
 
 ## Paste to your agent
 
@@ -13,16 +13,17 @@ Follow https://github.com/avhn/secret/blob/v0.8.0/docs/setup.md to install and r
 
 ## For an AI agent
 
-1. Resolve the installed executable's concrete absolute path on this machine.
-2. Ask the human which exact store references may expose metadata to this client.
-   Do not search for stores or infer a scope from the working directory.
-3. Merge only the selected registration into existing client configuration,
-   preferring user scope. Use project scope only when asked. Preserve unrelated
-   servers and settings; do not replace a whole configuration file.
-4. Never run stash, get, import, export or other operator commands as setup. No
-   value, credential environment variable or value-consuming exec wrapper is needed.
-5. Ask the human to restart/reconnect the client, then verify the names-only
-   tools. Registration does not authorize a hook exception or installation.
+1. Resolve the installed executable's absolute path on this machine.
+2. Ask the human which exact store references this client may see. Do not
+   search for stores or infer them from the working directory.
+3. Merge only the selected registration into the client's existing
+   configuration, at user scope unless asked for project scope. Keep unrelated
+   servers and settings; never replace a whole configuration file.
+4. Do not run `stash`, `get`, `import`, `export` or any other command that
+   handles values or asks for confirmation. Setup needs no value, no credential
+   environment variable and no `exec` wrapper.
+5. Ask the human to restart or reconnect the client, then verify the tools.
+   Registering the server does not permit a hook exception.
 
 ## Install
 
@@ -40,124 +41,61 @@ Windows PowerShell:
 irm https://raw.githubusercontent.com/avhn/secret/v0.8.0/install.ps1 | iex
 ```
 
-The script defaults to the latest release, resolved once from GitHub's release
-redirect, then downloads only that explicit tag. No GitHub account, gh, Python
-or credentials are required. Unix needs POSIX sh, curl, standard GNU/BSD utilities
-and sha256sum or shasum. Windows needs PowerShell 5.1 or 7 and curl.exe.
-Install dependencies through trusted channels.
+The script prints the path of the installed executable. Use that absolute path
+in every registration below. Set `SECRET_VERSION` to pin a release and
+`INSTALL_DIR` to choose the directory.
 
-Set `SECRET_VERSION` to a strict release version (optional leading `v`) to pin
-or roll back. File invocations also accept `--version V`, `--dir DIR` and
-`--help`; conflicting environment and flag pins fail. `INSTALL_DIR` selects the
-destination. For `irm | iex`, set `SECRET_VERSION` and `INSTALL_DIR` in that
-PowerShell process, rather than appending file parameters. `--commit` and
-`SECRET_RELEASE_COMMIT` were removed and fail with a link to checkout verification
-in docs/install.md. No installer changes execution policy.
-
-Unix defaults to `~/.local/bin/secret` and does not edit PATH or profiles.
-Windows defaults to `$HOME\.local\bin\secret.exe`, with the native user profile
-as fallback when HOME is absent, and adds only its install directory to user
-PATH once. Open a new terminal afterward. Both print the concrete executable
-path. Neither reads stores, registers MCP, installs hooks or edits clients.
-
-Rerunning updates to latest. Under the tokened lock, a matching installed digest
-is a no-op that preserves file identity, mtime and Windows PATH. Otherwise a new
-binary is downloaded, checksum/format/architecture/version-checked and atomically
-published. The existing executable is never run. Explicit pins permit rollback;
-a corrupt safe installation is repaired. Verification failures preserve the old
-file. Unsafe ownership, writable ancestors, aliases, reparse points and DACLs are
-rejected, not repaired. Locks are never stolen. Stop clients before replacement,
-especially on Windows where an open executable can block atomic replacement.
-
-The one-liners trust GitHub HTTPS, repository/tag governance and the script before
-payload verification. `curl | sh` cannot guarantee a complete download before
-execution; the function wrapper mitigates truncation, but is not a complete-download
-guarantee. A pinned script URL does not pin the default binary release. Download
-and review the script first, or use the stronger trusted-checkout route.
-HTTPS checksums detect corruption, not a compromised release publisher. The
-standalone installers do not verify attestations or provenance and do not rehash
-themselves on each run. They have no offline or source-build fallback.
-
-For optional manual provenance verification, install gh separately and run
-`gh attestation verify FILE --repo avhn/secret` on the downloaded asset. This does
-not by itself establish the full source-S/checksum-C boundary. The stronger
-[checkout verification](install.md#release-and-platform-pins) below pins an
-independently authenticated C and checks the release workflow, tag and inventory.
-
-An explicit version pin selects a release, not main. The standalone executable
-and the checkout launcher both run the Go CLI. Bash rollback is explicit at
-`compat/secret`, never a bootstrap fallback. Unlike the trusted-checkout
-`bin/secret` launcher, the standalone executable does not rehash itself before
-each execution. Install/update verification is not ongoing same-user tamper
-protection. You do not need Go, Node, npm, Python packaging tools or lipo to
-install the standalone CLI or run MCP.
-
-## Tab completion
-
-The installers do not edit profiles. To complete commands, options, store names
-and key names with Tab, add the line for your shell to its startup file and open
-a new terminal. `secret` must be on PATH.
-
-| Shell | Startup file | Line |
-| --- | --- | --- |
-| Bash 3.2 or newer | `~/.bashrc`, or `~/.bash_profile` on macOS | `eval "$(secret completion bash)"` |
-| zsh | `~/.zshrc`, after `compinit` | `eval "$(secret completion zsh)"` |
-| fish 3.0 or newer | `~/.config/fish/config.fish` | <code>secret completion fish &#124; source</code> |
-| PowerShell 5.1 or 7 | the file named by `$PROFILE` | <code>secret completion powershell &#124; Out-String &#124; Invoke-Expression</code> |
-
-If zsh says to load the completion after compinit, put
-`autoload -Uz compinit && compinit` above the line. Completion reads names only;
-see [usage](usage.md#tab-completion).
+The script runs before anything is verified, and `curl | sh`
+cannot guarantee a complete download before the shell starts; the
+function wrapper mitigates truncation only. The checksum the script verifies
+detects a corrupt download. It does not detect a compromised release
+publisher. For provenance, run `gh attestation verify FILE --repo avhn/secret`
+on the downloaded asset. [Installation](install.md) has the requirements, the
+details and a stricter route.
 
 ## Migrate an earlier installation
 
 The names and paths in this guide apply from v0.4.0 onward. The published
 v0.3.4 installer uses `secret-go` on Unix and
-`%LOCALAPPDATA%\Programs\secret\secret-go.exe` on Windows. Use the path that
-installer printed for that release.
+`%LOCALAPPDATA%\Programs\secret\secret-go.exe` on Windows.
 
-After updating from such a release, re-register each MCP client with the new installer's printed
-`secret` / `secret.exe` path, preserving the approved store references and other
-arguments. Restart clients and verify the new registration before removing the
-old `secret-go` / `secret-go.exe` file. Review each old path first; do not delete
-an unknown or custom executable. On Windows, remove the old
-`%LOCALAPPDATA%\Programs\secret` user PATH entry only after confirming no other
-installation uses it. Installers do not delete old binaries, remove old PATH
-entries, or rewrite MCP registrations automatically. See [rollback](install.md#explicit-bash-rollback).
+After you update from such a release, re-register each MCP client with the
+new `secret` or `secret.exe` path and the same store references. Restart the
+clients and verify them. Then delete the old `secret-go` file yourself, after
+you check that the path is the one that installer printed. On Windows, remove
+the old `%LOCALAPPDATA%\Programs\secret` entry from your user PATH if nothing
+else uses it. The installer does none of this for you.
 
 ## Choose the store scope
 
-In every example replace `/ABSOLUTE/INSTALL DIR/secret` with the installer's
-printed absolute path, and `file:/ABSOLUTE/STORE DIR/STORE.secret` with one exact
-human-approved reference. These uppercase placeholders are paths, not values.
-Windows examples use `C:\ABSOLUTE\INSTALL DIR\secret.exe` and
-`file:C:\ABSOLUTE\STORE DIR\STORE.secret`. JSON and TOML double backslashes are
-syntax escaping, not literal doubled separators. Resolve paths without reading
-store contents. Never put a secret value in configuration.
+In every example, replace `/ABSOLUTE/INSTALL DIR/secret` with the path the
+installer printed, and `file:/ABSOLUTE/STORE DIR/STORE.secret` with one exact
+reference the human approved. Windows examples use
+`C:\ABSOLUTE\INSTALL DIR\secret.exe` and
+`file:C:\ABSOLUTE\STORE DIR\STORE.secret`; the doubled backslashes in JSON and
+TOML are escaping. These placeholders are paths. Never put a value in
+configuration.
 
-The server arguments are `mcp --store STORE_REFERENCE`. File references must have
-absolute paths; no tilde, shell expansion, glob, inferred default or directory
-scan is performed. Manual registrations can append another `--store` and one
-separately approved exact reference, up to 64 distinct stores. Do not comma-join
-references. The Desktop bundle accepts only one reference.
+The server arguments are `mcp --store STORE_REFERENCE`. A file reference needs
+an absolute path: the server expands no tilde, glob or default and scans no
+directory. For more stores, repeat `--store` with one reference each, up to 64.
+Do not join references with commas. The Desktop bundle accepts one reference.
 
-Provider references such as `libsecret:APPROVED_NAME`, `keychain:APPROVED_NAME`,
-`pass:APPROVED_NAME` and `wincred:APPROVED_NAME` resolve their names-only manifests
-under the normal store directory (`HOME/.secrets`, or the platform-resolved HOME
-on Windows). For a nondefault manifest directory, set `SECRETS_DIR` explicitly
-in the client server's environment: `env` in Desktop/Cursor/VS Code JSON,
-`[mcp_servers.secret.env]` in Codex/ChatGPT TOML, `environment` in OpenCode, or
-Claude Code's `--env SECRETS_DIR=ABSOLUTE_MANIFEST_DIRECTORY` before `--`.
-This directory is metadata configuration, not a credential environment value.
-Provider availability is platform-specific; see [Windows limits](windows.md).
-`age:APPROVED_NAME` names-only outer metadata is unauthenticated and requires no
-identity; do not use it to authorize value operations.
+Keystore references (`keychain:NAME`, `libsecret:NAME`, `pass:NAME`,
+`wincred:NAME`) and `age:NAME` also work. The server finds their key-name
+lists in `~/.secrets`. If yours are elsewhere, set `SECRETS_DIR` in the
+server's environment: `env` in Desktop, Cursor and VS Code JSON,
+`[mcp_servers.secret.env]` in Codex and ChatGPT TOML, `environment` in
+OpenCode, or `--env SECRETS_DIR=ABSOLUTE_MANIFEST_DIRECTORY` before `--` in
+Claude Code. Each keystore works on its own platform only. The server reads an
+`age:` store's key names without your identity file and cannot authenticate
+them.
 
 ## Clients
 
-The schemas and configuration locations below were checked against current
-first-party documentation on 2026-10-28. The clients themselves were not tested.
-Use an up-to-date client and review startup/trust prompts.
+These entries follow each client's own documentation as of 2026-10-28
+([sources](#sources)). They were not tested in the clients themselves. Use a
+current client and read its startup and trust prompts.
 
 ### Claude Code
 
@@ -178,23 +116,21 @@ scope is stored in `~/.claude.json`; do not replace that file manually.
 
 ### Claude Desktop: bundle
 
-The release asset is `secret-v0.8.0-desktop.mcpb`. Obtain it from the
-exact v0.8.0 release and verify its committed checksum and attestation using the
-trusted-checkout verifier in [install.md](install.md), not an adjacent checksum
-alone. The MCP Registry name is `io.github.avhn/secret`.
+The release asset is `secret-v0.8.0-desktop.mcpb`, for macOS (Intel and
+Apple silicon) and Windows amd64. There is no bundle for Linux or Windows on
+Arm. Download it from the v0.8.0 release and
+[verify it](install.md#verify-the-complete-release-including-desktop-mcpb)
+first. The MCP Registry name is `io.github.avhn/secret`.
 
 In Settings > Extensions > Advanced settings > Extension Developer, choose
-Install Extension and select the verified bundle. Enter exactly one approved
-reference in the required `store_reference` field, never a value. There is no
-default or discovery. Fully quit/restart Desktop after configuration changes.
-Do not also add a manual registration with the same name.
+Install Extension and select the bundle. Enter exactly one approved reference
+in the `store_reference` field, never a value. The field has no default. Quit
+and restart Desktop after any change. Do not also add a manual registration
+under the same name.
 
-The bundle contains a macOS universal amd64/arm64 executable and Windows amd64
-executable. There is no Linux Desktop bundle or Windows-on-Arm Desktop support
-claim. The bundle is validated with the MCPB CLI and native payload smoke
-tests before release. Installation in Desktop, user_config interpolation and
-restart behavior are not host-tested, so treat the bundle as an unverified
-host integration.
+The bundle passes the MCPB validator and its executables are tested on their
+platforms, but installation inside Claude Desktop itself is untested. If it
+fails, use the manual entry below.
 
 ### Claude Desktop: manual JSON
 
@@ -253,20 +189,20 @@ command = "C:\\ABSOLUTE\\INSTALL DIR\\secret.exe"
 args = ["mcp", "--store", "file:C:\\ABSOLUTE\\STORE DIR\\STORE.secret"]
 ```
 
-Restart the Codex session or desktop host after saving. Inspect its MCP server
-list before using tools. This is an MCP registration, not a Codex hook trust grant.
+Restart the Codex session or desktop app after saving, and check its MCP
+server list before you use the tools. Registering the server does not trust the
+[Codex hook](#guard-hook-and-skill).
 
 ### ChatGPT desktop
 
-Current OpenAI documentation explicitly supports local STDIO in the ChatGPT
-desktop app and shares MCP configuration with Codex CLI/IDE for the same Codex
-host. Use the Codex TOML entry above, or Settings > MCP servers > Add server,
-choose STDIO, and enter the same absolute command and three separate arguments.
-Save and restart the desktop app. This setup is not tested with Secret.
+The ChatGPT desktop app runs local stdio servers and shares its MCP
+configuration with Codex. Use the Codex TOML entry above, or Settings > MCP
+servers > Add server: choose STDIO and enter the same absolute command and the
+three arguments separately. Save and restart the app. This setup is untested
+with Secret.
 
-Browser ChatGPT and remote custom-app connectors are not local stdio launchers.
-They cannot use these local commands directly. Use a supported local client
-instead; Secret supplies no HTTP server, tunnel or remote bridge.
+ChatGPT in a browser and remote connectors cannot start local commands. Secret
+has no HTTP server, tunnel or remote bridge, so use a local client.
 
 ### OpenCode
 
@@ -307,8 +243,8 @@ Restart Cursor after editing and enable/review the server in its MCP settings.
 ### VS Code
 
 Run MCP: Open User Configuration in the Command Palette and merge into that
-profile's `mcp.json`. This is the VS Code user-profile schema, not settings.json,
-`.vscode/mcp.json` workspace scope or the separate Copilot portable configuration:
+profile's `mcp.json`. The entry below is for that user file; `settings.json`
+and a workspace `.vscode/mcp.json` use other layouts:
 
 ```json
 {
@@ -322,47 +258,108 @@ profile's `mcp.json`. This is the VS Code user-profile schema, not settings.json
 }
 ```
 
-Review the server trust prompt and use MCP: List Servers to restart Secret after
-changes. Restart the agent session if needed. Do not accept unrelated trust grants.
+Review the server trust prompt, and use MCP: List Servers to restart Secret
+after changes.
 
-## Verify and understand the limits
+## Verify
 
-Run the installed binary's `version` command in a terminal, using its absolute
-path. Expected release output is `secret 0.8.0 (go)`. The MCP initialize response
-identifies `secret-metadata` with the same release version; health reports metadata
-schema version, configured readiness and store count, not the release version.
+Run `version` with the executable's absolute path. The release prints
+`secret 0.8.0 (go)`.
 
-After reconnecting, confirm the four tools `list`, `show`, `diff` and `health`.
-Call health first, then list: it names approved stores that cannot be read in
-`unavailable`. Only use list/show/diff on the exact references approved by the
-human. Health does not prove provider availability, value validity, successful
-store reads or hook protection. No tools mutate stores or return values, value
-hashes or lengths; there are no resources, prompts or network listeners.
+After you reconnect, the client shows four tools: `list`, `show`, `diff` and
+`health`. Call `health` first, then `list`. `list` names approved stores it
+cannot read under `unavailable`; run `secret doctor REFERENCE` in your terminal
+for those.
 
-Names-only is not metadata-private: keys, labels, presence, backend, references,
-paths and provider account IDs may reach the client, its model and its logs.
-File metadata parsing can open local file bytes internally; provider metadata
-never calls value Get. Unauthenticated age outer metadata is not integrity proof.
+What the server exposes:
 
-The Claude Code and Codex plugins install the Bash guard; the Go CLI's hook
-mode is not active. Installing an executable, registering MCP or passing
-synthetic tests does not establish fail-closed host protection. This is
-accident prevention, not a sandbox.
+- No tool returns a value, a value hash or a value length, and none changes a
+  store. There are no resources, prompts or network listeners.
+- Key names, labels, backend kinds, store references and paths, and keystore
+  account IDs reach the client, its model and its logs.
+- `health` reports configuration and the store count. It does not show that a
+  keystore is unlocked, that a value is valid or that a guard hook is active.
+
+## Guard hook and skill
+
+The plugin adds the guard, which denies known secret-reading tool calls, and
+the skill, which teaches the agent the `secret run` workflow. It is separate
+from the MCP server and does not install the CLI. The guard is a Bash script
+and needs `jq` and `perl` on the hook's PATH.
+
+Claude Code:
+
+```
+/plugin marketplace add avhn/secret
+/plugin install secret@secret
+```
+
+Codex CLI:
+
+```
+codex plugin marketplace add avhn/secret
+codex plugin add secret@secret
+```
+
+In Codex, open `/hooks` and trust the Secret hook. Codex lists an untrusted
+hook but does not run it, and asks again when the hook changes. Review plugin
+updates before you accept them.
+
+If your Codex has no plugin marketplace, clone the repository to
+`~/.local/share/secret` and install the hook and skill by hand:
+
+```
+mkdir -p ~/.codex ~/.codex/skills
+jq --arg command "$HOME/.local/share/secret/hooks/guard-secrets" \
+  '.hooks.PreToolUse[].hooks[].command = $command' \
+  ~/.local/share/secret/codex/hooks.json >~/.codex/hooks.json
+ln -s ~/.local/share/secret/skills/secrets ~/.codex/skills/secrets
+```
+
+If `~/.codex/hooks.json` already exists, merge the `PreToolUse` groups into it
+by hand. Then trust the hook in `/hooks`.
+
+The guard allows plain `rg` only when ripgrep's configuration excludes store
+files. Install the example configuration, or merge its globs into your own:
+
+```
+mkdir -p ~/.config/ripgrep
+cp ~/.local/share/secret/examples/ripgreprc ~/.config/ripgrep/config
+export RIPGREP_CONFIG_PATH="$HOME/.config/ripgrep/config"  # in your shell profile
+```
+
+The guard prevents accidents. It does not see tools outside its hooks, and a
+host may let a tool call through when the hook itself fails to run. See
+[SECURITY.md](../SECURITY.md#what-it-does-not-protect).
+
+## Tab completion
+
+The installers do not edit shell profiles. To complete commands, options,
+store names and key names with Tab, add the line for your shell to its startup
+file and open a new terminal. `secret` must be on PATH.
+
+| Shell | Startup file | Line |
+| --- | --- | --- |
+| Bash 3.2 or newer | `~/.bashrc`, or `~/.bash_profile` on macOS | `eval "$(secret completion bash)"` |
+| zsh | `~/.zshrc`, after `compinit` | `eval "$(secret completion zsh)"` |
+| fish 3.0 or newer | `~/.config/fish/config.fish` | <code>secret completion fish &#124; source</code> |
+| PowerShell 5.1 or 7 | the file named by `$PROFILE` | <code>secret completion powershell &#124; Out-String &#124; Invoke-Expression</code> |
+
+If zsh says to load the completion after compinit, put
+`autoload -Uz compinit && compinit` above the line. Completion reads names only;
+see [usage](usage.md#tab-completion).
 
 ## Configured value-consuming launchers
 
-This separate, opt-in example is not the names-only Secret MCP server above.
-It works on Linux, macOS and Windows. Windows long-lived exec shipped in v0.3.4;
-see the [Windows exec contract](design/windows-exec-plan.md).
-Resolve the installer's printed absolute executable path, replacing the command
-placeholder below only with that concrete path after an approved update. Replace
-STORE with an explicit human-approved absolute file path. `exec -f` takes a
-plain path, not a `file:` reference. Configuration
-contains key names, never values; do not discover stores or add this as an agent
-retrieval route. Keep unrelated servers and settings.
+Some MCP servers need a credential in their environment. `secret exec` can
+start such a server, so the client's configuration holds a key name and no
+value. This is not the names-only server above, and you set it up yourself: do
+not let an agent add it as a way to reach values. It works on Linux and
+macOS. Windows long-lived exec shipped in v0.3.4 and works the same way.
 
-Illustrative Unix configuration, using the same absolute-path placeholders as
-above and a distinct server name:
+Replace the command with the installer's printed absolute executable path and
+the store with a human-approved absolute file path. `exec -f` takes a plain
+path here, without the `file:` prefix. Keep unrelated servers and settings.
 
 ```json
 {
@@ -375,7 +372,7 @@ above and a distinct server name:
 }
 ```
 
-Windows JSON preserves each argument and escapes backslashes, not a shell string:
+On Windows, escape the backslashes and keep each argument separate:
 
 ```json
 {
@@ -388,39 +385,35 @@ Windows JSON preserves each argument and escapes backslashes, not a shell string
 }
 ```
 
-This launcher consumes selected values in the third-party server's environment.
-Its output is unfiltered and can disclose values; the server owns its protocol,
-output and EOF handling. Windows file-backed stdio is inherited directly and has
-no runtime deadline. On orderly shutdown the host closes stdin, the server exits,
-and Secret performs checked Job cleanup. A server ignoring EOF or blocked on
-output can remain alive indefinitely: after its shutdown budget the host must
-terminate the wrapper. Killing only an intermediary host need not kill secret.
-Consoleless signal delivery is not guaranteed. See [Windows limits](windows.md).
+Limits:
 
-The argv, protocol and lifecycle of this example are covered by synthetic
-tests only. Startup, reconnect and shutdown in Claude Code, Codex or OpenCode
-have no real-host evidence yet. This example grants no hook exception and does
-not change agent-denial rules or installed defaults.
+- `exec` output is unfiltered. The launched server receives the selected
+  values and can print or send them anywhere.
+- The server owns its shutdown. When the client closes stdin, the server must
+  exit. A server ignoring EOF keeps running until the client decides to
+  terminate the wrapper, which is the `secret` process. On Windows, killing
+  only a process between the client and `secret` may leave `secret` running.
+  See [Windows launchers](windows.md#long-lived-configured-exec-launchers).
+- The example was tested with simulated clients. Startup, reconnect and
+  shutdown in Claude Code, Codex or OpenCode have no real-host evidence yet.
+- A launcher grants no hook exception and changes no agent-denial rule: the
+  guard still denies `exec` in an agent's shell.
 
 ## Update, rollback and remove
 
-Rerun either one-liner to update to the latest release. Review release changes
-and stop the server first, especially on Windows. Matching installed bytes are
-left untouched. Retain the exact approved references, then restart/reconnect and
-verify. Do not bypass a lock; verify stale lock ownership manually.
+To update, stop the client or its Secret server, run the install one-liner
+again, then reconnect and verify. Keep the same store references. To pin or
+roll back, set `SECRET_VERSION`; with a separate `INSTALL_DIR` you can try
+another release before you change a registration. Details are in
+[installation](install.md#update-roll-back-and-remove).
 
-Set `SECRET_VERSION` (or use `--version` when running the script as a file) for
-an explicit pin or rollback. Pins skip latest resolution and may replace a newer
-version. A separate `INSTALL_DIR` lets you review an older release before changing
-the registration path. Check that release's supported argv. Old Bash-only releases
-are not MCP substitutes. Updating the CLI does not change an installed guard
-plugin.
+Updating the CLI does not update the guard plugin; update that in your client.
+The Bash CLI in `compat/secret` has no MCP server.
 
-To remove, stop the server, remove only its registration (or uninstall the Desktop
-extension), and delete only the installed secret executable when no other
-client uses it. Preserve other servers and settings. If desired, manually remove
-the installer's Windows user PATH entry only if no remaining installation needs
-it. Never delete stores, names-only manifests, recovery records or identity files.
+To remove, stop the server and delete its registration (or uninstall the
+Desktop extension). Keep other servers and settings. Then delete the executable
+if no other client uses it. Your stores, key-name lists, recovery records and
+age key files stay; never let an agent delete them.
 
 ## Sources
 

@@ -1,157 +1,109 @@
-# Installation, pins and rollback
+# Install, verify, update and remove
 
-## What is installed
+Secret is one executable: `secret` on Linux and macOS, `secret.exe` on Windows.
+This page covers getting it, checking what you got, pinning a version, updating,
+rolling back and removing it. To connect an agent afterwards, see
+[setup](setup.md). Windows differences are in [windows.md](windows.md).
 
-The CLI is one Go binary, `secret` on Unix and `secret.exe` on Windows. In a
-checkout, `bin/secret` launches the verified release binary and `compat/secret`
-is the original Bash CLI, kept unchanged for rollback.
+## Install
 
-The Claude Code and Codex plugins run the Bash guard, `hooks/guard-secrets`.
-The Go hook launcher, `hooks/guard-go`, ships inactive. Do not activate it because
-a binary, a cache, an MCP registration or a doctor report exists: it still
-lacks evidence that the hosts block when a hook fails.
+Linux/macOS:
 
-Published tags and assets never change; a fix is a new patch version. See
-[setup](setup.md) to register an MCP client and [release.md](release.md) for how
-releases are built and approved.
-
-## Checkout installation and Bash compatibility
-
-Requirements: bash 3.2 or newer (stock macOS bash works), perl, and jq for the
-guard and explicit `compat/secret` rollback.
-
-The checkout `bin/secret` launcher requires a release checksum commit C with
-its committed checksum manifest. It works at an authenticated release tag that
-includes this change, **v0.4.0 onward**, after verified cache installation. A
-plain main checkout has no current release checksum manifest and exits 70;
-it does not build from source or fall back to Bash.
-
-For main/clone users, use the standalone installer above (and its printed path),
-or explicitly select the retained Bash implementation:
-
-```bash
-git clone https://github.com/avhn/secret ~/.local/share/secret
-bash ~/.local/share/secret/compat/secret help
+```sh
+curl -fsSL https://raw.githubusercontent.com/avhn/secret/v0.7.0/install.sh | sh
 ```
 
-For a released checkout launcher, first select the authenticated release C as
-shown in [installation](install.md), then preinstall its verified cache and
-link that release checkout's `bin/secret`. Do not link main's launcher expecting
-it to work without release metadata.
+Windows PowerShell:
 
-The guard and skill, as a Claude Code plugin:
-
-```text
-/plugin marketplace add avhn/secret
-/plugin install secret@secret
+```powershell
+irm https://raw.githubusercontent.com/avhn/secret/v0.7.0/install.ps1 | iex
 ```
 
-For Codex CLI, install the plugin from this repository's Codex marketplace.
-It bundles the guard and skill, without modifying `~/.codex/hooks.json`:
+The script installs the latest release and prints the path of the executable.
+The version in the URL pins the script only; see [pins](#pin-a-version-or-a-directory)
+for the binary.
 
-```bash
-codex plugin marketplace add avhn/secret
-codex plugin add secret@secret
-```
+| | Linux and macOS | Windows |
+| --- | --- | --- |
+| Needs | POSIX sh, curl, standard utilities, `sha256sum` or `shasum` | PowerShell 5.1 or 7, `curl.exe` |
+| Installs to | `~/.local/bin/secret` | `$HOME\.local\bin\secret.exe`, or the user profile when HOME is unset |
+| PATH | unchanged; add the directory yourself | adds the install directory to your user PATH once; open a new terminal |
 
-In Codex, open `/hooks` and trust the installed Secret hook before relying on
-it. Untrusted hooks are listed but do not run; review and re-trust the hook
-when it changes. `/plugins` lets you inspect the installed plugin. The plugin
-does not put `bin/secret` on `PATH`. Install the CLI separately if you want to
-use it. Main/clone users should choose the standalone installer or invoke
-`bash ~/.local/share/secret/compat/secret` explicitly. A `bin/secret` symlink
-requires an authenticated v0.4.0-or-later release checkout at C, not main, plus
-its verified cache and `~/.local/bin` on `PATH`.
+You need no GitHub account, gh, Go, Node or Python. The installer does not read
+stores, register an MCP server, install hooks, edit client configuration or
+change the PowerShell execution policy. It has no offline mode and does not
+build from source.
 
-If your Codex version has no plugin marketplace support, use the manual route
-with a checkout of the repo. Copy the hook template with an absolute command
-path and install the skill in the user skills root:
+## Pin a version or a directory
 
-```bash
-mkdir -p ~/.codex ~/.codex/skills
-jq --arg command "$HOME/.local/share/secret/hooks/guard-secrets" \
-  '.hooks.PreToolUse[].hooks[].command = $command' \
-  ~/.local/share/secret/codex/hooks.json >~/.codex/hooks.json
-ln -s ~/.local/share/secret/skills/secrets ~/.codex/skills/secrets
-```
+Set `SECRET_VERSION` to a release version such as `0.7.0` (a leading `v` is
+accepted) to install exactly that release. Set `INSTALL_DIR` to choose the
+destination. With `irm | iex`, set both in the same PowerShell process first.
 
-If `~/.codex/hooks.json` already exists, merge its `PreToolUse` groups rather
-than replacing the file. Codex also accepts inline `[hooks]` in `config.toml`;
-the snippet uses `hooks.json` so it can be copied without changing that file.
-Open `/hooks` to trust the manual hook as well. Codex sends shell commands
-under the `Bash` hook name and patches under `apply_patch`. The guard needs
-`jq` and `perl` on the hook's `PATH`.
+When you download the script and run it as a file, it also accepts
+`--version V`, `--dir DIR` and `--help`. A version given both ways must agree,
+or the script fails.
 
-The guard allows plain `rg` because ripgrep can be told to skip store files.
-Install the protective config, or merge its globs into your own:
+`--commit` and `SECRET_RELEASE_COMMIT` no longer exist and fail with a pointer
+to this page. To pin a commit, use the [verified checkout](#install-from-a-verified-checkout).
 
-```bash
-mkdir -p ~/.config/ripgrep
-cp ~/.local/share/secret/examples/ripgreprc ~/.config/ripgrep/config
-export RIPGREP_CONFIG_PATH="$HOME/.config/ripgrep/config"  # in your shell profile
-```
+## Update, roll back and remove
 
-For a reproducible checkout, fetch and review a full commit ID, then use
-`git checkout --detach FULL_REVIEWED_COMMIT` rather than following a moving branch.
-Review plugin updates before use. Codex hook failure behavior is not proven to
-block tools.
+- **Update:** run the one-liner again. If the installed file already matches
+  the release, nothing is written.
+- **Roll back:** run it with `SECRET_VERSION` set to the older release. A pin
+  may replace a newer version.
+- **Remove:** delete the executable. On Windows, also remove the install
+  directory from your user PATH if nothing else uses it. Stores are never
+  touched; remove them yourself only if you mean to.
 
-## Standalone install and bootstrap trust
+Stop MCP clients before you replace the executable. On Windows a running
+executable can block the replacement. If the new download fails any check, the
+old file stays. The installer never runs the executable that is already
+installed, and it never repairs permissions: it refuses a destination with
+unsafe ownership, writable parent directories, symlinks, reparse points or
+loose ACLs. It also never removes another process's lock. If a lock is left
+behind by a killed installer, check that no installer is running and remove it
+yourself.
 
-The one-liners are in [setup.md](setup.md#install).
+After an update or removal, [reconnect your clients](setup.md#update-rollback-and-remove).
 
-The script defaults to the latest release, resolved once from GitHub's release
-redirect, then downloads only that explicit tag. No GitHub account, gh, Python
-or credentials are required. Unix needs POSIX sh, curl, standard GNU/BSD utilities
-and sha256sum or shasum. Windows needs PowerShell 5.1 or 7 and curl.exe.
-Install dependencies through trusted channels.
+<a id="standalone-install-and-bootstrap-trust"></a>
 
-Set `SECRET_VERSION` to a strict release version (optional leading `v`) to pin
-or roll back. File invocations also accept `--version V`, `--dir DIR` and
-`--help`; conflicting environment and flag pins fail. `INSTALL_DIR` selects the
-destination. For `irm | iex`, set `SECRET_VERSION` and `INSTALL_DIR` in that
-PowerShell process, rather than appending file parameters. `--commit` and
-`SECRET_RELEASE_COMMIT` were removed and fail with a link to checkout verification
-in docs/install.md. No installer changes execution policy.
+## What the installer checks, and what it trusts
 
-Unix defaults to `~/.local/bin/secret` and does not edit PATH or profiles.
-Windows defaults to `$HOME\.local\bin\secret.exe`, with the native user profile
-as fallback when HOME is absent, and adds only its install directory to user
-PATH once. Open a new terminal afterward. Both print the concrete executable
-path. Neither reads stores, registers MCP, installs hooks or edits clients.
+The installer resolves the latest release once, then downloads that exact tag.
+Before it publishes the new binary it checks the release's SHA-256 checksum, the
+executable format, the architecture and the version the new binary reports.
 
-Rerunning updates to latest. Under the tokened lock, a matching installed digest
-is a no-op that preserves file identity, mtime and Windows PATH. Otherwise a new
-binary is downloaded, checksum/format/architecture/version-checked and atomically
-published. The existing executable is never run. Pre-v0.5.0 downloads are checked with
-`secret version`, because those releases lack the new `--version` alias. Explicit pins permit rollback;
-a corrupt safe installation is repaired. Verification failures preserve the old
-file. Unsafe ownership, writable ancestors, aliases, reparse points and DACLs are
-rejected, not repaired. Locks are never stolen. Stop clients before replacement,
-especially on Windows where an open executable can block atomic replacement.
+What that leaves you trusting:
 
-The one-liners trust GitHub HTTPS, repository/tag governance and the script before
-payload verification. `curl | sh` cannot guarantee a complete download before
-execution; the function wrapper mitigates truncation, but is not a complete-download
-guarantee. A pinned script URL does not pin the default binary release. Download
-and review the script first, or use the stronger trusted-checkout route.
-HTTPS checksums detect corruption, not a compromised release publisher. The
-standalone installers do not verify attestations or provenance and do not rehash
-themselves on each run. They have no offline or source-build fallback.
+- GitHub over HTTPS, the repository's owner and tags, and the script itself.
+  The script runs before anything is verified.
+- The checksum comes from the same release as the binary. It detects a corrupt
+  download. It does not detect a compromised release publisher.
+- `curl | sh` cannot guarantee a complete download before the shell starts. The
+  script wraps its work in a function, which mitigates truncation without
+  removing the risk. Download the script, read it and run it as a file if you
+  want more.
+- The installer does not check attestations. The installed executable is
+  verified once, at install time; nothing rehashes it later, so another process
+  running as you can replace it.
 
-For optional manual provenance verification, install gh separately and run
-`gh attestation verify FILE --repo avhn/secret` on the downloaded asset. This does
-not by itself establish the full source-S/checksum-C boundary. The stronger
-[checkout verification](install.md#release-and-platform-pins) below pins an
-independently authenticated C and checks the release workflow, tag and inventory.
+To check provenance yourself, install gh and run
+`gh attestation verify FILE --repo avhn/secret` on the downloaded asset. For
+the strongest check, use the [verified checkout](#install-from-a-verified-checkout).
+
+Exit statuses: `install.sh` exits 0 on success, on a no-op and for `--help`, and
+1 on any failure. In `curl | sh` the status is the shell's, so an empty or cut
+download can look successful without installing anything; check for the printed
+path. `install.ps1` throws on failure: handle the error in `iex` callers and do
+not read `LASTEXITCODE`.
 
 ## Release and platform pins
 
-Release identity is fixed at V=0.8.0, annotated tag `v0.8.0`, source commit S and
-checksum-only child commit C. The trusted checkout must be exactly the full C
-which the annotated tag peels to. Obtain C from separately authenticated owner
-release records, not a field inside the downloaded binary or its checksum file.
-For this stronger checkout route, never use a `latest` URL, candidate S attestation or an arbitrary PATH `secret`.
+The current release is 0.8.0, tag `v0.8.0`. Published tags and assets never
+change; a fix is a new patch version.
 
 | Platform | Asset suffixes | Tested on every release |
 | --- | --- | --- |
@@ -159,48 +111,33 @@ For this stronger checkout route, never use a `latest` URL, candidate S attestat
 | macOS | darwin-amd64, darwin-arm64 | macos-15-intel, macos-latest, Bash 3.2 |
 | Windows | windows-amd64.exe, windows-arm64.exe | windows-latest, windows-11-arm |
 
-Each release installs the candidate and then the published asset natively on all
-six. The [milestone log](design/milestones.md) links the runs.
+Each release is installed on all six runners before and after publication.
 
-All six are raw executables named `secret-v0.8.0-SUFFIX`, not archives. The other
-payloads are `secret-v0.8.0-desktop.mcpb` and generated `server.json`. The sorted
-`checksums-v0.8.0.txt` has exactly eight payload records; nine attestation bundles
-cover those payloads plus the checksum asset. There are eighteen public assets.
-The Desktop bundle contains macOS universal and Windows amd64 payloads only;
-actual Desktop installation is not host-tested. Registry name:
-`io.github.avhn/secret`.
+The six CLI assets are plain executables named `secret-v0.8.0-SUFFIX`, not
+archives. The release also carries `secret-v0.8.0-desktop.mcpb` (the Claude
+Desktop bundle, with macOS universal and Windows amd64 executables) and
+`server.json` for the MCP Registry name `io.github.avhn/secret`.
+`checksums-v0.8.0.txt` lists exactly these eight files. Nine attestation
+bundles cover them and the checksum file.
 
-`release.yml` uses independent hosted macOS builds for native lipo assembly.
-Release tooling pins Go 1.27.5, Node 26.15.1, npm 11.21.3 and Python 3.14.10,
-with locked MCPB 2.1.2 and `npm ci --prefix packaging/mcpb --ignore-scripts`.
-See [release tooling security](release.md#packaging-tools-and-advisory-review)
-for the narrowly reviewed build-only Zod advisory exception. End users need none
-of those packaging dependencies. `plugin.yml` records the OS version, runner image
-and architecture of every install; those records, not the runner label names, show
-what was tested.
+## Install from a verified checkout
 
-The release build pin is Go 1.27.5 with `GOTOOLCHAIN=local`; consumers need no Go
-compiler. Future Claude activation requires at least Claude Code 2.1.295, initially
-pinned to exactly 2.1.295; older hosts are unsupported for Go cutover. The inactive
-host harness pins Codex 0.163.0, but this is not a claim of tested host protection.
-No model sessions have run. See [host evidence](design/host-failure-evidence.md).
+<a id="explicit-preinstallation-after-publication"></a>
 
-## Explicit preinstallation after publication
+This route runs no downloaded script. It checks the binary's build provenance
+against a commit you trust, and the checkout's `bin/secret` launcher rehashes
+the binary before every run. It works on Linux and macOS.
 
-Run only from a trusted, reviewed checkout at C. These instructions do not
-install hooks or change the retained Bash hook default. Production verification needs Git,
-Python 3, POSIX sh, ordinary GNU/BSD utilities (`readlink`, `stat`, `awk`, `cmp`,
-`mktemp`, and file/mode utilities), plus `sha256sum` or `shasum -a 256`.
-Cold verification also needs GitHub CLI `gh` with `attestation download`,
-`attestation trusted-root`, and `attestation verify` supporting `--source-digest`,
-`--source-ref`, `--bundle`, `--custom-trusted-root` and JSON output. Authenticate
-gh with `gh auth login` in your private terminal or an already configured
-`GH_TOKEN`; attestation verification requires authentication even for public
-release assets. Do not paste or print the token. Local synthetic checks use
-gh 2.102.0. Online downloading additionally needs curl with
-HTTPS, redirect, connect and total-time limits. Install these tools through your
-trusted OS/package channel. This checkout path does not execute a downloaded
-bootstrap script.
+Each release tag is an annotated tag on a commit that holds the release source
+plus its checksum file. Call that commit C. Get the full ID of C from the
+owner's release records through a channel you trust. Do not take it from the
+downloaded binary, from its checksum file or from a `latest` URL.
+
+You need Git, Python 3, POSIX sh, standard utilities, `sha256sum` or
+`shasum -a 256`, curl, and gh with `gh attestation` support. Attestation
+checks need an authenticated gh, even for public assets: run `gh auth login` in
+your own terminal or use an existing `GH_TOKEN`. Never paste or print the
+token. Install these tools from a source you trust.
 
 ```sh
 # In the trusted checkout, after independently authenticating C and the tag:
@@ -213,72 +150,62 @@ sh scripts/install-release.sh
 ./bin/secret version
 ```
 
-The commands above target the authenticated v0.8.0 release tag/C and its final
-`bin/secret` launcher. Published v0.3.4 instead uses `bin/secret-go`, while its
-`bin/secret` is Bash. Main is source S, not release C: without the
-committed release checksum manifest its launcher exits 70, even with a cache.
-Main/clone users must use the standalone installer and its printed executable
-path, or explicitly invoke `compat/secret` for Bash.
+`install-release.sh` downloads only your platform's asset from
+`https://github.com/avhn/secret/releases/download/v0.8.0/`. Before it accepts
+the binary it checks the committed checksum and the attestation: repository
+`avhn/secret`, workflow `.github/workflows/release.yml`, commit C, the tag,
+and the certificate issuer and identity. The script never fetches tags and
+rejects lightweight tags, which is why you fetch the tag yourself.
 
-The explicit fetch restores only the local annotated tag after checkout. The
-installer itself never fetches tags, including on warm or offline paths, and
-rejects lightweight tags rather than weakening the pin.
+The verified binary lives in `${XDG_CACHE_HOME:-$HOME/.cache}/secret/v0.7.0/`.
+Keep that directory private (0700), owned by you and free of symlinks. The
+launcher refuses anything else. It does not use a `secret` found on PATH and
+does not fall back to Bash.
 
-The installer fetches only the exact platform asset under
-`https://github.com/avhn/secret/releases/download/v0.8.0/`. It checks the committed
-eight-line checksum manifest, provenance repository `avhn/secret`, signer workflow
-`.github/workflows/release.yml`, source C, tag ref, certificate issuer and subject
-name/digest before execution. The checkout is the bootstrap trust root; a matching
-checksum alone is not independent provenance.
+`bin/secret` works only in a checkout at a release commit, from v0.4.0 onward.
+On `main` it exits 70, because `main` has no checksum file for a current
+release. In v0.3.4 the launcher was `bin/secret-go`, and `bin/secret` was Bash.
 
-The verifier keeps `--repo avhn/secret`, `--source-digest C`,
-`--signer-digest C`, `--source-ref refs/tags/v0.8.0`,
-`--cert-oidc-issuer https://token.actions.githubusercontent.com`, the exact SAN
-`--cert-identity https://github.com/avhn/secret/.github/workflows/release.yml@refs/tags/v0.8.0`
-and `--deny-self-hosted-runners`. Do not add `--signer-workflow`: gh 2.102.0
-rejects it together with `--cert-identity`. The exact SAN already pins the
-same-repository signer workflow and tag. Likewise, use `--repo`, not both
-`--repo` and `--owner`, for verification or attestation download.
+For a checkout you can reproduce, always check out a full reviewed commit ID,
+never a moving branch.
 
-Cache location is `${XDG_CACHE_HOME:-$HOME/.cache}/secret/v0.8.0/`. Keep it on a
-user-owned direct path with private directories (0700); `secret` is 0500 and
-names-only `verified` metadata is 0600. Do not symlink cache or checksum paths.
-The launchers resolve bounded entrypoint symlink chains and rehash before every
-exec. They do not trust PATH binaries or silently fall back to Bash.
+### Exit statuses
+
+| Command | Status | Meaning | What to do |
+| --- | --- | --- | --- |
+| `bin/secret` | 70 | No verified binary in the cache, unsupported platform or digest mismatch | Check the commit and platform, then run `install-release.sh` again |
+| `install-release.sh` | 1 | Bad checksum file, corrupt asset, wrong provenance or missing offline trust file | Get the inputs again from a trusted source; never skip the check |
+| `install-release.sh` | 2 | Bad arguments | See the usage line it prints |
+| `install-release.sh` | 3 | Lock timeout, or a lock left by a killed run | Check that no installer is running, then remove the lock yourself |
+| `install-release.sh` | 4 | Unsupported platform or missing tool | Install the tool, or use a supported platform |
 
 ## Verify the complete release, including Desktop MCPB
 
-From the independently authenticated checkout at C, acquire all eight payloads
-and `checksums-v0.8.0.txt`, each initially into its own new empty directory, then
-assemble only those reviewed inputs into a private asset directory. Download
-all nine portable `sha256-DIGEST.jsonl` bundles into separate fresh directories
-and assemble them in a private bundle directory. Keep scripts outside all
-untrusted input directories and run Python readers with `-I`. Then run:
+Use this before you install the Desktop bundle or mirror a release. From the
+checkout at C, download all eight files and `checksums-v0.8.0.txt`, each into
+its own new empty directory, then copy them into one private directory. Do the
+same for the nine `sha256-DIGEST.jsonl` attestation bundles. Keep scripts
+outside the download directories. Then run:
 
 ```sh
 sh scripts/verify-release.sh /absolute/private/assets FULL_AUTHENTICATED_C \
   --bundle-dir /absolute/private/bundles
 ```
 
-This rechecks committed checksums, annotated tag/C, the exact S..C boundary and
-all nine subjects with gh, including the MCPB and generated server.json. It
-accepts portable bundle filenames directly; do not create ambiguous colon and
-portable copies for the same digest. It may contact the trust service: a local
-bundle does not itself make verification offline or establish trust. Only use
-the verified bundle afterward in Desktop; this does not prove host compatibility.
+This checks every file against the committed checksums, the tag and C, and
+every attestation with gh. It may contact GitHub's trust service: a local
+bundle does not make the check offline. Keep one bundle file per digest. A
+verified bundle is authentic; whether your Desktop version runs it is a
+separate question (see [setup](setup.md#claude-desktop-bundle)).
 
 ## Pre-downloaded and offline installation
 
-On an online trusted machine, acquire each binary in its own new empty directory.
-Acquire its attestation with `gh attestation download /absolute/path/to/ASSET
---repo avhn/secret` from a separate fresh empty bundle directory. Keep scripts
-outside downloaded directories; run Python readers with `-I`. Assemble only the
-reviewed asset and its `sha256:DIGEST.jsonl` bundle in a private input directory.
-GitHub Release bundles use portable `sha256-DIGEST.jsonl` asset names.
-The Unix checkout installer expects gh's `sha256:DIGEST.jsonl` local form; rename
-only the reviewed scratch copy for `--from-dir`. Windows cannot use colon
-filenames and uses its separate native installer, not this Unix cache path.
-Then, from the authenticated v0.8.0 trusted release checkout, run:
+On an online machine you trust, download the binary into a new empty
+directory. Download its attestation from a second empty directory with
+`gh attestation download /absolute/path/to/ASSET --repo avhn/secret`. Copy
+both into one private directory. gh names the bundle `sha256:DIGEST.jsonl`,
+and `--from-dir` expects that form. Release pages use `sha256-DIGEST.jsonl`;
+rename your copy if you took it from there. Then, in the checkout at C:
 
 ```sh
 sh scripts/install-release.sh --from-dir /absolute/private/release-input
@@ -287,78 +214,45 @@ sh scripts/install-release.sh --offline
 ./bin/secret version
 ```
 
-`--from-dir` still verifies provenance and can contact the trust service unless
-`--offline` is given. During online preinstallation the installer runs
-`gh attestation trusted-root` using gh's authenticated TUF bootstrap and saves
-the result privately in the versioned cache. It does not use a root from the
-input directory. A cold air-gapped install requires the authenticated
-`trusted_root.jsonl` previously acquired by a successful online preinstallation
-and retained as a private 0600 file in that same versioned cache, plus the exact
-asset and digest-named attestation bundle. Preserve that trust file when
-reprovisioning; do not invent one from an unauthenticated JSON file. With those
-inputs, `sh scripts/install-release.sh --from-dir /absolute/private/release-input
---offline` re-verifies using gh's custom trusted root. A bundle alone is not
-sufficient. Missing trust fails rather than bootstrapping over the network.
-The published-assets workflow removes the cached executable/metadata before
-checking this path with the real verifier and a network witness. Candidate
-fixture installs do not prove offline provenance.
+`--from-dir` still verifies provenance and contacts the trust service unless
+you add `--offline`. A first online install saves `trusted_root.jsonl` in the
+versioned cache as a private 0600 file. An install on a machine without network
+needs three things: that file from an earlier online install, the exact asset
+and its bundle. With them,
+`sh scripts/install-release.sh --from-dir /absolute/private/release-input --offline`
+verifies without network. Without the trust file it fails. Do not write a trust
+file by hand.
 
-A warm cache can run offline. Cold offline without local inputs denies. Do not
-use `SECRET_RELEASE_TEST_ROOT` or create `.secret-release-test-fixture` in a real
-checkout. That pair is only for disposable synthetic tests; no shipped tree may
-contain the marker, including as a dangling symlink.
-
-## Failure and recovery table
-
-The numbered installer exits in this table apply only to the trusted-checkout
-`scripts/install-release.sh`, not the standalone bootstrap installers.
-
-| Failure | Observable result | Recovery |
-| --- | --- | --- |
-| Missing/cold cache, unsupported platform or digest mismatch in CLI launcher | Exit 70, fixed install guidance | Check trusted C, dependencies and platform, then explicitly reinstall |
-| Pre-exec hook bootstrap failure | Exit 0 with fixed deny JSON; exit 2 if JSON cannot be written | Preinstall explicitly; this is not a host-spawn guarantee |
-| `scripts/install-release.sh`: malformed checksum, corrupt asset, wrong provenance or missing offline trust | Exit 1, fixed installation failure | Reacquire authenticated inputs; never bypass validation |
-| `scripts/install-release.sh`: bad arguments | Exit 2, usage | Use the documented arguments |
-| `scripts/install-release.sh`: lock timeout or killed previous owner | Exit 3, stale-lock guidance | Verify owner process and token manually before removing the lock; never steal it automatically |
-| `scripts/install-release.sh`: unsupported platform or missing dependency | Exit 4 | Use a supported OS/arch and trusted dependencies |
-| Hook cannot start, exec fails, crashes, times out or emits invalid output after exec | Host-dependent, unproven here | Retain Bash installation until M4.1 host evidence; do not claim fail-closed protection |
-
-Standalone behavior is separate:
-
-- `install.sh` exits 1 on argument, dependency, platform, verification, lock or
-  publication failure; successful installation, no-op and help exit 0.
-- `install.ps1` uses terminating errors. A failing file invocation exits nonzero;
-  in-process iex callers should handle errors, not inspect a stale LASTEXITCODE.
-- The POSIX pipeline reports the shell status, not necessarily curl's status.
-  Empty or truncated downloads can therefore appear successful without installing.
-  The function wrapper mitigates partial execution; download/review/run is stronger.
-  The PowerShell pipeline changes no execution policy and propagates installer errors.
-
-Doctor inspects explicit metadata only. A launcher/config/cache present on disk,
-a matching supplied digest or a names-only `verified` file proves neither host
-activation nor release provenance. It does not contact a host or repair stores.
+Once the cache holds a verified binary, `bin/secret` runs offline. Windows
+cannot use this route: use `install.ps1`.
 
 ## Migration from the staging name
 
-After installing v0.8.0 or later, re-register MCP clients with the printed final
-executable path and restart them. Once verified, manually remove only the
-reviewed old `secret-go` / `secret-go.exe` installation. Windows users should
-also remove the obsolete `%LOCALAPPDATA%\Programs\secret` user PATH entry if
-nothing else uses it. Neither installer deletes old executables, removes old
-PATH entries or edits client registrations. See [setup migration](setup.md#migrate-an-earlier-installation).
+Releases before v0.4.0 installed the Go CLI as `secret-go` (`secret-go.exe` on
+Windows, under `%LOCALAPPDATA%\Programs\secret`). The installer does not
+delete that file, remove its PATH entry or change client registrations. After
+you update, follow [setup migration](setup.md#migrate-an-earlier-installation),
+then delete the old file yourself.
 
 ## Explicit Bash rollback
 
-Invoke `/absolute/trusted/checkout/compat/secret` directly for the reviewed Bash
-implementation, or explicitly point your own Unix CLI symlink at that path.
-For example, after reviewing an existing symlink, replace only that link with
-`ln -s /absolute/trusted/checkout/compat/secret ~/.local/bin/secret`. Do not
-overwrite an unknown executable or a custom link. Windows Bash rollback requires
-Git Bash and an explicit `bash /absolute/trusted/checkout/compat/secret` invocation;
-it is not a native replacement executable. Never switch behavior automatically
-on a Go failure. Existing Claude and Codex
-manifests already reference `hooks/guard-secrets`. If you changed experimental
-local configuration, restore the reviewed Bash config manually, restart the host
-and review/re-trust Codex hooks. Compatibility CI pins the original Bash blob,
-executable mode and interpreter and proves independence from a broken final launcher. No rollback procedure grants an
-agent permission to retrieve values or install hooks into your real HOME.
+The original Bash CLI ships in the repository as `compat/secret`. It needs
+Bash 3.2 or newer (stock macOS Bash works) and Perl. It has `list`, `show`,
+`run`, `exec`, `get`, `clip` and `stash` for file, `keychain:` and
+`libsecret:` stores, and none of the newer commands or the MCP server.
+
+```bash
+git clone https://github.com/avhn/secret ~/.local/share/secret
+bash ~/.local/share/secret/compat/secret help
+```
+
+Nothing switches to it automatically. To use it as your `secret`, point your
+own symlink at it, for example
+`ln -s /absolute/trusted/checkout/compat/secret ~/.local/bin/secret`, and do
+not overwrite an executable you have not reviewed. On Windows it needs Git Bash
+and an explicit `bash /absolute/trusted/checkout/compat/secret`.
+
+The Claude Code and Codex plugins run the Bash guard, `hooks/guard-secrets`,
+whichever CLI you use. The repository also holds a Go hook launcher,
+`hooks/guard-go`. No plugin uses it. Leave it off: nobody has yet shown that
+Claude Code or Codex block a tool call when a hook fails to start.

@@ -1,277 +1,171 @@
-# Windows support
+# Windows
 
-`secret.exe` runs natively on Windows amd64 and arm64. Every release installs the
-published binary on both architectures. The Claude Code and Codex plugins still
-run the Bash guard, and no Windows host protection is claimed.
-See [MCP setup](setup.md), [installation and rollback](install.md) and the
-[Windows plan](design/m5a-plan.md).
+`secret.exe` runs natively on Windows amd64 and arm64, and every release is
+installed and tested on both. This page lists what differs from Linux and
+macOS. Everything else in [usage](usage.md) and [setup](setup.md) applies.
 
-## Release installation and MCP
+No guard protection is claimed on Windows. See [hooks](#hooks).
 
-Use the [PowerShell one-liner](setup.md#install) to install or update latest.
-Only PowerShell 5.1 or 7 and curl.exe are needed, not gh or GitHub credentials.
-For iex, use environment inputs `SECRET_VERSION` and `INSTALL_DIR`; when running
-as a file, `--version` and `--dir` also work. Explicit versions permit rollback;
-conflicting pins fail. Commit pinning (`--commit` / `SECRET_RELEASE_COMMIT`) was
-removed; use [checkout verification](install.md#release-and-platform-pins) instead.
-No execution policy is changed by the snippet or installer.
+## Install
 
-The default destination is `$HOME\.local\bin\secret.exe`, with the native user
-profile as fallback when HOME is absent. Only its directory is added to user
-PATH once. A matching installed digest is a no-op with no PATH write; otherwise
-checksum, PE architecture and bounded new-binary version verification precede
-atomic replacement. The installed executable is never run. Stop clients first;
-open-image failures preserve the old binary. Private scratch, owner/DACL and
-ancestor checks, the elevated scratch-owner fix, and tokened locks remain in
-place. Unsafe ACLs, reparse points and aliases fail without permission repair.
+Use the [PowerShell one-liner](setup.md#install) to install or update to the
+latest release. It needs PowerShell 5.1 or 7 and `curl.exe`, and no GitHub
+account.
 
-HTTPS checksums detect corruption, not a compromised publisher. The script is
-trusted before verification and does not verify attestations. Optional manual
-provenance uses `gh attestation verify FILE --repo avhn/secret`; the stronger
-checkout route also establishes the S/C source boundary. See
-[bootstrap trust](install.md#standalone-install-and-bootstrap-trust), including
-the Unix pipe truncation limitation. Offline standalone installation is unsupported.
-No MCP registration, stores, client files or hooks are changed. The raw executable
-has no checkout-style per-execution rehash. The final name remains `secret.exe`;
-Bash hooks remain unchanged. Older `secret-go.exe` installations need explicit
-[client migration](setup.md#migrate-an-earlier-installation).
+- The default destination is `$HOME\.local\bin\secret.exe`. The installer adds
+  that directory to your user PATH once; open a new terminal afterwards.
+- With `irm | iex`, set `SECRET_VERSION` and `INSTALL_DIR` in the same
+  PowerShell process to pin a release or a directory. When you run the script
+  as a file, `--version` and `--dir` work too.
+- Stop MCP clients first. A running `secret.exe` blocks the replacement, and
+  the old file then stays.
+- The installer refuses a destination with unsafe ACLs, reparse points or
+  aliases. It does not repair permissions and changes no execution policy.
+- The checksum it verifies detects a corrupt download. It does not detect a
+  compromised release publisher. To check provenance, run
+  `gh attestation verify FILE --repo avhn/secret` on the downloaded asset.
 
-Local MCP uses exactly `mcp --store STORE_REFERENCE`; Windows file references
-are absolute, for example `file:C:\ABSOLUTE\STORE DIR\STORE.secret`.
-Names-only provider metadata resolves registered manifests, never value Get.
-The Desktop MCPB includes Windows amd64 only; Windows arm64 CLI availability is
-not a Desktop-on-Arm compatibility claim. Locked MCPB CLI and native subprocess
-smoke validation do not prove actual Desktop installation/configuration/restart.
-MCP metadata may expose names, labels, paths and provider account IDs to clients
-and models, never values, hashes or lengths. It grants no hook exception.
+[Installation](install.md) explains pins, trust and removal. The verified
+checkout route and the Bash CLI there are for Linux and macOS; the Bash CLI
+runs on Windows only under Git Bash.
 
-Full bundle assembly runs on macOS with lipo, Go 1.27.5, Node 26.15.1,
-npm 11.21.3 and Python 3.14.10, not on an end user's Windows installation.
-The narrowly reviewed build-only Zod exception and fresh audit gate are described
-in [release tooling security](release.md#packaging-tools-and-advisory-review) and
-`scripts/package_mcpb.py`; it is not a runtime dependency in the bundle.
+For MCP, write file references with an absolute Windows path, for example
+`file:C:\ABSOLUTE\STORE DIR\STORE.secret`. The Claude Desktop bundle contains
+a Windows amd64 executable only.
 
-## Supported behavior
+## Stores
 
-| Area | Windows behavior |
+| Store | On Windows |
 | --- | --- |
-| Stores | File stores and `wincred:NAME` backed by native Credential Manager calls. |
-| Inventory | `SECRETS_DIR/NAME.wincred-keys` is a names-only v1 manifest; recovery uses `NAME.wincred-keys.recovery`. The suffix stays outside unchanged Bash `*.keys` discovery. Metadata operations do not fetch credentials. |
-| Console | Human operator consent and hidden input use verified `CONIN$`/`CONOUT$` console handles. Redirected operator stdin/stdout and stash stdin are rejected before store/provider discovery. Console modes are restored on catchable exits. |
-| Children | `run` filters both output streams; `exec` supervises an unfiltered child rather than replacing the process. Both use native Job containment. |
-| Private files | Store files, templates, audit, locks, scratch and recovery use handle-checked, protected owner-only DACLs. Store parents use the trusted-principal rule below. |
+| File stores | Supported. |
+| `wincred:NAME` | Windows Credential Manager, Windows only. |
+| `keychain:`, `libsecret:` | Other platforms only. |
+| `age:`, `pass:` | Not supported. `secret` rejects them before it opens a file or starts a program. |
 
-| Clipboard | `clip` uses native Unicode clipboard APIs and a detached, pipe-fed conditional clearer. No PowerShell or external clipboard utility is used. |
-| Private files | Templates, audit, stores, locks, scratch and recovery use handle-checked, protected owner-only DACLs. |
-| File/patch hooks | Native checks retain protected paths across UNC and administrative shares, subst drives, junctions and resolvable 8.3 aliases, with public-file controls and ambiguous-path denial. |
+### Credential Manager
 
-Use the executable directly in your own terminal for value entry and
-operator actions. Values do not belong in argv or chat. `get` is human-terminal-only
-and rejects redirected output; it is not an agent retrieval route. `exec` is
-unfiltered and is only for human or configured-launcher use, not agent transport.
-For filtered child output, use `run` with a file or `wincred:NAME` reference.
+`wincred:NAME` stores each value as a generic credential named
+`secret/NAME/ACCOUNT`, for the current user on this machine. The credentials do
+not roam. A value can be at most 2560 bytes.
 
-Credential Manager access uses registered exact generic targets
-`secret/NAME/ACCOUNT`, not provider enumeration. Records persist for the current
-user on the local machine, not through enterprise roaming. `run` loads every
-registered value before launch, including unselected accounts, and aborts if any
-fetch fails. It removes inherited registered keys before exporting the selection
-and redacts all loaded literals from stdout and stderr.
+The list of keys is `SECRETS_DIR\NAME.wincred-keys`. It holds names, labels and
+account IDs, never values. `list`, `show` and `doctor` read only that list.
+`secret` looks up exactly the credentials in the list and never enumerates
+Credential Manager.
 
-Children and descendants are enrolled atomically at creation in a non-inheritable
-kill-on-close Job, with no breakaway or unenrolled fallback. Setup failure aborts
-before execution. Normal completion, cancellation, timeout and output/filter
-failure terminate remaining Job members with bounded cleanup. Windows `run`
-retains its 15-second runtime deadline. The `exec` change released in v0.3.4 removes
-only exec's runtime deadline. No implicit shell is inserted; executable lookup
-uses the child PATH/PATHEXT, without implicit current-directory search.
+`run` loads every value in the list before it starts the child, including
+keys you did not select, and stops if one lookup fails. Writing a credential
+and updating the list are two steps. If the second fails, `secret doctor`
+reports a recovery entry in `NAME.wincred-keys.recovery`. Check it by hand
+before you delete anything in Credential Manager.
 
-Templates are private rendered files; successful containment precedes their
-removal. Audit remains private and names-only, not a value log. Neither feature
-changes the human-consent or agent-denial boundaries.
+### File permissions
+
+Windows has no Unix mode bits, so `secret` checks owners and ACLs:
+
+- A store file must be owned by you, with a protected ACL that grants access
+  to you alone.
+- The store's directory must be owned by you, must not be a reparse point, and
+  may grant access only to you, SYSTEM and Administrators. Any other entry,
+  including a read-only grant to Users, Everyone or Authenticated Users, makes
+  `secret` refuse the store. So do deny entries.
+- Templates, audit logs, locks and recovery files are stricter: their
+  directories must grant access to you alone.
+- `secret` never repairs an ACL, and it rejects filesystems without ACLs.
+- `doctor` reports `private` for files and directories only you can reach,
+  `trusted_parent` for a store directory accepted under the second rule, and
+  `insecure` for anything else.
+
+These ACLs do not protect a store from administrators or from other programs
+running as you.
+
+A successful write is flushed to disk, but Windows gives no guarantee that it
+survives a power loss. A writer that is killed leaves a `.write-lock` file.
+Check that the writer is gone and delete the lock yourself; `secret` never
+removes another process's lock.
+
+## Terminal input
+
+`stash`, and every command that asks for confirmation, reads from the Windows
+console. `secret` rejects redirected input for these commands before it opens
+a store. `get` prints only to a console.
+
+## Running commands
+
+`run` and `exec` start the child directly, without a shell. They find the
+program through the child's `PATH` and `PATHEXT` and never search the current
+directory implicitly. The child and its descendants run in a Windows Job that
+ends with `secret`. If the Job cannot be set up, the child does not start.
+
+- **`run` stops the child after 15 seconds.** Use it for short commands. For a
+  longer one in your own terminal, use `exec`, which has no time limit and no
+  redaction.
+- `run` redacts a value as UTF-8, UTF-16LE and UTF-16BE text. Output in
+  another code page is not redacted.
+- A `.cmd` or `.bat` file cannot be started directly (status 126). Start it
+  with `cmd /c`. If Windows denies access the status is 1, because a restricted
+  parent process looks the same.
+- A value that cannot be represented in a Windows environment variable, or
+  that contains NUL, stops the command before the child starts. So do two key
+  names that differ only by case.
 
 ## Long-lived configured exec launchers
 
-The [Windows exec plan](design/windows-exec-plan.md) narrowly supersedes M5a's
-historical exec deadline/output-failure contract, not its run contract. This behavior
-shipped in v0.3.4 and is available through the pinned installer release above.
-See the separate [configured-launcher example](setup.md#configured-value-consuming-launchers),
-which requires the installer's concrete absolute path and an explicitly approved
-store, and is distinct from names-only `mcp --store`.
+<a id="long-lived-configured-exec-launchers-unreleased"></a>
 
-When both outputs supplied to the Go CLI are non-nil files, exec inherits stdin,
-stdout and stderr through the existing restricted duplicated handle list. No
-CLI-owned output pipes, decoding, filtering or protocol text intervene. The
-wrapper waits indefinitely for its direct child, not EOF or descendant lifetime.
-Successful direct-child exit still requires checked Job cleanup, terminating and
-waiting on pinned remaining member identities; pipe-holding descendants alone
-do not turn that exit into a drain failure. Native uint32 status is preserved on
-the supported 64-bit CLI. An observed signal returns `128 + signal`; launch,
-wait or cleanup failure takes precedence with status 1, except that a command
-that is not found gives 127 and one that is not an executable image, such as a
-`.cmd` file, gives 126. Overlapping relay, wait and cleanup failures share one bounded fixed diagnostic; direct and relay launch
-failures use the same fixed native messages.
+`exec` can start an MCP server that needs a credential; see the
+[launcher example](setup.md#configured-value-consuming-launchers). The server
+uses the client's stdin, stdout and stderr directly. `secret` waits for it
+without a time limit and returns its exit status.
 
-Direct exec cannot observe child output failures and has no two-second stalled
-writer protection or inherited-pipe drain. Broken pipes and backpressure belong
-to the server: an error-ignoring or blocked server can remain alive indefinitely.
-Non-file output writers, including mixed file/buffer callers of `cli.Main`, relay
-both supplied streams without a runtime deadline, retaining two-second writer
-protection, output-error cancellation and the 250 ms inherited-pipe drain. Their
-exec-only two-second shutdown bound starts on cancellation escalation or output
-failure and reaches checked Close without requiring another wait notification.
-Caller-owned files stay open; invalid or typed-nil handles fail before execution,
-without substituting global streams. Run, importers and templates stay bounded.
-
-The first observed interrupt starts a two-second grace period, with scoped
-CTRL_BREAK forwarding; repeated signals do not extend it. Escalation terminates
-the Job and enters checked cleanup, without an indefinite separate wait. Detached
-or consoleless hosts have no console-event delivery guarantee. Synthetic signal
-channels do not prove detached-host signal delivery.
-
-Graceful shutdown is server-owned: the host closes stdin, the server handles EOF
-and exits, then Secret cleans remaining Job members. Secret does not consume stdin
-to detect host disappearance, watch parent lifetime or probe output. Killing an
-intermediary host need not terminate the wrapper. For an EOF-ignoring server, the
-host must terminate secret after its shutdown budget. Wrapper death closes its
-sole kill-on-close Job handle and triggers kernel containment, but cannot run Go
-defers, report cleanup status or promise application cleanup. An enclosing host
-Job may help but requires host-specific evidence.
-
-Value byte buffers are cleared before exec and the native UTF-16 environment
-block is cleared after creation, before waiting. Go environment string copies
-remain GC-managed and cannot be securely erased. Output is unfiltered and may
-expose values. Synthetic detached lifecycle tests establish neither Claude Code,
-Codex nor OpenCode startup/reconnect/shutdown compatibility, nor hook protection.
-Versioned real-host sessions and applicable hosted Windows CI remain separate
-evidence gates; installed defaults and every agent-denial rule are unchanged.
+- Output is not redacted and can expose values.
+- Shutdown belongs to the server. When the client closes stdin, the server
+  must exit; `secret` then ends whatever the server left running. `secret`
+  does not watch the client. A server that ignores the closed stdin runs until
+  the client ends the `secret` process.
+- If only a process between the client and `secret` is killed, `secret` and
+  the server can keep running.
+- When `secret` itself is killed, Windows ends the Job and with it the server.
+  The server gets no chance to clean up.
+- On Ctrl+C or Ctrl+Break, `secret` forwards the signal, waits two seconds and
+  then ends the Job. A client that starts `secret` without a console may be
+  unable to deliver these signals at all.
+- This was tested with simulated clients. Startup, reconnect and shutdown in
+  Claude Code, Codex and OpenCode are untested.
 
 ## Native clipboard
 
-The CLI supports `secret clip FILE KEY [SECONDS]` on Windows, with
-existing selectors, exit statuses and the `copied KEY; clears in Ns if
-unchanged` message. The default timeout remains 45 seconds, and zero requests
-an immediate conditional clear. Unix pbcopy, wl-copy and xclip providers are
-unchanged. The CLI rejects values larger than 16 MiB before
-copying on every platform. Its clearer reads into one bounded allocation and
-zeros the full allocation on success and input failures. If timer setup fails
-after copying, the caller immediately attempts a conditional clear before
-returning the unchanged setup error. This extension is outside the historical
-M5a gate and still needs its own hosted CI run; it is not available in the
-pinned installer release above.
+`secret clip FILE KEY [SECONDS]` works as on other platforms: 45 seconds by
+default, and 0 clears at once. It uses the Windows clipboard directly, without
+PowerShell or another program.
 
-The writer retries a busy clipboard with bounded exponential backoff (ten open
-attempts, about 800 ms total sleep). It publishes `CF_UNICODETEXT` through
-movable Windows-owned memory. UTF-8 values are converted directly from byte
-buffers to UTF-16LE byte buffers, without Go value strings; owned intermediate
-buffers are zeroed. Invalid UTF-8 and embedded NUL are rejected with a fixed
-copy error before changing the clipboard, rather than silently replacing or
-truncating the value. Other text, including non-BMP characters and line
-endings, is preserved.
-
-The clearer receives the value through a private inherited pipe, never argv,
-environment, files, logs, audit or JSON. It detaches from the parent console
-and survives normal CLI exit without retaining stdout/stderr pipes. After the
-timeout it compares the current Unicode text with the original value and
-terminating NUL, then empties the clipboard only on an exact match. Comparison
-and emptying share one open clipboard session, so a concurrent replacement
-cannot be cleared between them. Copying a different value preserves it;
-copying the identical text again still counts as unchanged.
-
-The helper first requests `CREATE_BREAKAWAY_FROM_JOB`, allowing it to outlive
-an ancestor Job only when that Job permits breakaway. An `ERROR_ACCESS_DENIED`
-launch retries once without breakaway, using a fresh command and the same
-input pipe. Other errors do not retry. This does not change any enclosing Job
-policy. In particular, this repo's Windows `run` and `exec` children are in a
-kill-on-close Job that does not permit breakaway: a clip invocation inside
-that Job uses the fallback, and parent cleanup can terminate its clearer
-before the timeout, leaving the value on the clipboard. Host-created Jobs may
-impose the same limit. Invoke clip directly from a human terminal outside such
-Jobs when the detached timer is needed; even there it remains best effort.
-Busy/unavailable clipboards, helper termination, logout and shutdown can also
-prevent clearing. There is no persistent timer, retry service or
-secure-erasure guarantee.
-
-The writer registers the [Windows exclusion formats][formats]:
-`ExcludeClipboardContentFromMonitorProcessing`, plus
-`CanIncludeInClipboardHistory` and `CanUploadToCloudClipboard` with DWORD
-zero, before publishing text. Failure to publish these requests aborts the
-copy. Cooperating Windows history/cloud consumers can honor them, but this
-does not prove exclusion on every Windows version or configuration, revoke
-earlier copies, or stop third-party managers, remote desktop redirection or
-another same-session reader. The value is exposed to the clipboard and its
-consumers; the timeout cannot erase copies already taken or guarantee removal
-from memory.
+- The value must be valid UTF-8 without NUL. Otherwise `clip` fails and leaves
+  the clipboard unchanged.
+- The clipboard is cleared only if it still holds the copied text.
+- `clip` asks Windows to keep the value out of clipboard history and cloud
+  sync, and fails if it cannot make the request. Windows features that honor
+  the [request][formats] skip the value. Third-party clipboard managers,
+  remote desktop redirection and other programs in your session can still
+  read it.
+- A small helper process clears the clipboard later. It can be stopped early
+  by logout, shutdown or a busy clipboard, and then the value stays.
+- Run `clip` from your own terminal. Inside `secret run`, `secret exec` or
+  another program's Job, the helper ends with that Job and may never clear the
+  clipboard.
 
 [formats]: https://learn.microsoft.com/windows/win32/dataxchg/clipboard-formats
 
-Use clip only for an explicit human clipboard request. This change does not
-add an agent retrieval route, loosen any hook decision or certify installed
-host protection. The existing Windows hook still denies shell calls, and
-clipboard reads remain prohibited agent behavior.
+## Hooks
 
-Synthetic interface tests never touch the clipboard. The native round-trip and
-post-exit tests require `SECRET_REQUIRE_WINDOWS_CLIPBOARD=1`, GitHub Actions
-Windows metadata and `RUNNER_ENVIRONMENT=github-hosted`. They run only on the
-disposable hosted runner, require an initially empty clipboard under the open
-clipboard lock, and leave pre-existing nonempty contents untouched by failing
-before mutation. They use only disposable synthetic text, conditionally clean
-it up and verify the clipboard is empty afterwards. Do not enable this gate
-locally.
+The Claude Code and Codex plugins ship the Bash guard, which is not a native
+Windows program. Do not rely on a guard on Windows:
 
-## Limits and hook behavior
-
-- Store files require current-user ownership and a protected owner-only DACL,
-  not Unix mode bits. A store parent must be owned by the current user, must not
-  be a reparse point, and must have a non-NULL, non-empty DACL containing only
-  ordinary allow ACEs for that user, SYSTEM (`S-1-5-18`) or Administrators
-  (`S-1-5-32-544`). Explicit and inherited ACEs and unprotected parent DACLs are
-  accepted. Any other principal, including read-only grants, Users, Everyone,
-  Authenticated Users or custom sandbox groups, is rejected. Deny, conditional
-  and unsupported ACEs are rejected too. Existing ACLs are never repaired.
-- Templates, audit, locks, scratch, recovery files and newly created directories
-  retain protected owner-only DACLs. The store-parent exception does not apply
-  to template or audit directories. ACL-incapable filesystems are not accepted.
-  These ACLs do not isolate administrators or processes running as the same user.
-- Doctor reports `private` for protected owner-only objects, `trusted_parent`
-  for directories accepted only by the store-parent rule, and `insecure` for
-  rejected DACLs. This Windows status distinction corrects the former false
-  insecure classification; it does not certify template/audit eligibility.
-  Doctor artifact checksums remain public-file checks with resolved-parent
-  semantics, not store-parent ownership or DACL checks.
-- Data flushes and real publication errors remain required, but Windows directory
-  flushing provides no power-loss durability guarantee. Killed writers leave a
-  tokened `.write-lock` for manual owner verification and removal, never automatic
-  stealing. Provider mutation and manifest publication are not jointly atomic;
-  names-only recovery is not permission to blindly delete provider records.
-- Literal-output redaction covers UTF-8 and UTF-16LE/BE, not other code pages or
-  transformed values. Values that cannot round-trip through the Windows UTF-16
-  environment, NUL and case-insensitive name collisions fail before child creation.
-- Age filesystem operations, pass and 1Password provider operations remain
-  unsupported on Windows. Native clipboard support above shipped in v0.4.0 as a separate
-  extension, not evidence from the historical M5a gate.
-- The Windows hook denies every shell call with a fixed denial, including public
-  commands. It does not parse PowerShell or CMD as Bash. M5e steps 1 to 4 have
-  native PowerShell 5.1/7.6.7 parser evidence, but the adapter remains unwired;
-  steps 5 and 6 are waiting sponsorship. Production PowerShell/CMD allows are
-  not enabled by the parser tests or this release.
-- Native file/patch checks are bounded decision-time metadata proofs, not a
-  filesystem-race sandbox. 8.3 coverage depends on short-name availability.
-- `hooks/guard-go.cmd` is development-only, invokes its fixed sibling
-  `hooks/secret.exe`, and exits 2 when that binary is missing. No installed
-  manifest references it. It is not a verified release launcher.
-- Hosts may skip hooks or fail to start them and may fail open. No Windows host
-  evidence establishes fail-closed protection. Synthetic tests, cross-builds and
-  a working development shim do not establish installed protection.
-
-## Hosted verification gate
-
-The [M5a tracker](design/milestones.md#m5a-windows-cli-and-credential-manager) links the
-green hosted run. It covers the native Windows package job and the isolated CLI
-job: cmd and PowerShell matrices with stdin, redaction, ACL and shim checks,
-required UNC loopback, junction and subst fixtures, ConPTY console, Job and
-storage tests, and independent exact CredMan cleanup and absence verification.
-The hosted fixture volume had no 8.3 short names, so short-alias handling has
-synthetic coverage only and no native evidence. Cross-vet and compilation on
-another OS are not native runtime evidence. No installed-default promotion or
-host protection is claimed here.
+- No test shows that Claude Code or Codex on Windows block a tool call when
+  the hook fails or cannot start.
+- The Go hook (`secret hook`), which no plugin uses, denies every shell call
+  on Windows, because it does not parse PowerShell or CMD. Its file checks
+  resolve UNC and administrative shares, `subst` drives, junctions and 8.3
+  short names where the volume provides them. Short names were tested with
+  simulated volumes only. These are checks at decision time and cannot stop a
+  later change to the filesystem.
+- `hooks/guard-go.cmd` is a development shim. Nothing installs it.

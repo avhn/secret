@@ -1,16 +1,19 @@
 # Usage and workflows
 
-For installation and names-only MCP registration, start with [setup](setup.md).
-`secret help` lists the commands. `secret help CMD` prints the options, examples,
-limits and exit statuses of one; `secret CMD --help` does the same in your own
-terminal, but the guard denies that form for some commands.
+This page describes the commands. To install the CLI see
+[install](install.md); to connect an agent see [setup](setup.md).
 
-## Stores, providers and labels
+`secret help` lists the commands. `secret help CMD` prints the options,
+examples, limits and exit statuses of one. `secret CMD --help` prints the same
+in your own terminal; the guard denies that form for some commands in an
+agent's shell.
+
+## Stores
 
 ### File stores
 
-Stores use `KEY=VALUE` lines. The defaults are `~/.secrets.env` and
-`~/.secrets/*.secret`; `SECRETS_ENV` and `SECRETS_DIR` override them.
+A file store holds `KEY=VALUE` lines. The defaults are `~/.secrets.env` and
+`~/.secrets/*.secret`; `SECRETS_ENV` and `SECRETS_DIR` move them.
 
 ```bash
 secret list                                   # store paths, never contents
@@ -18,20 +21,20 @@ secret show ~/.secrets.env                    # API_TOKEN=<40 bytes>
 secret stash ~/.secrets.env API_TOKEN         # hidden prompt, atomic write
 ```
 
-Bare names and paths use file stores. `file:PATH` forces a literal file path,
-including paths that look like backend references.
+A bare `NAME` means `~/.secrets/NAME.secret`. A path means that file.
+`file:PATH` forces a literal file path, including one that looks like another
+kind of reference.
 
-Stash accepts a value without a terminal newline or with one terminal newline,
-which it removes. It rejects empty values, embedded newlines or CR, NUL,
-leading or trailing whitespace, and wrapping quotes. A value and a whole store
-can each be up to 16 MiB.
+`stash` removes one trailing newline from the value. It rejects empty values,
+embedded newlines, CR, NUL, leading or trailing whitespace, and wrapping
+quotes. A value and a whole store can each be up to 16 MiB.
 
 ### Labels and environments
 
-Exact section headers such as `[env=dev,region=eu]` scope the assignments that
-follow; `[]` resets to unlabeled. Other bracket lines are ignored. Label names
-are identifiers. Label values use letters, digits, underscores, dots or hyphens,
-and start with a letter, digit or underscore.
+A section header such as `[env=dev,region=eu]` labels the assignments that
+follow it. `[]` returns to unlabeled. Other bracket lines are ignored. Label
+names are identifiers. Label values use letters, digits, underscores, dots or
+hyphens, and start with a letter, digit or underscore.
 
 ```bash
 secret stash --env dev ~/.secrets.env API_TOKEN
@@ -40,140 +43,144 @@ secret run -f ~/.secrets.env --env dev --key API_TOKEN -- ./deploy.sh
 ```
 
 `--env dev` means `--label env=dev`. Repeat `--label name=value` to select
-several labels. Without selectors only unlabeled records qualify. For each key
-the most specific matching label set wins, and equally specific distinct
-matches fail as ambiguous.
+several labels. Without a selector, only unlabeled records qualify. For each
+key the record with the most specific matching labels wins. Two different
+records that match equally are an error.
 
-`show`, `stash`, `get` and `clip` accept options before or after the store and
-key. A `--` ends the options, for a store name that starts with a dash. In `run`
-and `exec` all options come before the `--` that starts the child command.
+In `show`, `stash`, `get` and `clip` options may stand before or after the
+store and key. Put `--` before a store name that starts with a dash. In `run`
+and `exec` all options come before the `--` that starts the command.
 
-`show` without selectors lists every record with canonical sorted labels and
-masked lengths. `stash` updates only the exact label set. `get` and `clip`
-select the same record as `run`.
+`show` without a selector lists every record with its labels and masked
+length. `stash` updates only the record with exactly the labels you give.
+`get` and `clip` select the same record as `run`.
 
-A labeled file is no longer plain dotenv for other tools. Older `secret`
-versions read all sections as one flat store, so upgrade before you introduce
-headers.
+A file with label headers is no longer plain dotenv for other tools. Older
+`secret` versions read all sections as one flat store, so upgrade every copy
+before you add headers.
 
-### Keystore stores
+### Keystores
 
-`keychain:NAME` and `libsecret:NAME` references select keystore stores. Names
-contain only letters, digits, underscores, dots and hyphens, and start with an
-alphanumeric or underscore.
+`keychain:NAME` (macOS Keychain) and `libsecret:NAME` (Linux Secret Service)
+keep the values in the system keystore. `NAME` uses letters, digits,
+underscores, dots and hyphens, and starts with a letter, digit or underscore.
 
 ```bash
 secret stash keychain:team API_TOKEN
 secret show keychain:team                     # API_TOKEN=<stored>
-```
-
-Each keystore store has a private, atomically written `~/.secrets/NAME.keys`
-manifest. It contains key names, canonical labels and random account
-identifiers, never values. `list` and `show` use only the manifest, and `show`
-displays `<stored>` instead of a byte count.
-
-`run` and `exec` load every registered item before selecting keys. A failed
-lookup therefore stops the child, and `run` can redact values from unselected
-environments. `get` and `clip` fetch only the selected item. A failed manifest
-publish after a successful backend put can leave an unregistered keystore item.
-
-### Linux Secret Service
-
-`libsecret:NAME` uses `secret-tool` and an unlocked Secret Service session.
-Values are sent to the provider through stdin and retrieved into a private file.
-
-```bash
 secret run -f libsecret:team --key API_TOKEN -- ./deploy.sh
 ```
 
-### macOS Keychain
+Each keystore store has a private list of its keys, `~/.secrets/NAME.keys`.
+The list holds key names, labels and random account identifiers, never values.
+`list` and `show` read only this list, so `show` prints `<stored>` in place of
+a byte count.
 
-`keychain:NAME` uses your default Keychain, or the keychain at an explicit
-absolute `SECRET_KEYCHAIN` path. That path may contain only letters, digits,
-`_`, `.`, `/` and `-`; paths that need quoting are rejected.
+- `run` and `exec` load every key in the list before they select. If one
+  lookup fails, the child does not start. `get` and `clip` fetch only the
+  selected key.
+- If `stash` stores a value but cannot then write the list, the keystore keeps
+  an item that no list names. `secret doctor` reports what it knows about such
+  leftovers.
+- `libsecret:` needs `secret-tool` and an unlocked Secret Service session.
+- `keychain:` uses your default Keychain. To use another one, set
+  `SECRET_KEYCHAIN` to its absolute path. The path may contain only letters,
+  digits, `_`, `.`, `/` and `-`.
+- A Keychain value must be printable UTF-8 text without control characters or
+  line separators.
 
 ```bash
 SECRET_KEYCHAIN=/absolute/team.keychain-db secret show keychain:team
 ```
 
-Values are hex-encoded into a `security -i` stdin command, never placed in
-process arguments. Keychain stash accepts printable UTF-8 text without Unicode
-controls or line separators, because `security -w` is a text interface. A
-private-file readback must match before the manifest is published. Reads strip
-exactly the one newline that `security -w` adds.
+### Other stores
 
-A test stub exists for isolated tests. Never use it with real credentials.
+- `wincred:NAME`: [Windows Credential Manager](windows.md).
+- `pass:NAME`: [pass](pass.md) with your GnuPG setup, on Linux and macOS.
+- `age:NAME`: [encrypted file](#encrypted-age-stores), on Linux and macOS.
+- `onepassword:NAME`: [inactive](onepassword.md). To copy a 1Password item
+  into a store, use `secret import --from op:ID`.
 
-### Other backends
-
-[Windows Credential Manager](windows.md) (`wincred:NAME`), [pass](pass.md)
-(`pass:NAME`) and [encrypted age stores](#encrypted-age-stores) (`age:NAME`)
-have their own pages.
+## Use a value
 
 ### Run a command
 
-`run` exports only the selected keys. `--key` names a required key and
-`--optional-key` an optional one; with no selector it exports all keys. It
-replaces every loaded value in the child's output with `<redacted>`.
+`run` puts the selected keys into the command's environment and replaces
+every loaded value in its output with `<redacted>`. `--key` names a required
+key and `--optional-key` one that may be missing. Without either, `run`
+exports every matching key. Later `-f` stores override earlier ones.
 
-`run` and `exec` return the child's exit status. As in a shell, 127 means the
-command was not found and 126 that it cannot be executed: no execute permission, a
-directory, a missing interpreter or an unknown format. Other errors before the
-child starts give 1, also when Windows denies access, because it reports a
-restricted parent process the same way.
+`run` and `exec` return the command's exit status. As in a shell, 127 means that
+the command was not found and 126 that it cannot run: no execute permission, a
+folder, a missing interpreter or an unknown format. Other problems before the
+command starts give 1.
 
-Prefer passing values on stdin. A child that puts a value in its own argv
-exposes it to the process list:
+Pass the value on stdin where the tool allows it. A child that puts a value in
+its own arguments shows it in the process list:
 
 ```bash
 secret run -f ~/.secrets.env --key API_TOKEN -- bash -c \
   'printf "Authorization: Bearer %s\n" "$API_TOKEN" | curl -fsS -H @- https://api.example.test'
 ```
 
-### Human-only commands
+Redaction matches the exact stored bytes. An encoded, split or otherwise
+changed value passes through. See [SECURITY.md](../SECURITY.md#what-it-does-not-protect).
 
-The guard denies these to agents:
+### Give a tool a file
 
-- `secret get FILE KEY` prints a value, and only to a terminal.
-- `secret exec ...` is `run` without redaction, for interactive tools and MCP
-  server launchers that need byte-exact stdio.
+When a tool reads its credential from a file, write a template with literal
+`{{KEY}}` placeholders:
 
 ```bash
-secret get ~/.secrets.env API_TOKEN           # your terminal only
+secret run -f file:/absolute/team.secret --key API_TOKEN \
+  --template-file /absolute/client.template -- ./consumer
 ```
+
+The child finds the path of the rendered file in `SECRET_TEMPLATE_FILE`. The
+file is private (0600, under `~/.secrets/.rendered/`), and `run` removes it
+when the child ends. `run` rejects a placeholder that is missing or not
+selected. Templates work with `run` only, and not with `age:` stores.
+
+`run` removes the file on a normal exit, an error or a signal it can catch.
+After SIGKILL, a crash or power loss the rendered file can remain. Removal
+is not secure erasure.
 
 ### Clipboard
 
 `secret clip FILE KEY [SECONDS]` copies a value and clears the clipboard after
-45 seconds unless you have copied something else since.
+45 seconds, unless you have copied something else since.
 
 ```bash
 secret clip ~/.secrets.env API_TOKEN 20
 ```
 
-The value never reaches the agent's output, so the guard allows `clip`. The
-skill tells the agent to use it only when you ask for the clipboard, and
-reading the clipboard back is denied.
+The value does not reach the agent's output, so the guard allows `clip`. The
+skill tells the agent to use it only when you ask, and the guard denies reading
+the clipboard back. Values over 16 MiB are refused. On Windows see
+[native clipboard](windows.md#native-clipboard).
 
-Clipboard values are capped at 16 MiB. If timer setup fails after copying, the
-CLI attempts an immediate conditional clear. Windows has
-[native clipboard support](windows.md#native-clipboard), including best-effort
-requests to exclude the value from clipboard history and cloud sync.
+### Commands for you only
 
-## Operator commands and templates
+The guard denies these in an agent's shell:
 
-Run operator commands directly in your own terminal, never through agent
-tools. The examples use placeholder store paths. To try a development build,
-run `go build -o /absolute/private/build/secret ./cmd/secret`.
+- `secret get FILE KEY` prints one value. It refuses to write to anything but
+  a terminal.
+- `secret exec ...` is `run` without redaction, for interactive tools and for
+  [MCP servers that need a credential](setup.md#configured-value-consuming-launchers).
 
-### Confirmation
+```bash
+secret get ~/.secrets.env API_TOKEN           # your terminal only
+```
 
-Operators require both stdin and stdout to be terminals before any store
-access. They then ask for exact hidden confirmation of every target, key and
-label identity on the controlling terminal. There is no `--yes`, piped
-confirmation or operator JSON.
+## Change records
 
-References must be explicit: `file:ABS_PATH`, `age:NAME`, `keychain:NAME`,
+Run these commands in your own terminal, never through an agent. Each one
+requires a terminal on stdin and stdout before it touches a store. It then
+names the store, key and labels it will change and asks you to type an exact
+confirmation at a hidden prompt. There is no `--yes` and no way to pipe the
+answer.
+
+Name the store explicitly: `file:ABS_PATH`, `age:NAME`, `keychain:NAME`,
 `libsecret:NAME`, `pass:NAME` or `wincred:NAME`.
 
 ### Import and export
@@ -184,11 +191,13 @@ secret import --from op:OPAQUE_ID --into file:/absolute/team.secret --map passwo
 secret export --from file:/absolute/team.secret --to libsecret:team --on-conflict=fail
 ```
 
-Import and export are insert-only. `op` and `bw` imports require explicit field
-mappings. Export requires `--on-conflict=fail`, another keystore or age store as
-destination and explicit selectors for labeled records; without selectors only
-unlabeled records qualify. `--dry-run` lists names and conflicts
-only and still requires real terminals.
+- Both only add records. Neither overwrites one.
+- `op:` (1Password CLI) and `bw:` (Bitwarden CLI) imports need explicit
+  `--map FIELD=KEY` mappings.
+- `export` requires `--on-conflict=fail` and a keystore or `age:` store as its
+  destination. Without selectors it exports unlabeled records only.
+- `--dry-run` lists names and conflicts without writing. It still needs a
+  terminal.
 
 ### Rotate, rename and delete
 
@@ -198,30 +207,50 @@ secret rename file:/absolute/team.secret API_TOKEN SERVICE_TOKEN --env prod
 secret delete file:/absolute/team.secret SERVICE_TOKEN --env prod
 ```
 
-Labels identify the exact record. Rotation reads the new value at a hidden
-prompt, never from argv.
+The labels must match the record exactly. `rotate` reads the new value at a
+hidden prompt.
 
-### Private templates
+### Audit log
 
-Templates use literal `{{KEY}}` placeholders and selected keys only:
+Add `--audit-dir ABS_PATH` to any command in this section to record what it
+did. Without the option nothing is logged. The log holds key names, labels,
+store paths, keystore account IDs and outcomes, never values. It rotates
+across four private files of 1 MiB each.
 
 ```bash
-secret run -f file:/absolute/team.secret --key API_TOKEN \
-  --template-file /absolute/client.template -- ./consumer
+secret audit --directory /absolute/audit
+secret audit --directory /absolute/audit --action rotate --limit 20
 ```
 
-The child receives the rendered path in `SECRET_TEMPLATE_FILE`, never file
-contents in argv. Output still redacts every loaded literal value. Files live
-under the fixed `HOME/.secrets/.rendered/<random>/payload`, independent of
-`SECRETS_DIR`, with 0700 directories and a 0600 payload. Missing or unselected
-placeholders, unsafe aliases, age stores, `exec` and output-directory options
-are rejected.
+`audit` prints a readable list. Add `--format=json` for JSON.
 
-The supervisor stops its process group before cleanup on normal exit, error or
-a catchable signal. SIGKILL, a crash or power loss can leave protected
-plaintext. Cleanup is best effort, not secure erasure.
+## Inspect stores
 
-### Names-only metadata
+These commands print names, never values or value hashes. The names still
+tell a reader something: key names, labels, the kind of store, paths and
+keystore account IDs. Only text `show` prints masked lengths; JSON has none.
+
+```bash
+secret diff --env dev --env prod file:/absolute/team.secret
+secret diff demo keychain:team
+secret doctor
+secret doctor libsecret:team
+```
+
+- `diff` compares the key names and labels of two stores, or of two label
+  selections in one store. It never compares values, so the same name on both
+  sides does not mean the same value.
+- `doctor` checks permissions, keystore lists and changes that did not
+  finish. Without arguments it checks every store that `secret list` shows;
+  with references, only those. `--path ABS_PATH` also checks a path's
+  permissions, and `--ripgrep-config ABS_PATH` checks a ripgrep configuration
+  for the store exclusions. It repairs nothing. It reports leftovers of the
+  last interrupted change for you to verify by hand; older ones may exist. It
+  cannot tell whether an agent's hook is active or whether a release is
+  genuine.
+
+`diff`, `doctor` and `audit` print a readable report. `list`, `show`, `diff`,
+`doctor` and `audit` print JSON with `--format=json`:
 
 ```bash
 secret show --format=json file:/absolute/team.secret
@@ -229,71 +258,53 @@ secret diff --format=json --env dev --env prod file:/absolute/team.secret
 secret doctor --format=json libsecret:team
 ```
 
-`list --format=json`, `show --format=json`, `diff`, `doctor`, `completion` and
-`audit` queries expose only metadata, never values, hashes or lengths. Metadata
-may reveal key names, labels, backend kind, store paths and provider account
-IDs. Text `show` keeps its masked byte lengths and ordering.
+The guard denies `diff`, `doctor`, `audit`, `completion` and `mcp` in an
+agent's shell, although they print names only. An agent uses `list`, `show`
+and the MCP server.
 
-Doctor reports tracked recovery candidates and manual verification guidance.
-It does not prove a complete historical orphan inventory or installed-host
-trust.
-
-### Tab completion
+## Tab completion
 
 `secret completion bash|zsh|fish|powershell` prints a script to load from your
 shell's startup file; [setup](setup.md#tab-completion) has the line for each
-shell. It completes commands, options and their fixed values, store names, and
+shell. Tab completes commands, options and their fixed values, store names, and
 the key names and labels of the stores already on the line. After `--` in `run`
 and `exec` your shell completes the child command as usual.
 
-Each Tab press runs `secret` once. It lists `SECRETS_DIR`, reads names-only
-metadata of the stores on the line, and never prints an error, evaluates a name,
-contacts a provider or creates a file. `age:` stores appear once you have typed
-`age:`.
+Each Tab press runs `secret` once. It lists `SECRETS_DIR` and reads the names
+in the stores on the line. It never prints an error, contacts a keystore or
+creates a file. `age:` stores appear once you have typed `age:`.
 
-For your own scripts, `secret completion --command CMD` prints literal
-candidates, one per line, and with `--flag` the names in explicit `-f` stores.
+For your own scripts, `secret completion --command CMD` prints candidates one
+per line, and with `--flag` the names in the stores given with `-f`.
 
-### Audit log
+## MCP server
 
-Audit is off unless an operator command receives `--audit-dir ABS_PATH`.
-
-```bash
-secret audit --directory /absolute/audit --format=json
-```
-
-Names-only events rotate across four private 0600 files capped at 1 MiB each.
-
-### MCP server
-
-MCP is off until you allowlist stores explicitly:
+The server is off until you name the stores it may show:
 
 ```bash
 secret mcp --store file:/absolute/team.secret --store libsecret:team
 ```
 
-The stdio server exposes only `list`, `show`, `diff` and `health`, never values
-or mutation. Requests cannot expand the allowlist. Configuring it lets the path
-and account metadata above reach its clients. There is no network listener and
-no ambient store discovery.
+It speaks MCP over stdio and has four tools: `list`, `show`, `diff` and
+`health`. None returns a value or changes a store. A request cannot add a
+store to the list you gave. There is no network listener and no store
+discovery. The paths and account IDs described under
+[inspect stores](#inspect-stores) reach every client you register it with.
 
-On connection the server tells the agent how to use a key it found: pass the
-returned reference to `secret run -f`, and ask you to run `secret stash` when a
-key is missing. `list` names a store that it cannot read, or that is too large for
-one result, in `unavailable`; `show` on that store says which. A call the agent
-can correct, such as a wrong argument, returns a tool error with the next step.
-Errors never repeat what the agent sent, apart from the request ID.
+When a client connects, the server tells the agent how to use a key it found:
+pass the returned reference to `secret run -f`, and ask you to run
+`secret stash` when a key is missing. `list` names a store that it cannot read,
+or that is too large for one result, under `unavailable`; `show` on that store
+says which. When the agent makes a mistake it can correct, such as a wrong
+argument, the tool error says what to do next and does not repeat the agent's
+input.
 
-The guard denies `diff`, `doctor`, `audit`, `completion` and `mcp` in an agent's
-shell, although they print names only. See [Windows support](windows.md) for
-platform and lifecycle limits and [CONTRIBUTING.md](../CONTRIBUTING.md) for
-the test gates.
+[Setup](setup.md) has the registration for each client.
 
 ## Encrypted age stores
 
-`age:NAME` selects an encrypted file store on Linux and macOS. It uses the
-`filippo.io/age` library, authenticates the whole store on
-read and writes ciphertext only, atomically.
+`age:NAME` is a file store encrypted with the `filippo.io/age` library, on
+Linux and macOS. You create the key files yourself.
 
 ```bash
 secret age-init age:team \
@@ -302,19 +313,10 @@ secret age-init age:team \
 secret list --backend age
 ```
 
-`age-init` is create-only. `age-rekey` verifies the new identity before
-publication. Both require real terminals and exact target confirmation.
+- Key files must be private files under `~/.secrets/.age-keys/`.
+- Every command that uses a value needs `--age-identity FILE`.
+- `list` shows age stores only with `--backend age`.
+- `show`, `diff` and the MCP server read key names without the identity. That
+  list of names is not authenticated.
 
-Key files must be private under `HOME/.secrets/.age-keys/`. Value-consuming
-commands require an explicit `--age-identity FILE`. Names-only interfaces need
-no identity, but their outer metadata is unauthenticated.
-
-Default discovery does not include age stores, so use `list --backend age`.
-The Bash CLI does not support them. Windows age filesystem operations are
-unsupported. See [age setup, migration, recovery and limits](age.md).
-
-## 1Password stores (inactive)
-
-`onepassword:` stores are switched off in every release, and no environment
-variable enables them. `secret import --from op:ID` copies an item instead. See
-[why, and what is planned](onepassword.md).
+See [age stores](age.md) for key setup, rekeying, recovery and limits.
