@@ -15,7 +15,25 @@ import (
 const (
 	MaxMCPInputBytes  = 64 << 10
 	MaxMCPOutputBytes = 4 << 20
-	mcpVersion        = "2025-06-18"
+	mcpVersion        = "2025-11-25"
+)
+
+// Every client loads these texts into the model's context: keep them short. They
+// are fixed, so no response can repeat an argument, a store error or stderr.
+const (
+	mcpInstructions = "Secret lists the key names and labels in stores the user approved. " +
+		"Values are never available here; never ask for one in chat. " +
+		"To use a key, run `secret run -f STORE --key KEY -- CMD`; CMD finds it in its environment. " +
+		"STORE is a reference exactly as a tool returned it, such as `file:/abs/path/team.secret`, quoted for the shell. " +
+		"For a labeled record add `--label NAME=VALUE`. " +
+		"When a key is missing, ask the user to run `secret stash STORE KEY` in their own terminal."
+
+	mcpNotAllowed = "This server may not read that reference. Call list and copy a reference from its result exactly; only the user can add a store."
+	mcpSelectors  = `Selectors must map label names to values, for example {"env":"prod"}. Call show without selectors to see the labels in use.`
+	mcpAmbiguous  = "The selectors match several records of one key equally well. Call show without selectors to see their labels, then add one that tells them apart."
+	mcpTooLarge   = "The result is too large. Call show for one store, with selectors to narrow it."
+	mcpNoneRead   = "No approved store can be read. Ask the user to run `secret doctor REFERENCE` in their own terminal for each store this server was given."
+	mcpUnreadable = " cannot be read. Ask the user to run `secret doctor REFERENCE` in their own terminal, with the reference you passed."
 )
 
 var (
@@ -33,6 +51,8 @@ type MCPConfig struct {
 	Enabled   bool
 	Stores    []string
 	Directory string
+	// Version is the release reported in serverInfo; empty means a dev build.
+	Version string
 }
 
 // MCPServer holds an owned, immutable allowlist. Each Serve invocation has its own
@@ -41,6 +61,7 @@ type MCPServer struct {
 	references []string
 	allowed    map[string]bool
 	directory  string
+	version    string
 	read       func(string, string) (store.Metadata, error)
 }
 
@@ -82,6 +103,24 @@ type mcpTool struct {
 	} `json:"annotations"`
 }
 
+// mcpContent is a tools/call result. IsError marks a failure the model can correct.
+type mcpContent struct {
+	Content []mcpText `json:"content"`
+	IsError bool      `json:"isError,omitempty"`
+}
+
+type mcpText struct {
+	Type string `json:"type"`
+	Text string `json:"text"`
+}
+
+// mcpInventory adds the unreadable references for MCP only. The CLI's list and
+// show JSON is Inventory and stays unchanged.
+type mcpInventory struct {
+	Inventory
+	Unavailable []string `json:"unavailable"`
+}
+
 type mcpArguments struct {
 	Reference      string          `json:"reference,omitempty"`
 	Selectors      store.Selectors `json:"selectors,omitempty"`
@@ -101,7 +140,10 @@ func NewMCPServer(config MCPConfig) (*MCPServer, error) {
 	if len(config.Stores) == 0 || len(config.Stores) > 64 {
 		return nil, ErrMCPConfig
 	}
-	server := &MCPServer{references: make([]string, 0, len(config.Stores)), allowed: make(map[string]bool), directory: config.Directory, read: ReadMetadata}
+	server := &MCPServer{references: make([]string, 0, len(config.Stores)), allowed: make(map[string]bool), directory: config.Directory, version: config.Version, read: ReadMetadata}
+	if server.version == "" {
+		server.version = "dev"
+	}
 	for _, reference := range config.Stores {
 		if !explicitMetadataReference(reference) || server.allowed[reference] {
 			return nil, ErrMCPConfig
@@ -118,8 +160,9 @@ func NewMCPServer(config MCPConfig) (*MCPServer, error) {
 // Serve implements newline-delimited MCP JSON-RPC over caller-owned stdio. Frames
 // are bounded to 64 KiB (excluding LF); responses to 4 MiB. Batches and duplicate
 // JSON keys are rejected. IDs are nonnegative safe JSON integers or short ASCII
-// opaque strings, never arbitrary request text. Error messages never echo input,
-// parser diagnostics, store errors, argv or provider stderr. EOF ends the session;
+// opaque strings, never arbitrary request text. Failures a model can correct are
+// tool results with isError; the rest are protocol errors. Neither ever echoes
+// input, parser diagnostics, store errors, argv or stderr. EOF ends the session;
 // the caller owns transport cancellation and must close a blocked input to stop it.
 func (server *MCPServer) Serve(input io.Reader, output io.Writer) error {
 	if server == nil || len(server.allowed) == 0 {
@@ -178,7 +221,8 @@ func (server *MCPServer) Serve(input io.Reader, output io.Writer) error {
 			} else {
 				initialized = true
 				version := mcpVersion
-				if params.ProtocolVersion == "2024-11-05" || params.ProtocolVersion == "2025-03-26" {
+				switch params.ProtocolVersion {
+				case "2024-11-05", "2025-03-26", "2025-06-18":
 					version = params.ProtocolVersion
 				}
 				response.Result = struct {
@@ -190,10 +234,11 @@ func (server *MCPServer) Serve(input io.Reader, output io.Writer) error {
 						Name    string `json:"name"`
 						Version string `json:"version"`
 					} `json:"serverInfo"`
-				}{ProtocolVersion: version, ServerInfo: struct {
+					Instructions string `json:"instructions"`
+				}{ProtocolVersion: version, Instructions: mcpInstructions, ServerInfo: struct {
 					Name    string `json:"name"`
 					Version string `json:"version"`
-				}{"secret-metadata", "1"}}
+				}{"secret-metadata", server.version}}
 			}
 		case "ping":
 			if !emptyMCPParams(request.Params) {
@@ -257,29 +302,41 @@ func (server *MCPServer) call(request mcpRequest) mcpResponse {
 	var params struct {
 		Name      string          `json:"name"`
 		Arguments json.RawMessage `json:"arguments,omitempty"`
+		// The tasks capability is not declared, so the specification requires
+		// task metadata to be ignored and the call processed normally.
+		Task map[string]json.RawMessage `json:"task,omitempty"`
 	}
 	if decodeMCPParams(request.Params, &params) != nil {
 		return mcpFailure(request.ID, -32602, "Invalid metadata tool parameters")
 	}
 	// Reject unsupported capabilities before parsing arguments or reading any store.
-	if params.Name != "list" && params.Name != "show" && params.Name != "diff" && params.Name != "health" {
+	usage := mcpUsage(params.Name)
+	if usage == "" {
 		return mcpFailure(request.ID, -32602, "Metadata tool is not available")
 	}
 	if len(params.Arguments) == 0 {
 		params.Arguments = json.RawMessage("{}")
 	}
-	var arguments mcpArguments
-	if decodeNamesJSON(params.Arguments, &arguments) != nil || validateMetadataSelectors(arguments.Selectors) != nil || validateMetadataSelectors(arguments.LeftSelectors) != nil || validateMetadataSelectors(arguments.RightSelectors) != nil {
+	var fields map[string]json.RawMessage
+	if decodeNamesJSON(params.Arguments, &fields) != nil {
 		return mcpFailure(request.ID, -32602, "Invalid metadata tool parameters")
 	}
-	// Check exact fields too: ignored fields must not accidentally imply scoping.
-	var fields map[string]json.RawMessage
-	_ = json.Unmarshal(params.Arguments, &fields)
+	// Check exact fields first: ignored fields must not accidentally imply scoping.
 	for field := range fields {
 		allowed := (params.Name == "show" && (field == "reference" || field == "selectors")) || (params.Name == "diff" && (field == "left" || field == "right" || field == "left_selectors" || field == "right_selectors"))
 		if !allowed {
-			return mcpFailure(request.ID, -32602, "Invalid metadata tool parameters")
+			return mcpToolError(request.ID, usage)
 		}
+	}
+	for _, field := range []string{"selectors", "left_selectors", "right_selectors"} {
+		var selectors store.Selectors
+		if raw, ok := fields[field]; ok && (json.Unmarshal(raw, &selectors) != nil || validateMetadataSelectors(selectors) != nil) {
+			return mcpToolError(request.ID, mcpSelectors)
+		}
+	}
+	var arguments mcpArguments
+	if decodeNamesJSON(params.Arguments, &arguments) != nil {
+		return mcpToolError(request.ID, usage)
 	}
 	var result any
 	var err error
@@ -287,41 +344,66 @@ func (server *MCPServer) call(request mcpRequest) mcpResponse {
 	case "health":
 		result = MCPHealth{Version: store.MetadataVersion, Status: "ready", Stores: len(server.references)}
 	case "list":
-		result, err = server.inventory(server.references, nil)
+		inventory := server.list()
+		if len(inventory.Stores) == 0 {
+			return mcpToolError(request.ID, mcpNoneRead)
+		}
+		result = inventory
 	case "show":
+		if arguments.Reference == "" {
+			return mcpToolError(request.ID, usage)
+		}
 		if !server.allowed[arguments.Reference] {
-			return mcpFailure(request.ID, -32602, "Store is not allowlisted")
+			return mcpToolError(request.ID, mcpNotAllowed)
 		}
 		result, err = server.inventory([]string{arguments.Reference}, arguments.Selectors)
+		if errors.Is(err, ErrMetadataRead) {
+			return mcpToolError(request.ID, "The store"+mcpUnreadable)
+		}
 	case "diff":
+		if arguments.Left == "" || arguments.Right == "" {
+			return mcpToolError(request.ID, usage)
+		}
 		if !server.allowed[arguments.Left] || !server.allowed[arguments.Right] {
-			return mcpFailure(request.ID, -32602, "Store is not allowlisted")
+			return mcpToolError(request.ID, mcpNotAllowed)
 		}
-		var left, right store.Metadata
-		left, err = server.metadata(arguments.Left)
-		if err == nil {
-			right, err = server.metadata(arguments.Right)
+		left, readErr := server.metadata(arguments.Left)
+		if readErr != nil {
+			return mcpToolError(request.ID, "The left store"+mcpUnreadable)
 		}
-		if err == nil {
-			result, err = DiffMetadata(left, right, arguments.LeftSelectors, arguments.RightSelectors)
+		right, readErr := server.metadata(arguments.Right)
+		if readErr != nil {
+			return mcpToolError(request.ID, "The right store"+mcpUnreadable)
 		}
+		result, err = DiffMetadata(left, right, arguments.LeftSelectors, arguments.RightSelectors)
+	}
+	if errors.Is(err, ErrMetadataAmbiguous) {
+		return mcpToolError(request.ID, mcpAmbiguous)
 	}
 	if err != nil {
 		return mcpFailure(request.ID, -32603, "Store metadata is unavailable")
 	}
 	data, err := json.Marshal(result)
-	if err != nil || len(data) > MaxMCPOutputBytes/2 {
-		return mcpFailure(request.ID, -32603, "Metadata response exceeds limit")
+	if err != nil {
+		return mcpFailure(request.ID, -32603, "Store metadata is unavailable")
 	}
-	return mcpResponse{JSONRPC: "2.0", ID: request.ID, Result: struct {
-		Content []struct {
-			Type string `json:"type"`
-			Text string `json:"text"`
-		} `json:"content"`
-	}{Content: []struct {
-		Type string `json:"type"`
-		Text string `json:"text"`
-	}{{"text", string(data)}}}}
+	if len(data) > MaxMCPOutputBytes/2 {
+		return mcpToolError(request.ID, mcpTooLarge)
+	}
+	return mcpResponse{JSONRPC: "2.0", ID: request.ID, Result: mcpContent{Content: []mcpText{{"text", string(data)}}}}
+}
+
+// mcpUsage names a tool's valid arguments, or is empty for an unknown tool.
+func mcpUsage(tool string) string {
+	switch tool {
+	case "list", "health":
+		return "This tool takes no arguments. Call it again with {}."
+	case "show":
+		return "show needs reference (string) and accepts selectors (object), nothing else. Call list to find a reference."
+	case "diff":
+		return "diff needs left and right (strings) and accepts left_selectors and right_selectors (objects), nothing else. Call list to find references."
+	}
+	return ""
 }
 
 func (server *MCPServer) metadata(reference string) (store.Metadata, error) {
@@ -347,13 +429,33 @@ func (server *MCPServer) inventory(references []string, selectors store.Selector
 	return BuildInventory(metadata, selectors)
 }
 
+// list keeps configuration order. One unreadable store never hides the others.
+func (server *MCPServer) list() mcpInventory {
+	result := mcpInventory{Inventory: Inventory{Version: store.MetadataVersion, Stores: make([]InventoryStore, 0, len(server.references))}, Unavailable: make([]string, 0)}
+	for _, reference := range server.references {
+		item, err := server.inventory([]string{reference}, nil)
+		if err != nil {
+			result.Unavailable = append(result.Unavailable, reference)
+			continue
+		}
+		result.Stores = append(result.Stores, item.Stores...)
+	}
+	return result
+}
+
 func metadataTools() []mcpTool {
-	labels := `{"type":"object","additionalProperties":{"type":"string"}}`
+	text := func(description string) string {
+		return `{"type":"string","description":"` + description + `"}`
+	}
+	labels := func(description string) string {
+		return `{"type":"object","additionalProperties":{"type":"string"},"description":"` + description + `"}`
+	}
+	none := `{"type":"object","properties":{},"additionalProperties":false}`
 	specs := []struct{ name, description, schema string }{
-		{"list", "List names and labels in explicitly allowlisted stores", `{"type":"object","properties":{},"additionalProperties":false}`},
-		{"show", "Show names-only metadata for one allowlisted store", `{"type":"object","properties":{"reference":{"type":"string"},"selectors":` + labels + `},"required":["reference"],"additionalProperties":false}`},
-		{"diff", "Compare selected names, labels, presence and backend only", `{"type":"object","properties":{"left":{"type":"string"},"right":{"type":"string"},"left_selectors":` + labels + `,"right_selectors":` + labels + `},"required":["left","right"],"additionalProperties":false}`},
-		{"health", "Report configured metadata service readiness, not host protection", `{"type":"object","properties":{},"additionalProperties":false}`},
+		{"list", "Call this first to find which approved store holds a key. Returns stores, each with its reference, backend and records (key, labels, present), and unavailable: references that could not be read. Never returns values.", none},
+		{"show", "Use this to look at one store, or to check which keys exist for given labels. Returns stores as list does, with one entry. With selectors each key appears once, and present is false if no record matches.", `{"type":"object","properties":{"reference":` + text("Reference exactly as list returned it, for example file:/abs/path/team.secret or keychain:team") + `,"selectors":` + labels(`Labels to select, for example {\"env\":\"prod\"}. Omit to see every record.`) + `},"required":["reference"],"additionalProperties":false}`},
+		{"diff", "Use this to find keys missing from one of two stores, or from one of two label sets in the same store. Returns records: each key with present and labels for left and right. It cannot tell whether values differ.", `{"type":"object","properties":{"left":` + text("First reference, as list returned it, for example file:/abs/path/team.secret") + `,"right":` + text("Second reference, for example keychain:team; may equal left") + `,"left_selectors":` + labels(`Labels for left, for example {\"env\":\"dev\"}. If omitted, only unlabeled records count.`) + `,"right_selectors":` + labels(`Labels for right, for example {\"env\":\"prod\"}. If omitted, only unlabeled records count.`) + `},"required":["left","right"],"additionalProperties":false}`},
+		{"health", "Check that the server runs. Returns status and the number of approved stores without opening them; call list to see which can be read.", none},
 	}
 	tools := make([]mcpTool, 0, len(specs))
 	for _, spec := range specs {
@@ -362,6 +464,10 @@ func metadataTools() []mcpTool {
 		tools = append(tools, tool)
 	}
 	return tools
+}
+
+func mcpToolError(id json.RawMessage, text string) mcpResponse {
+	return mcpResponse{JSONRPC: "2.0", ID: id, Result: mcpContent{Content: []mcpText{{"text", text}}, IsError: true}}
 }
 
 func mcpFailure(id json.RawMessage, code int, message string) mcpResponse {

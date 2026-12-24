@@ -330,7 +330,7 @@ try {
         Assert-True ([int64]$replies[$index].id -eq ($index + 1) -and
             $null -eq $replies[$index].PSObject.Properties['error']) 'successful JSON-RPC reply for each request id'
     }
-    Assert-True ($replies[0].result.serverInfo.version -ceq '1') 'metadata protocol version is not release version'
+    Assert-True ($replies[0].result.serverInfo.version -ceq $version) 'MCP server reports the release version'
     $names = @($replies[1].result.tools | ForEach-Object { $_.name } | Sort-Object)
     Assert-True (($names -join ',') -ceq 'diff,health,list,show') 'exact read-only tool inventory'
     foreach ($tool in $replies[1].result.tools) { Assert-True $tool.annotations.readOnlyHint 'read-only tool hint' }

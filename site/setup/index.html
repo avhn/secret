@@ -146,7 +146,7 @@ args = ["mcp", "--store", "file:/path/to/STORE.secret"]</code></pre>
 <section aria-labelledby="registry"><h2 id="registry">MCP Registry</h2>
 <p>The MCP Registry name is <code>io.github.avhn/secret</code>. Registry discovery is separate from Desktop installation and from your client registration; the store reference is always yours to choose.</p></section>
 <section aria-labelledby="verify"><h2 id="verify">Verify and understand the limits</h2>
-<p>Run the installed binary's <code>version</code> command with its absolute path. Expected release output is <code>secret 0.7.0 (go)</code>. The MCP initialize response identifies <code>secret-metadata</code> version <code>1</code> instead.</p>
+<p>Run the installed binary's <code>version</code> command with its absolute path. Expected release output is <code>secret 0.7.0 (go)</code>. The MCP initialize response names <code>secret-metadata</code> with the same version.</p>
 <p>After reconnecting, confirm the four tools <code>list</code>, <code>show</code>, <code>diff</code> and <code>health</code>, and call <code>health</code> first. Health reports metadata schema version, configured readiness and store count. It does not prove provider availability, value validity, successful store reads or hook protection.</p>
 <p>Names-only is not metadata-private: keys, labels, presence, backend, references, paths and provider account IDs may reach the client, its model and its logs.</p></section>
 <section aria-labelledby="launchers"><h2 id="launchers">Use Secret to launch other MCP servers</h2>

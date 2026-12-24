@@ -420,7 +420,7 @@ func (c command) mcp(args []string) int {
 			return c.failure(usageError("mcp", "--store must be "+referenceForms))
 		}
 	}
-	server, err := feature.NewMCPServer(feature.MCPConfig{Enabled: true, Stores: options["--store"], Directory: c.dir})
+	server, err := feature.NewMCPServer(feature.MCPConfig{Enabled: true, Stores: options["--store"], Directory: c.dir, Version: Version})
 	if errors.Is(err, feature.ErrMCPConfig) {
 		return c.failure(usageError("mcp", "--store allows at most 64 different references, and keystores need an absolute SECRETS_DIR"))
 	}

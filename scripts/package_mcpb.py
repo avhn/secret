@@ -483,11 +483,11 @@ def smoke(binary, version):
         replies = [load_json(line) for line in result.stdout.splitlines()]
         if ([reply.get("id") for reply in replies] != [1, 2, 3, 4, 5, 6]
                 or any(reply.get("jsonrpc") != "2.0" for reply in replies)
-                or any("error" in reply for reply in replies[:4])
-                or any("error" not in reply for reply in replies[4:])):
+                or any("error" in reply for reply in replies[:5]) or "error" not in replies[5]
+                or [reply["result"].get("isError", False) for reply in replies[2:5]] != [False, False, True]):
             raise ValueError("unexpected MCP smoke responses or allowlist behavior")
         initialized = replies[0]["result"]
-        if (initialized["serverInfo"] != {"name": "secret-metadata", "version": "1"}
+        if (initialized["serverInfo"] != {"name": "secret-metadata", "version": version}
                 or initialized["protocolVersion"] != "2025-06-18"
                 or initialized["capabilities"] != {"tools": {}}):
             raise ValueError("MCP initialize contract differs")
@@ -509,7 +509,7 @@ def smoke(binary, version):
             # Commas are literal file-name characters, never a second reference.
             if args and "," in args[-1]:
                 responses = [load_json(line) for line in failure.stdout.splitlines()]
-                if failure.returncode != 0 or "error" not in responses[3]:
+                if failure.returncode != 0 or responses[3]["result"].get("isError") is not True:
                     raise ValueError("MCP unexpectedly split a literal store reference")
             elif failure.returncode == 0 or failure.stdout:
                 raise ValueError("MCP accepted a missing or malformed store setting")

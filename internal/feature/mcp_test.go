@@ -20,7 +20,7 @@ const mcpTestInitialize = `{"jsonrpc":"2.0","id":0,"method":"initialize","params
 
 func mcpTestServer(t *testing.T) *MCPServer {
 	t.Helper()
-	server, err := NewMCPServer(MCPConfig{Enabled: true, Stores: []string{"libsecret:synthetic"}, Directory: testutil.TempDir(t)})
+	server, err := NewMCPServer(MCPConfig{Enabled: true, Stores: []string{"libsecret:synthetic"}, Directory: testutil.TempDir(t), Version: "1.2.3"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,6 +45,20 @@ func mcpTestCall(id int, name string, arguments any) string {
 		Arguments any    `json:"arguments"`
 	}{name, arguments}})
 	return string(data) + "\n"
+}
+
+// mcpTestText returns the single text item of a tool result and its isError flag.
+func mcpTestText(t *testing.T, response mcpResponse) (string, bool) {
+	t.Helper()
+	data, err := json.Marshal(response.Result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var result mcpContent
+	if response.Error != nil || json.Unmarshal(data, &result) != nil || len(result.Content) != 1 || result.Content[0].Type != "text" {
+		t.Fatalf("not a tool result: %+v", response.Error)
+	}
+	return result.Content[0].Text, result.IsError
 }
 
 func mcpTestServe(t *testing.T, server *MCPServer, input string) ([]mcpResponse, []byte, error) {
@@ -166,9 +180,16 @@ func TestMCPAllowlistAndForbiddenMethods(t *testing.T) {
 	if err != nil || calls != 0 {
 		t.Fatalf("forbidden method or reference read metadata: %v, %d calls", err, calls)
 	}
-	for _, response := range responses[1:] {
-		if response.Error == nil {
-			t.Fatal("unsupported metadata request succeeded")
+	// Forbidden methods and tools are protocol errors; bad calls of a real tool
+	// are tool errors.
+	const protocolErrors = 1 + 2*13
+	for index, response := range responses[1:] {
+		if index+1 < protocolErrors {
+			if response.Error == nil {
+				t.Fatal("unsupported metadata request succeeded")
+			}
+		} else if _, failed := mcpTestText(t, response); !failed {
+			t.Fatal("invalid metadata call succeeded")
 		}
 	}
 	for _, sentinel := range []string{"synthetic-secret-sentinel", "synthetic-child-argv-sentinel", "synthetic-provider-stderr-sentinel", "outside.secret"} {
@@ -178,7 +199,7 @@ func TestMCPAllowlistAndForbiddenMethods(t *testing.T) {
 	}
 	// Provider failures become fixed errors, not provider stderr.
 	responses, output, err = mcpTestServe(t, server, mcpTestInitialize+mcpTestCall(1, "show", map[string]any{"reference": "libsecret:synthetic"}))
-	if err != nil || calls != 1 || responses[1].Error == nil || bytes.Contains(output, []byte("synthetic-provider-stderr-sentinel")) {
+	if _, failed := mcpTestText(t, responses[1]); err != nil || calls != 1 || !failed || bytes.Contains(output, []byte("synthetic-provider-stderr-sentinel")) {
 		t.Fatal("provider diagnostic escaped")
 	}
 }
@@ -210,7 +231,7 @@ func TestMCPConfigurationAndOwnership(t *testing.T) {
 		return metadata, nil
 	}
 	responses, _, err := mcpTestServe(t, server, mcpTestInitialize+mcpTestCall(1, "show", map[string]any{"reference": "libsecret:synthetic"}))
-	if err != nil || responses[1].Error == nil {
+	if _, failed := mcpTestText(t, responses[1]); err != nil || !failed {
 		t.Fatal("accepted metadata for a different reference")
 	}
 }
@@ -349,6 +370,11 @@ func TestCompletionAndMCPNeverFetchProviderValues(t *testing.T) {
 				t.Fatal("provider metadata method failed")
 			}
 		}
+		for _, response := range responses[1:] {
+			if _, failed := mcpTestText(t, response); failed {
+				t.Fatal("provider metadata tool failed")
+			}
+		}
 		if bytes.Contains(output, []byte("synthetic-provider-stderr-sentinel")) {
 			t.Fatal("provider stderr in MCP")
 		}
@@ -383,6 +409,19 @@ func FuzzMCPProtocol(f *testing.F) {
 	for _, params := range []string{`{"_meta":{"progressToken":1}}`, `{"_meta":null}`, `{"_meta":{},"_meta":{}}`, `{"name":"list","arguments":{},"_meta":{"progressToken":"a"}}`} {
 		f.Add([]byte(mcpTestInitialize + `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":` + params + "}\n" + `{"jsonrpc":"2.0","id":2,"method":"tools/list","params":` + params + "}\n"))
 	}
+	for _, params := range []string{
+		`{"name":"show","arguments":{}}`,
+		`{"name":"show","arguments":{"reference":"libsecret:outside"}}`,
+		`{"name":"show","arguments":{"reference":["libsecret:synthetic"]}}`,
+		`{"name":"show","arguments":{"reference":"libsecret:synthetic","selectors":{"env":"prod"}}}`,
+		`{"name":"show","arguments":{"reference":"libsecret:synthetic","selectors":{"bad-name":1}}}`,
+		`{"name":"diff","arguments":{"left":"libsecret:synthetic","right":"libsecret:synthetic","left_selectors":{"env":"dev"},"right_selectors":null}}`,
+		`{"name":"list","arguments":{"reference":"libsecret:synthetic"},"task":{"ttl":1}}`,
+		`{"name":"health","arguments":[],"task":1}`,
+	} {
+		f.Add([]byte(mcpTestInitialize + `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":` + params + "}\n"))
+	}
+	f.Add([]byte(`{"jsonrpc":"2.0","id":"probe","method":"server/discover","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}` + "\n" + mcpTestInitialize))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		if len(data) > MaxMCPInputBytes+1 {
 			t.Skip()
@@ -477,7 +516,258 @@ func TestMCPClientMeta(t *testing.T) {
 		t.Error("oversized _meta accepted")
 	}
 	responses, _, err := mcpTestServe(t, mcpTestServer(t), mcpTestInitialize+mcpTestCall(1, "list", map[string]any{"_meta": map[string]any{}}))
-	if err != nil || responses[1].Error == nil {
+	if _, failed := mcpTestText(t, responses[1]); err != nil || !failed {
 		t.Error("_meta accepted as a tool argument")
+	}
+}
+
+func TestMCPInitializeResult(t *testing.T) {
+	for _, tt := range []struct{ requested, want string }{
+		{"2024-11-05", "2024-11-05"},
+		{"2025-03-26", "2025-03-26"},
+		{"2025-06-18", "2025-06-18"},
+		{"2025-11-25", "2025-11-25"},
+		{"2026-07-28", "2025-11-25"},
+		{"synthetic-version-sentinel", "2025-11-25"},
+	} {
+		for _, release := range []struct{ configured, want string }{{"1.2.3", "1.2.3"}, {"", "dev"}} {
+			server, err := NewMCPServer(MCPConfig{Enabled: true, Stores: []string{"libsecret:synthetic"}, Directory: testutil.TempDir(t), Version: release.configured})
+			if err != nil {
+				t.Fatal(err)
+			}
+			input := `{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"` + tt.requested + `","capabilities":{},"clientInfo":{"name":"c","version":"1"}}}` + "\n"
+			_, output, err := mcpTestServe(t, server, input)
+			var response struct {
+				Result struct {
+					ProtocolVersion string
+					ServerInfo      struct{ Name, Version string }
+					Instructions    string
+				}
+			}
+			if err != nil || json.Unmarshal(output, &response) != nil {
+				t.Fatalf("initialize: %v", err)
+			}
+			got := response.Result
+			if got.ProtocolVersion != tt.want || got.ServerInfo.Name != "secret-metadata" || got.ServerInfo.Version != release.want || got.Instructions != mcpInstructions {
+				t.Errorf("%s: unexpected initialize result %+v", tt.requested, got)
+			}
+			if bytes.Contains(output, []byte("sentinel")) {
+				t.Error("initialize echoed the requested version")
+			}
+		}
+	}
+}
+
+// Clients load these texts into the model's context, so their size is a contract.
+func TestMCPContextBudget(t *testing.T) {
+	if words := len(strings.Fields(mcpInstructions)); words > 90 {
+		t.Errorf("instructions have %d words, want at most 90", words)
+	}
+	for _, want := range []string{"secret run -f STORE --key KEY -- CMD", "secret stash STORE KEY", "file:/abs/path/", "never ask for one in chat"} {
+		if !strings.Contains(mcpInstructions, want) {
+			t.Errorf("instructions lack %q", want)
+		}
+	}
+	data, err := json.Marshal(struct {
+		Tools []mcpTool `json:"tools"`
+	}{metadataTools()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("tools/list result: %d bytes", len(data))
+	if len(data) > 2500 {
+		t.Errorf("tools/list result has %d bytes, want at most 2500", len(data))
+	}
+	for _, tool := range metadataTools() {
+		var schema struct {
+			Properties map[string]struct{ Description string }
+		}
+		if json.Unmarshal(tool.InputSchema, &schema) != nil || tool.Description == "" {
+			t.Fatalf("%s: invalid schema or no description", tool.Name)
+		}
+		for name, property := range schema.Properties {
+			if !strings.Contains(property.Description, "for example") {
+				t.Errorf("%s.%s has no example", tool.Name, name)
+			}
+		}
+	}
+}
+
+func TestMCPToolErrors(t *testing.T) {
+	const ok, tied, broken = "libsecret:ok", "libsecret:tied", "libsecret:broken"
+	const sentinel = "synthetic-sentinel"
+	list, show, diff := mcpUsage("list"), mcpUsage("show"), mcpUsage("diff")
+	for _, tt := range []struct {
+		name, tool, arguments string
+		want                  string // the isError text; empty for success
+		code                  int    // the protocol error code, if any
+		reads                 int
+	}{
+		{"list", "list", `{}`, "", 0, 3},
+		{"list with argument", "list", `{"synthetic-sentinel":1}`, list, 0, 0},
+		{"health with argument", "health", `{"reference":"libsecret:ok"}`, list, 0, 0},
+		{"show", "show", `{"reference":"libsecret:ok","selectors":{"env":"prod"}}`, "", 0, 1},
+		{"show null selectors", "show", `{"reference":"libsecret:ok","selectors":null}`, "", 0, 1},
+		{"show missing reference", "show", `{}`, show, 0, 0},
+		{"show null reference", "show", `{"reference":null}`, show, 0, 0},
+		{"show reference type", "show", `{"reference":["synthetic-sentinel"]}`, show, 0, 0},
+		{"show unknown argument", "show", `{"reference":"libsecret:ok","synthetic-sentinel":"synthetic-sentinel"}`, show, 0, 0},
+		{"show other case", "show", `{"Reference":"libsecret:ok"}`, show, 0, 0},
+		{"show selector type", "show", `{"reference":"libsecret:ok","selectors":"synthetic-sentinel"}`, mcpSelectors, 0, 0},
+		{"show selector value type", "show", `{"reference":"libsecret:ok","selectors":{"env":7}}`, mcpSelectors, 0, 0},
+		{"show selector name", "show", `{"reference":"libsecret:ok","selectors":{"synthetic-sentinel":"prod"}}`, mcpSelectors, 0, 0},
+		{"show not allowed", "show", `{"reference":"libsecret:synthetic-sentinel"}`, mcpNotAllowed, 0, 0},
+		{"show unreadable", "show", `{"reference":"libsecret:broken"}`, "The store" + mcpUnreadable, 0, 1},
+		{"show ambiguous", "show", `{"reference":"libsecret:tied","selectors":{"env":"prod","region":"eu"}}`, mcpAmbiguous, 0, 1},
+		{"diff", "diff", `{"left":"libsecret:ok","right":"libsecret:tied"}`, "", 0, 2},
+		{"diff missing right", "diff", `{"left":"libsecret:ok"}`, diff, 0, 0},
+		{"diff unknown argument", "diff", `{"left":"libsecret:ok","right":"libsecret:ok","selectors":{"env":"synthetic-sentinel"}}`, diff, 0, 0},
+		{"diff selectors", "diff", `{"left":"libsecret:ok","right":"libsecret:ok","right_selectors":{"env":"synthetic sentinel"}}`, mcpSelectors, 0, 0},
+		{"diff right not allowed", "diff", `{"left":"libsecret:ok","right":"libsecret:synthetic-sentinel"}`, mcpNotAllowed, 0, 0},
+		{"diff left unreadable", "diff", `{"left":"libsecret:broken","right":"libsecret:ok"}`, "The left store" + mcpUnreadable, 0, 1},
+		{"diff right unreadable", "diff", `{"left":"libsecret:ok","right":"libsecret:broken"}`, "The right store" + mcpUnreadable, 0, 2},
+		{"diff ambiguous", "diff", `{"left":"libsecret:ok","right":"libsecret:tied","right_selectors":{"env":"prod","region":"eu"}}`, mcpAmbiguous, 0, 2},
+		{"unknown tool", "synthetic-sentinel", `{}`, "", -32602, 0},
+		{"arguments array", "show", `["synthetic-sentinel"]`, "", -32602, 0},
+		{"arguments null", "list", `null`, "", -32602, 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			server, err := NewMCPServer(MCPConfig{Enabled: true, Stores: []string{ok, tied, broken}, Directory: testutil.TempDir(t)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			reads := 0
+			server.read = func(reference, _ string) (store.Metadata, error) {
+				reads++
+				if reference == broken {
+					return store.Metadata{}, errors.New(sentinel)
+				}
+				records := []store.MetadataRecord{{Key: "TOKEN", Labels: map[string]string{"env": "prod"}, Account: strings.Repeat("0", 32)}}
+				if reference == tied {
+					records = append(records, store.MetadataRecord{Key: "TOKEN", Labels: map[string]string{"region": "eu"}, Account: strings.Repeat("1", 32)})
+				}
+				return store.Metadata{Version: 1, Reference: reference, Backend: "libsecret", Records: records}, nil
+			}
+			input := mcpTestInitialize + `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"` + tt.tool + `","arguments":` + tt.arguments + "}}\n"
+			responses, output, err := mcpTestServe(t, server, input)
+			if err != nil || len(responses) != 2 {
+				t.Fatalf("session: %v, %d responses", err, len(responses))
+			}
+			if reads != tt.reads {
+				t.Errorf("%d metadata reads, want %d", reads, tt.reads)
+			}
+			if bytes.Contains(output, []byte("sentinel")) {
+				t.Errorf("response echoed input or a store error: %s", output)
+			}
+			if tt.code != 0 {
+				if responses[1].Error == nil || responses[1].Error.Code != tt.code {
+					t.Fatalf("got %+v, want protocol error %d", responses[1].Error, tt.code)
+				}
+				return
+			}
+			text, failed := mcpTestText(t, responses[1])
+			if failed != (tt.want != "") || failed && text != tt.want {
+				t.Errorf("isError = %t, text %q, want %q", failed, text, tt.want)
+			}
+		})
+	}
+}
+
+func TestMCPListPartial(t *testing.T) {
+	const first, second = "libsecret:first", "libsecret:second"
+	for _, tt := range []struct {
+		name        string
+		broken      map[string]bool
+		stores      []string
+		unavailable []string
+	}{
+		{"all readable", nil, []string{first, second}, []string{}},
+		{"one unreadable", map[string]bool{first: true}, []string{second}, []string{first}},
+		{"none readable", map[string]bool{first: true, second: true}, nil, nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			server, err := NewMCPServer(MCPConfig{Enabled: true, Stores: []string{first, second}, Directory: testutil.TempDir(t)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			server.read = func(reference, _ string) (store.Metadata, error) {
+				if tt.broken[reference] {
+					return store.Metadata{}, errors.New("synthetic-sentinel")
+				}
+				return store.Metadata{Version: 1, Reference: reference, Backend: "libsecret", Records: []store.MetadataRecord{}}, nil
+			}
+			responses, output, err := mcpTestServe(t, server, mcpTestInitialize+mcpTestCall(1, "list", map[string]any{}))
+			if err != nil || bytes.Contains(output, []byte("sentinel")) {
+				t.Fatalf("list: %v", err)
+			}
+			text, failed := mcpTestText(t, responses[1])
+			if tt.stores == nil {
+				if !failed || text != mcpNoneRead {
+					t.Fatalf("isError = %t, text %q", failed, text)
+				}
+				return
+			}
+			var got mcpInventory
+			if failed || json.Unmarshal([]byte(text), &got) != nil || got.Version != store.MetadataVersion {
+				t.Fatalf("invalid list result %q", text)
+			}
+			var stores []string
+			for _, item := range got.Stores {
+				stores = append(stores, item.Reference)
+			}
+			if !reflect.DeepEqual(stores, tt.stores) || !reflect.DeepEqual(got.Unavailable, tt.unavailable) {
+				t.Errorf("stores %v, unavailable %v", stores, got.Unavailable)
+			}
+		})
+	}
+	// The CLI document shares Inventory and must not gain the MCP field.
+	data, err := json.Marshal(Inventory{Version: 1, Stores: []InventoryStore{}})
+	if err != nil || string(data) != `{"version":1,"stores":[]}` {
+		t.Errorf("CLI inventory JSON changed: %s", data)
+	}
+}
+
+func TestMCPResultTooLarge(t *testing.T) {
+	server := mcpTestServer(t)
+	server.read = func(reference, _ string) (store.Metadata, error) {
+		record := store.MetadataRecord{Key: strings.Repeat("K", 1024), Account: strings.Repeat("0", 32)}
+		records := make([]store.MetadataRecord, MaxMCPOutputBytes/2/1024)
+		for index := range records {
+			records[index] = record
+		}
+		return store.Metadata{Version: 1, Reference: reference, Backend: "libsecret", Records: records}, nil
+	}
+	responses, _, err := mcpTestServe(t, server, mcpTestInitialize+mcpTestCall(1, "list", map[string]any{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text, failed := mcpTestText(t, responses[1]); !failed || text != mcpTooLarge {
+		t.Error("oversized result is not a tool error")
+	}
+}
+
+// Specification 2025-11-25 requires a server without the tasks capability to
+// ignore task metadata, and clients of later revisions probe before initialize.
+func TestMCPNewerClients(t *testing.T) {
+	for _, tt := range []struct {
+		name, task string
+		ok         bool
+	}{
+		{"task", `{"ttl":60000,"synthetic-sentinel":1}`, true},
+		{"empty", `{}`, true},
+		{"string", `"synthetic-sentinel"`, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			input := mcpTestInitialize + `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"health","arguments":{},"task":` + tt.task + "}}\n"
+			responses, output, err := mcpTestServe(t, mcpTestServer(t), input)
+			if err != nil || (responses[1].Error == nil) != tt.ok || bytes.Contains(output, []byte("sentinel")) {
+				t.Fatalf("task metadata: %v, %+v", err, responses[1].Error)
+			}
+		})
+	}
+	probe := `{"jsonrpc":"2.0","id":9,"method":"server/discover","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}` + "\n"
+	responses, _, err := mcpTestServe(t, mcpTestServer(t), probe+mcpTestInitialize+mcpTestCall(1, "health", map[string]any{}))
+	if err != nil || len(responses) != 3 || responses[0].Error == nil || responses[0].Error.Code != -32601 || responses[1].Error != nil || responses[2].Error != nil {
+		t.Fatal("a discovery probe prevents the initialize fallback")
 	}
 }

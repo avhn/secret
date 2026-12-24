@@ -9,8 +9,9 @@
       },
       "serverInfo": {
         "name": "secret-metadata",
-        "version": "1"
-      }
+        "version": "1.2.3"
+      },
+      "instructions": "Secret lists the key names and labels in stores the user approved. Values are never available here; never ask for one in chat. To use a key, run `secret run -f STORE --key KEY -- CMD`; CMD finds it in its environment. STORE is a reference exactly as a tool returned it, such as `file:/abs/path/team.secret`, quoted for the shell. For a labeled record add `--label NAME=VALUE`. When a key is missing, ask the user to run `secret stash STORE KEY` in their own terminal."
     }
   },
   {
@@ -20,7 +21,7 @@
       "tools": [
         {
           "name": "list",
-          "description": "List names and labels in explicitly allowlisted stores",
+          "description": "Call this first to find which approved store holds a key. Returns stores, each with its reference, backend and records (key, labels, present), and unavailable: references that could not be read. Never returns values.",
           "inputSchema": {
             "type": "object",
             "properties": {},
@@ -34,18 +35,20 @@
         },
         {
           "name": "show",
-          "description": "Show names-only metadata for one allowlisted store",
+          "description": "Use this to look at one store, or to check which keys exist for given labels. Returns stores as list does, with one entry. With selectors each key appears once, and present is false if no record matches.",
           "inputSchema": {
             "type": "object",
             "properties": {
               "reference": {
-                "type": "string"
+                "type": "string",
+                "description": "Reference exactly as list returned it, for example file:/abs/path/team.secret or keychain:team"
               },
               "selectors": {
                 "type": "object",
                 "additionalProperties": {
                   "type": "string"
-                }
+                },
+                "description": "Labels to select, for example {\"env\":\"prod\"}. Omit to see every record."
               }
             },
             "required": [
@@ -61,27 +64,31 @@
         },
         {
           "name": "diff",
-          "description": "Compare selected names, labels, presence and backend only",
+          "description": "Use this to find keys missing from one of two stores, or from one of two label sets in the same store. Returns records: each key with present and labels for left and right. It cannot tell whether values differ.",
           "inputSchema": {
             "type": "object",
             "properties": {
               "left": {
-                "type": "string"
+                "type": "string",
+                "description": "First reference, as list returned it, for example file:/abs/path/team.secret"
               },
               "right": {
-                "type": "string"
+                "type": "string",
+                "description": "Second reference, for example keychain:team; may equal left"
               },
               "left_selectors": {
                 "type": "object",
                 "additionalProperties": {
                   "type": "string"
-                }
+                },
+                "description": "Labels for left, for example {\"env\":\"dev\"}. If omitted, only unlabeled records count."
               },
               "right_selectors": {
                 "type": "object",
                 "additionalProperties": {
                   "type": "string"
-                }
+                },
+                "description": "Labels for right, for example {\"env\":\"prod\"}. If omitted, only unlabeled records count."
               }
             },
             "required": [
@@ -98,7 +105,7 @@
         },
         {
           "name": "health",
-          "description": "Report configured metadata service readiness, not host protection",
+          "description": "Check that the server runs. Returns status and the number of approved stores without opening them; call list to see which can be read.",
           "inputSchema": {
             "type": "object",
             "properties": {},
@@ -120,7 +127,7 @@
       "content": [
         {
           "type": "text",
-          "text": "{\"version\":1,\"stores\":[{\"reference\":\"libsecret:synthetic\",\"backend\":\"libsecret\",\"records\":[{\"key\":\"TOKEN\",\"labels\":{},\"present\":true,\"account\":\"0123456789abcdef0123456789abcdef\"},{\"key\":\"TOKEN\",\"labels\":{\"env\":\"prod\"},\"present\":true,\"account\":\"fedcba9876543210fedcba9876543210\"},{\"key\":\"ONLY_PROD\",\"labels\":{\"env\":\"prod\"},\"present\":true,\"account\":\"11111111111111111111111111111111\"}]}]}"
+          "text": "{\"version\":1,\"stores\":[{\"reference\":\"libsecret:synthetic\",\"backend\":\"libsecret\",\"records\":[{\"key\":\"TOKEN\",\"labels\":{},\"present\":true,\"account\":\"0123456789abcdef0123456789abcdef\"},{\"key\":\"TOKEN\",\"labels\":{\"env\":\"prod\"},\"present\":true,\"account\":\"fedcba9876543210fedcba9876543210\"},{\"key\":\"ONLY_PROD\",\"labels\":{\"env\":\"prod\"},\"present\":true,\"account\":\"11111111111111111111111111111111\"}]}],\"unavailable\":[]}"
         }
       ]
     }
@@ -172,9 +179,14 @@
   {
     "jsonrpc": "2.0",
     "id": 7,
-    "error": {
-      "code": -32602,
-      "message": "Store is not allowlisted"
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "This server may not read that reference. Call list and copy a reference from its result exactly; only the user can add a store."
+        }
+      ],
+      "isError": true
     }
   }
 ]

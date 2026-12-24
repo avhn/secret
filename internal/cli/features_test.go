@@ -128,6 +128,14 @@ func TestFeatureMCPDispatch(t *testing.T) {
 		if err := decoder.Decode(&response); err != nil || response.ID != id || len(response.Error) != 0 || len(response.Result) == 0 {
 			t.Fatal("MCP handshake or tool listing failed")
 		}
+		if id == 1 {
+			var result struct {
+				ServerInfo struct{ Version string } `json:"serverInfo"`
+			}
+			if json.Unmarshal(response.Result, &result) != nil || result.ServerInfo.Version != Version {
+				t.Fatal("MCP does not report the release version")
+			}
+		}
 		if id == 2 {
 			var result struct {
 				Tools []struct{ Name string } `json:"tools"`

@@ -252,6 +252,13 @@ or mutation. Requests cannot expand the allowlist. Configuring it lets the path
 and account metadata above reach its clients. There is no network listener and
 no ambient store discovery.
 
+On connection the server tells the agent how to use a key it found: pass the
+returned reference to `secret run -f`, and ask you to run `secret stash` when a
+key is missing. `list` returns every store it can read and names the others in
+`unavailable`; run `secret doctor REFERENCE` for those. A call the agent can
+correct, such as a wrong argument, returns a tool error with the next step. It
+never repeats what the agent sent.
+
 The guard denies `diff`, `doctor`, `audit`, `completion` and `mcp` in an agent's
 shell, although they print names only. See [Windows support](windows.md) for
 platform and lifecycle limits and [CONTRIBUTING.md](../CONTRIBUTING.md) for

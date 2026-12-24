@@ -270,7 +270,8 @@ class OperatorTests(unittest.TestCase):
                               input=b"".join(json.dumps(frame).encode() + b"\n" for frame in frames))
         replies = [json.loads(line) for line in output.splitlines()]
         self.assertIn("result", replies[1])
-        self.assertIn("error", replies[2])
+        self.assertTrue(replies[2]["result"]["isError"])
+        self.assertNotIn(b"outside", output)
         self.assertIn("error", replies[3])
         self.assertNotIn(b"synthetic-plain-value", output)
         self.assertNotIn(b"synthetic-labelled-value", output)

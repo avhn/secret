@@ -312,12 +312,13 @@ changes. Restart the agent session if needed. Do not accept unrelated trust gran
 
 Run the installed binary's `version` command in a terminal, using its absolute
 path. Expected release output is `secret 0.7.0 (go)`. The MCP initialize response
-instead identifies `secret-metadata` version `1`; health reports metadata schema
-version, configured readiness and store count, not the release version.
+identifies `secret-metadata` with the same release version; health reports metadata
+schema version, configured readiness and store count, not the release version.
 
 After reconnecting, confirm the four tools `list`, `show`, `diff` and `health`.
-Call health first. Only use list/show/diff on the exact references approved by
-the human. Health does not prove provider availability, value validity, successful
+Call health first, then list: it names approved stores that cannot be read in
+`unavailable`. Only use list/show/diff on the exact references approved by the
+human. Health does not prove provider availability, value validity, successful
 store reads or hook protection. No tools mutate stores or return values, value
 hashes or lengths; there are no resources, prompts or network listeners.
 
