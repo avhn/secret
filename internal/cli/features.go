@@ -193,6 +193,9 @@ func (c command) inventory(sub string, args []string) int {
 		return c.failure(err)
 	}
 	refs, err := c.metadataReferences(names, true)
+	if err == nil {
+		refs, err = reportReferences(refs)
+	}
 	if err != nil {
 		return c.failure(err)
 	}
@@ -234,6 +237,9 @@ func (c command) diff(args []string) int {
 		}
 	}
 	refs, err := c.metadataReferences(names, false)
+	if err == nil && option(options, "--format") == "json" {
+		refs, err = reportReferences(refs)
+	}
 	if err != nil {
 		return c.failure(err)
 	}

@@ -149,3 +149,53 @@ func TestAuditReport(t *testing.T) {
 		t.Errorf("empty: %q", got)
 	}
 }
+
+func TestJSONReferences(t *testing.T) {
+	dir, _ := featureFixture(t)
+	account := strings.Repeat("0", 32)
+	if err := testutil.WriteFile(filepath.Join(dir, "team.keys"), []byte("secret-manifest-v1\nbackend=keychain\nTOKEN\t\t"+account+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	path := filepath.Join(dir, "synthetic.secret")
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"list"}, "keychain:team|file:" + path},
+		{[]string{"show"}, "keychain:team|file:" + path},
+		{[]string{"show", "synthetic", path, "file:" + path}, "file:" + path + "|file:" + path + "|file:" + path},
+		{[]string{"show", "synthetic.secret", "file:synthetic.secret", "keychain:team"}, "file:" + path + "|file:" + path + "|keychain:team"},
+		{[]string{"diff", "synthetic", "keychain:team"}, "file:" + path + "|keychain:team"},
+		{[]string{"diff", "./synthetic.secret"}, "file:" + path + "|file:" + path},
+	} {
+		status, out, diagnostic := runCLI(append([]string{tc.args[0], "--format=json"}, tc.args[1:]...)...)
+		type scope struct{ Reference string }
+		var document struct {
+			Stores      []scope
+			Left, Right scope
+		}
+		if err := json.Unmarshal([]byte(out), &document); err != nil {
+			t.Fatalf("%v: status %d stderr %q: %v", tc.args, status, diagnostic, err)
+		}
+		if tc.args[0] == "diff" {
+			document.Stores = []scope{document.Left, document.Right}
+		}
+		var got []string
+		for _, item := range document.Stores {
+			got = append(got, item.Reference)
+		}
+		if strings.Join(got, "|") != tc.want {
+			t.Errorf("%v: %q, want %q", tc.args, got, tc.want)
+		}
+	}
+	// Text output keeps the reference as resolved.
+	for _, tc := range []struct{ args, want string }{
+		{"list", "keychain:team\n" + path + "\n"},
+		{"diff ./synthetic.secret", "left   ./synthetic.secret\nright  ./synthetic.secret\n"},
+	} {
+		if _, out, _ := runCLI(strings.Fields(tc.args)...); !strings.HasPrefix(out, tc.want) {
+			t.Errorf("%s: %q, want prefix %q", tc.args, out, tc.want)
+		}
+	}
+}

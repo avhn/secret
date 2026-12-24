@@ -77,11 +77,25 @@ func (c command) doctor(args []string) int {
 
 // reportReference turns a resolved file path into the file:ABS_PATH of reports.
 func reportReference(ref string) (string, error) {
-	if providerRef(ref) || ageRef(ref) || strings.HasPrefix(ref, "file:") {
+	if providerRef(ref) || ageRef(ref) {
 		return ref, nil
 	}
-	path, err := filepath.Abs(ref)
+	path, err := filepath.Abs(strings.TrimPrefix(ref, "file:"))
 	return "file:" + path, err
+}
+
+// reportReferences prepares the stores of a JSON report. The caller reads the
+// returned references, so that a report always names the file that it describes.
+func reportReferences(refs []string) ([]string, error) {
+	result := make([]string, len(refs))
+	for i, ref := range refs {
+		reported, err := reportReference(ref)
+		if err != nil {
+			return nil, feature.ErrMetadataRead
+		}
+		result[i] = reported
+	}
+	return result, nil
 }
 
 // doctorStores finds the stores that list shows. A manifest that makes list fail
