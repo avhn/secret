@@ -4512,6 +4512,39 @@ audit23_raw audit23_o8_workdir_pair allow '{"tool_name":"Bash","cwd":"/synthetic
 audit23_raw audit23_o8_workdir_newline allow '{"tool_name":"Bash","cwd":"/synthetic","tool_input":{"command":"true","workdir":"public\nsubdirectory"}}'
 audit23_raw audit23_o8_cwd_newline allow '{"tool_name":"Read","cwd":"/synthetic/public\nsubdirectory","tool_input":{"file_path":"public.txt"}}'
 
+# One jq pass frames every field with unit separators. A field that contains the
+# separator must not shift later fields, and unchecked fields must stay out of
+# the frame. Path fields drop trailing newlines; arguments keep every byte.
+audit23_raw frame_separator_cwd deny '{"tool_name":"Read","cwd":"/synthetic\u001fpublic.txt\u001f","tool_input":{"file_path":".env"}}'
+audit23_raw frame_separator_path deny '{"tool_name":"Read","cwd":"/synthetic","tool_input":{"file_path":"public.txt\u001f.env"}}'
+audit23_raw frame_separator_notebook deny '{"tool_name":"NotebookEdit","cwd":"/synthetic","tool_input":{"notebook_path":"public.ipynb\u001f"}}'
+audit23_raw frame_separator_workdir deny '{"tool_name":"Bash","cwd":"/synthetic","tool_input":{"command":"cat .env","workdir":"public\u001fstring\u001ftrue"}}'
+audit23_raw frame_separator_command deny '{"tool_name":"Bash","cwd":"/synthetic","tool_input":{"command":"true\u001fcat .env"}}'
+audit23_raw frame_separator_argv deny '{"tool_name":"Bash","cwd":"/synthetic","tool_input":{"command":["cat","public.txt\u001f.env"]}}'
+audit23_raw frame_separator_patch deny '{"tool_name":"apply_patch","cwd":"/synthetic","tool_input":{"command":"*** Begin Patch\n*** Add File: public.txt\u001f.env\n+public\n*** End Patch"}}'
+for field in path output_mode glob type; do
+    audit23_raw "frame_separator_grep_$field" deny "{\"tool_name\":\"Grep\",\"cwd\":\"/synthetic\",\"tool_input\":{\"pattern\":\"public\",\"$field\":\"public\\u001ffiles_with_matches\\u001f\"}}"
+done
+audit23_raw frame_unused_field allow '{"tool_name":"Read","cwd":"/synthetic","tool_input":{"file_path":"public.txt","note":"\u001f.env\u001f"}}'
+audit23_raw frame_unused_field_protected deny '{"tool_name":"Read","cwd":"/synthetic","tool_input":{"note":"\u001fpublic.txt\u001f","file_path":".env"}}'
+audit23_raw frame_unsupported_relative deny '{"tool_name":"WebFetch","cwd":"public","tool_input":{"url":"public"}}'
+audit23_raw frame_newline_path deny '{"tool_name":"Read","cwd":"/synthetic","tool_input":{"file_path":".env\n\n"}}'
+audit23_raw frame_newline_command deny '{"tool_name":"Bash","cwd":"/synthetic","tool_input":{"command":"cat ./.env\n\n"}}'
+audit23_raw frame_newline_mode_text deny '{"tool_name":"Grep","cwd":"/synthetic","tool_input":{"pattern":"public","path":"public.txt","glob":"*.env","output_mode":"public\nfiles_with_matches"}}'
+audit23_raw frame_empty_argument allow '{"tool_name":"Bash","cwd":"/synthetic","tool_input":{"command":["echo","","public\n",""]}}'
+audit23_raw frame_empty_argument_protected deny '{"tool_name":"Bash","cwd":"/synthetic","tool_input":{"command":["cat","","./.env"]}}'
+audit23_raw frame_empty_argv deny '{"tool_name":"Bash","cwd":"/synthetic","tool_input":{"command":[]}}'
+audit23_raw frame_missing_command deny '{"tool_name":"Bash","cwd":"/synthetic","tool_input":{"workdir":"public"}}'
+# Short plain lists skip the parser process. Anything it would reject, and
+# every reserved word, still reaches it.
+audit23_raw plain_list_public allow '{"tool_name":"Bash","cwd":"/synthetic","tool_input":{"command":"git status && echo \"a; b\" 2>&1 | tail -5; echo '"'(public'"' > public.txt"}}'
+audit23_raw plain_list_protected deny '{"tool_name":"Bash","cwd":"/synthetic","tool_input":{"command":"echo public && cat ./.env 2>&1 | tail -5"}}'
+for bad in 'true &&' 'true | | true' '; true' 'true ;; true' 'then true' 'true; do true' 'echo public >' 'echo public > ; true' "echo 'public" 'echo (public)'; do
+    encoded="$(jq -cn --arg c "$bad" '{tool_name:"Bash",cwd:"/synthetic",tool_input:{command:$c}}')"
+    label="${bad//[^a-z]/_}"
+    audit23_raw "plain_list_malformed_$label" deny "$encoded"
+done
+
 # Keep the dependency-light names-only path strict even without Perl.
 mkdir -p "$TMP/audit23-no-perl-bin"
 for executable in bash jq tr; do

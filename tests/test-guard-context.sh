@@ -16,7 +16,8 @@ within_budget() { [[ "$BUDGET" == 1 ]]; }
 canonical_target() {
     printf '%s\n' "$1" >>"$TMP/calls"
     [[ "$RESOLVE_FAIL" == 0 ]] || return 1
-    printf '%s' "$1"
+    # shellcheck disable=SC2034  # read by the sourced git_write_context.
+    CANONICAL="$1"
 }
 expect_calls() {
     local count
