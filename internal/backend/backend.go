@@ -194,6 +194,10 @@ func ListNames(dir, ref string) ([]store.ManifestRecord, error) {
 // one; value stays the caller's to clear.
 func Stash(dir, ref, key string, labels map[string]string, value []byte, provider Provider) error {
 	if strings.HasPrefix(ref, "pass:") {
+		// Report why the provider is unavailable; the transaction does not say.
+		if _, _, _, err := DispatchWith(ref, provider); err != nil {
+			return err
+		}
 		return (Transaction{SecretsDir: dir, Reference: ref, Provider: provider}).Apply([]store.Mutation{{Kind: store.MutationPut, Key: key, Labels: labels, Value: value}})
 	}
 	return stashWithPublish(dir, ref, key, labels, value, provider, store.UpdateManifestLocked)

@@ -102,7 +102,7 @@ func TestAgeLaunchLoadsEveryValueAndRejectsTemplate(t *testing.T) {
 	}
 	// Missing identity proves template rejection precedes identity access.
 	c.ageIdentity = filepath.Join(c.loc.Home, ".secrets", ".age-keys", "missing")
-	if _, _, _, err := c.prepareLaunch(launchOptions{files: []string{reference}, templateFile: "missing"}); err != secure.ErrInvalidRequest {
+	if _, _, _, err := c.prepareLaunch(launchOptions{files: []string{reference}, templateFile: "missing"}); err != errAgeTemplate {
 		t.Fatal("template reached decrypt")
 	}
 	if _, _, _, err := c.prepareLaunch(launchOptions{files: []string{reference}}); err != store.ErrAge {
@@ -112,12 +112,12 @@ func TestAgeLaunchLoadsEveryValueAndRejectsTemplate(t *testing.T) {
 func TestAgeIdentityOptionScope(t *testing.T) {
 	home := t.TempDir()
 	identity := filepath.Join(home, ".secrets", ".age-keys", "identity")
-	result, got, err := ageIdentityOption([]string{"-f", "age:test", "--age-identity", identity, "--", "child", "--age-identity", "child-data"}, home)
+	result, got, err := ageIdentityOption("run", []string{"-f", "age:test", "--age-identity", identity, "--", "child", "--age-identity", "child-data"}, home)
 	if err != nil || got != identity || len(result) != 6 || result[4] != "--age-identity" {
 		t.Fatal("option consumed child argv")
 	}
 	for _, args := range [][]string{{"--age-identity"}, {"--age-identity=relative"}, {"--age-identity", filepath.Join(home, "outside")}, {"--age-identity", identity, "--age-identity", identity}} {
-		if _, _, err := ageIdentityOption(args, home); err == nil {
+		if _, _, err := ageIdentityOption("run", args, home); err == nil {
 			t.Fatal("bad identity option")
 		}
 	}

@@ -182,6 +182,16 @@ class OperatorTests(unittest.TestCase):
                 after[6][termios.VMIN] = b"\x01"
                 self.assertNotEqual(terminal_settings(before), terminal_settings(after))
 
+    def test_get_accepts_options_after_operands(self):
+        for args, value in (((self.ref, "TOKEN", "--env", "prod"), b"synthetic-labelled-value"),
+                            ((self.ref, "--label=env=prod", "TOKEN"), b"synthetic-labelled-value"),
+                            (("--env", "prod", self.ref, "TOKEN"), b"synthetic-labelled-value"),
+                            (("--", self.ref, "TOKEN"), b"synthetic-plain-value")):
+            self.assertEqual(Terminal(self, ["get", *args]).finish(), value + b"\r\n")
+        output = Terminal(self, ["get", self.ref, "TOKEN", "--synthetic-typo"]).finish(1)
+        self.assertIn(b"unsupported option for get", output)
+        self.assertNotIn(b"synthetic-", output)
+
     def test_nonterminal_refusal_before_access(self):
         absent = self.root / "not-created"
         self.env["SECRETS_DIR"] = str(absent)

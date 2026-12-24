@@ -44,6 +44,10 @@ several labels. Without selectors only unlabeled records qualify. For each key
 the most specific matching label set wins, and equally specific distinct
 matches fail as ambiguous.
 
+`show`, `stash`, `get` and `clip` accept options before or after the store and
+key. A `--` ends the options, for a store name that starts with a dash. In `run`
+and `exec` all options come before the `--` that starts the child command.
+
 `show` without selectors lists every record with canonical sorted labels and
 masked lengths. `stash` updates only the exact label set. `get` and `clip`
 select the same record as `run`.
@@ -111,6 +115,12 @@ have their own pages.
 `run` exports only the selected keys. `--key` names a required key and
 `--optional-key` an optional one; with no selector it exports all keys. It
 replaces every loaded value in the child's output with `<redacted>`.
+
+`run` and `exec` return the child's exit status. As in a shell, 127 means the
+command was not found and 126 that it cannot be executed: no execute permission, a
+directory, a missing interpreter or an unknown format. Other errors before the
+child starts give 1, also when Windows denies access, because it reports a
+restricted parent process the same way.
 
 Prefer passing values on stdin. A child that puts a value in its own argv
 exposes it to the process list:
@@ -204,7 +214,8 @@ The child receives the rendered path in `SECRET_TEMPLATE_FILE`, never file
 contents in argv. Output still redacts every loaded literal value. Files live
 under the fixed `HOME/.secrets/.rendered/<random>/payload`, independent of
 `SECRETS_DIR`, with 0700 directories and a 0600 payload. Missing or unselected
-placeholders, unsafe aliases, `exec` and output-directory options are rejected.
+placeholders, unsafe aliases, age stores, `exec` and output-directory options
+are rejected.
 
 The supervisor stops its process group before cleanup on normal exit, error or
 a catchable signal. SIGKILL, a crash or power loss can leave protected

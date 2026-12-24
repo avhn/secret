@@ -151,6 +151,9 @@ func (c command) featureCommand(sub string, args []string) (int, bool) {
 		// Only opt into the new parser when format is explicitly requested. The
 		// original text path, ordering, warnings and byte lengths stay unchanged.
 		for _, arg := range args {
+			if arg == "--" {
+				break
+			}
 			if arg == "--format" || strings.HasPrefix(arg, "--format=") {
 				return c.inventory(sub, args), true
 			}

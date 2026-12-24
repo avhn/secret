@@ -61,6 +61,10 @@ own terminal, never through agent tools. REF must be explicit: file:ABS_PATH,
 age:NAME, keychain:NAME, libsecret:NAME, pass:NAME or wincred:NAME.
 Pending recovery requires manual verification; see secret doctor.`
 
+const operandDetails = `Options may stand before or after FILE. Put -- before a FILE that starts with a
+dash; no options follow it.
+`
+
 const launchDetails = `FILE is a store name, path or reference; see secret help list. Without --key or
 --optional-key every matching key is exported. Store keys that do not match are
 removed from the child environment.
@@ -105,12 +109,12 @@ each release is tested on Windows.
 Templates: exact {{KEY}} placeholders from selected keys are rendered in
 HOME/.secrets/.rendered/<random>/payload (0700 directories, 0600 file),
 independent of SECRETS_DIR. The child gets the path in SECRET_TEMPLATE_FILE,
-not in argv. There is no output directory option, and age stores plus
---template-file are rejected. Limits: 1 MiB template, 16 MiB rendered. Cleanup
-is best effort on normal, error and catchable-signal exits; SIGKILL, crashes or
-power loss can leave protected plaintext. Cleanup is not guaranteed erasure.`,
+not in argv. There is no output directory option. --template-file does not work
+with age stores. Limits: 1 MiB template, 16 MiB rendered. Cleanup is best effort
+on normal, error and catchable-signal exits; SIGKILL, crashes or power loss can
+leave protected plaintext. Cleanup is not guaranteed erasure.`,
 		examples: []string{"secret run -f demo --key API_TOKEN -- ./deploy.sh", "secret run -f demo --env dev -- ./serve"},
-		exit:     "the child status, or 1 for a usage, store or filter error.\nA filter failure takes precedence over the child status.",
+		exit:     "the child status; 127 command not found, 126 command is not\nexecutable, 1 for a usage, store, filter or other launch error.\nA filter failure takes precedence over the child status.",
 	},
 	{
 		name: "exec", group: groupUse, summary: "run a command with selected keys; output is unfiltered",
@@ -121,24 +125,24 @@ power loss can leave protected plaintext. Cleanup is not guaranteed erasure.`,
 exec is unfiltered: only for human interactive use or configured MCP launchers.
 Templates need run. The child status and signals are preserved.`,
 		examples: []string{"secret exec -f demo --key API_TOKEN -- my-mcp-server"},
-		exit:     "the child status, or 1 for a usage or store error.",
+		exit:     "the child status; 127 command not found, 126 command is not\nexecutable, 1 for a usage, store or other launch error.",
 	},
 	{
 		name: "get", group: groupUse, summary: "print one value, only to a human terminal",
 		usage:   []string{"get [--env ENV] [--label N=V ...] [--age-identity ABS_FILE]\nFILE KEY"},
 		options: []commandOption{envOption, labelOption, identityOption},
-		details: `Options come before FILE. It refuses pipes and captured output, and must never
-be run through Claude's ! command. Use show or run instead in scripts.
-` + selectorDetails,
+		details: `It refuses pipes and captured output, and must never be run through Claude's !
+command. Use show or run instead in scripts.
+` + operandDetails + selectorDetails,
 		examples: []string{"secret get demo API_TOKEN"}, exit: exitDefault,
 	},
 	{
 		name: "clip", group: groupUse, summary: "copy one value to the clipboard, then clear it",
 		usage:   []string{"clip [--env ENV] [--label N=V ...] [--age-identity ABS_FILE]\nFILE KEY [SECONDS]"},
 		options: []commandOption{envOption, labelOption, identityOption},
-		details: `Options come before FILE. The clipboard is cleared after SECONDS (default 45)
-only if it still holds the copied value.
-` + selectorDetails,
+		details: `The clipboard is cleared after SECONDS (default 45) only if it still holds the
+copied value.
+` + operandDetails + selectorDetails,
 		examples: []string{"secret clip demo API_TOKEN", "secret clip --env dev demo API_TOKEN 20"}, exit: exitDefault,
 	},
 	{
@@ -169,21 +173,19 @@ SECRETS_DIR/NAME.keys. SECRETS_ENV (default ~/.secrets.env) is also listed.`,
 		name: "show", group: groupManage, summary: "show key names and lengths, never values",
 		usage:   []string{"show [--format json] [--env ENV] [--label N=V ...] [FILE ...]"},
 		options: []commandOption{formatOption, envOption, labelOption},
-		details: `Options come before FILE. Without FILE it shows every default store. File
-stores print value lengths, keystores print <stored>. Without selectors every
-labeled record is listed; with selectors, keys that do not match are marked
-<unset>. JSON has no lengths.`,
+		details: operandDetails + `Without FILE it shows every default store. File stores print value lengths,
+keystores print <stored>. Without selectors every labeled record is listed; with
+selectors, keys that do not match are marked <unset>. JSON has no lengths.`,
 		examples: []string{"secret show demo", "secret show --format=json --env dev demo"}, exit: exitInventory,
 	},
 	{
 		name: "stash", group: groupManage, summary: "store one value from hidden input or stdin",
 		usage:   []string{"stash [--env ENV] [--label N=V ...] [--age-identity ABS_FILE]\nFILE KEY"},
 		options: []commandOption{envOption, exactLabelOption, identityOption},
-		details: `Options come before FILE. The value is read from hidden terminal input or stdin
-(Windows needs a console), never from argv. Only the exact label set is
-updated. Empty values, NUL, CR, embedded newlines, boundary whitespace and
-surrounding quote pairs are rejected; one final LF is allowed. A value and a
-whole store can each be up to 16 MiB.
+		details: operandDetails + `The value is read from hidden terminal input or stdin (Windows needs a console),
+never from argv. Only the exact label set is updated. Empty values, NUL, CR,
+embedded newlines, boundary whitespace and surrounding quote pairs are rejected;
+one final LF is allowed. A value and a whole store can each be up to 16 MiB.
 In a file store an exact [N=V,...] header scopes the keys after it; [] resets
 the scope.`,
 		examples: []string{"secret stash demo API_TOKEN", "secret stash --env dev demo API_TOKEN"}, exit: exitDefault,
@@ -412,7 +414,8 @@ func overview() string {
 	}
 	b.WriteString(`
 A store is a NAME, a path, or an explicit reference such as keychain:NAME.
-Exit status: 0 success, 1 error; run and exec return the child status.
+Exit status: 0 success, 1 error; run and exec return the child status, 127 for a
+missing command or 126 for one that cannot run.
 Run "secret help CMD" for options, examples, provider and platform details.
 `)
 	return b.String()

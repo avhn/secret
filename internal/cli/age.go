@@ -21,7 +21,7 @@ func (c command) ageConfig() backend.AgeConfig {
 
 // ageIdentityOption removes only our option, never anything after a child marker.
 // It performs syntax checks only. Key files are opened solely by value workflows.
-func ageIdentityOption(args []string, home string) ([]string, string, error) {
+func ageIdentityOption(sub string, args []string, home string) ([]string, string, error) {
 	var result []string
 	identity := ""
 	for i := 0; i < len(args); i++ {
@@ -35,7 +35,7 @@ func ageIdentityOption(args []string, home string) ([]string, string, error) {
 			continue
 		}
 		if identity != "" {
-			return nil, "", secure.ErrInvalidRequest
+			return nil, "", usageError(sub, "--age-identity may be given only once")
 		}
 		_, value, equal := strings.Cut(arg, "=")
 		if !equal {
@@ -46,7 +46,7 @@ func ageIdentityOption(args []string, home string) ([]string, string, error) {
 			value = args[i]
 		}
 		if !backend.ValidateAgeIdentityPath(home, value) {
-			return nil, "", secure.ErrInvalidRequest
+			return nil, "", usageError(sub, "--age-identity"+ageKeyPathRule)
 		}
 		identity = value
 	}
@@ -189,7 +189,7 @@ func (c command) ageOperateTerminal(sub string, args []string, terminal *Operato
 		}
 	}
 	if err != nil {
-		return c.failure(err)
+		return c.failure(requestError(sub, err, "the name in age:NAME is too long"))
 	}
 	fmt.Fprintf(c.out, "%s completed: %s\n", sub, rest[0])
 	return 0

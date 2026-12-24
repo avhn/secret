@@ -123,7 +123,11 @@ func TestCompleteLine(t *testing.T) {
 		{"secret get --age-identity=/", "files", ""},
 		{"secret show synthetic k", "words", "keychain:team"},
 		{"secret show -- h", "words", "hidden"},
-		{"secret show synthetic -", "words", "--help"}, // options come before FILE
+		{"secret show synthetic -", "words", "--env|--format|--help|--label"},
+		{"secret show synthetic -- -", "files", ""},
+		{"secret stash synthetic --env prod O", "words", "OTHER"},
+		{"secret get synthetic TOKEN ", "words", "--age-identity|--env|--label"},
+		{"secret clip synthetic TOKEN 20 ", "words", "--age-identity|--env|--label"},
 		{"secret diff synthetic synthetic ", "words", "--env|--format|--left-label|--right-label"},
 		{"secret mcp --store file:", "words", strings.Join([]string{file("-dash.secret"), file(".hidden.secret"), file("synthetic.secret"), file("with space.secret")}, "|")},
 		{"secret rotate k", "words", "keychain:team"},

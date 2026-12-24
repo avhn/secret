@@ -29,6 +29,8 @@ type templateSupervisor interface {
 	runTemplateChild(args, env []string, values [][]byte, signals <-chan os.Signal) int
 }
 
+var errAgeTemplate = errors.New("--template-file does not work with age stores; let the command read the exported keys from its environment")
+
 type launchOptions struct {
 	files, required, optional, args []string
 	selectors                       store.Selectors
@@ -241,7 +243,7 @@ func (c command) prepareLaunchWith(o launchOptions, dispatch func(string) (backe
 	for _, ref := range o.files {
 		if ageRef(ref) {
 			if o.templateFile != "" {
-				return nil, nil, nil, secure.ErrInvalidRequest
+				return nil, nil, nil, errAgeTemplate
 			}
 			snapshot, e := c.ageConfig().Read(ref)
 			if e != nil {
@@ -354,7 +356,7 @@ func (c command) launch(mode string, args []string) (status int) {
 	if o.templateFile != "" {
 		for _, ref := range o.files {
 			if ageRef(ref) {
-				return c.failure(secure.ErrInvalidRequest)
+				return c.failure(errAgeTemplate)
 			}
 		}
 	}

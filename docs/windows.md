@@ -107,8 +107,9 @@ Successful direct-child exit still requires checked Job cleanup, terminating and
 waiting on pinned remaining member identities; pipe-holding descendants alone
 do not turn that exit into a drain failure. Native uint32 status is preserved on
 the supported 64-bit CLI. An observed signal returns `128 + signal`; launch,
-wait or cleanup failure takes precedence with status 1. Overlapping relay, wait
-and cleanup failures share one bounded fixed diagnostic; direct and relay launch
+wait or cleanup failure takes precedence with status 1, except that a command
+that is not found gives 127 and one that is not an executable image, such as a
+`.cmd` file, gives 126. Overlapping relay, wait and cleanup failures share one bounded fixed diagnostic; direct and relay launch
 failures use the same fixed native messages.
 
 Direct exec cannot observe child output failures and has no two-second stalled

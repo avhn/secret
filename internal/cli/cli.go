@@ -147,7 +147,7 @@ func Main(args []string, in *os.File, out, errOut io.Writer) int {
 	switch sub {
 	case "stash", "get", "clip", "run", "exec":
 		var err error
-		args, c.ageIdentity, err = ageIdentityOption(args, home)
+		args, c.ageIdentity, err = ageIdentityOption(sub, args, home)
 		if err != nil {
 			return c.failure(err)
 		}
@@ -182,7 +182,7 @@ func Main(args []string, in *os.File, out, errOut io.Writer) int {
 		}
 		return 0
 	}
-	sel, rest, e := selectors(args)
+	sel, rest, e := selectors(sub, args)
 	if e != nil {
 		if errors.Is(e, errOptionArgument) {
 			return c.fail(e.Error(), 1)
@@ -246,6 +246,12 @@ func Main(args []string, in *os.File, out, errOut io.Writer) int {
 			return c.failure(er)
 		}
 		defer clear(value)
+		// The transactions of age and pass stores refuse a value without a reason.
+		normalized, er := store.NormalizeValue(value)
+		clear(normalized)
+		if er != nil {
+			return c.failure(er)
+		}
 		if ageRef(ref) {
 			er = (backend.AgeTransaction{Config: c.ageConfig(), Reference: ref}).Apply([]store.Mutation{{Kind: store.MutationPut, Key: rest[1], Labels: sel, Value: value}})
 		} else if providerRef(ref) {
@@ -254,7 +260,7 @@ func Main(args []string, in *os.File, out, errOut io.Writer) int {
 			er = store.StashWithSecretsDir(dir, strings.TrimPrefix(ref, "file:"), rest[1], sel, value)
 		}
 		if er != nil {
-			return c.failure(er)
+			return c.failure(requestError(sub, er, "pass stores need an absolute SECRETS_DIR"))
 		}
 		fmt.Fprintf(out, "stored %s in %s\n", rest[1], strings.TrimPrefix(ref, "file:"))
 	case "get", "clip":
@@ -311,30 +317,40 @@ func Main(args []string, in *os.File, out, errOut io.Writer) int {
 
 var errOptionArgument = errors.New("option needs an argument")
 
-func selectors(args []string) (store.Selectors, []string, error) {
+// selectors reads --env and --label anywhere among the operands, up to a --. In
+// place of FILE any other word with a dash is an operand, as a store may have such
+// a name. After FILE it is an unsupported option.
+func selectors(sub string, args []string) (store.Selectors, []string, error) {
 	s := store.Selectors{}
-	i := 0
-	for i < len(args) {
+	var operands []string
+	for i := 0; i < len(args); i++ {
 		arg := args[i]
-		opt := arg
-		value := ""
-		if strings.HasPrefix(arg, "--env=") || strings.HasPrefix(arg, "--label=") {
-			opt, value, _ = strings.Cut(arg, "=")
+		if arg == "--" {
+			return s, append(operands, args[i+1:]...), nil
+		}
+		opt, value, equal := strings.Cut(arg, "=")
+		if opt != "--env" && opt != "--label" {
+			if len(operands) != 0 && strings.HasPrefix(arg, "-") {
+				if knownOption(opt) {
+					return nil, nil, usageError(sub, sub+" does not support "+opt)
+				}
+				return nil, nil, usageError(sub, "unsupported option for "+sub+"; put -- before a name that starts with a dash")
+			}
+			operands = append(operands, arg)
+			continue
+		}
+		if !equal {
 			i++
-		} else if arg == "--env" || arg == "--label" {
-			if i+1 >= len(args) {
+			if i == len(args) {
 				return nil, nil, errOptionArgument
 			}
-			value = args[i+1]
-			i += 2
-		} else {
-			break
+			value = args[i]
 		}
 		if e := s.AddSelector(opt, value); e != nil {
 			return nil, nil, e
 		}
 	}
-	return s, args[i:], nil
+	return s, operands, nil
 }
 func providerRef(ref string) bool {
 	return store.ProviderReference(ref) || strings.HasPrefix(ref, "onepassword:")

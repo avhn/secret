@@ -275,7 +275,7 @@ func optionAccepted(t *testing.T, sub, candidate string) bool {
 	case "help", "hook", "version":
 		return false // They take no options; Main compares their operands exactly.
 	case "get", "clip", "stash", "run", "exec":
-		rest, _, err := ageIdentityOption(args, home)
+		rest, _, err := ageIdentityOption(sub, args, home)
 		if err != nil {
 			return false
 		}
@@ -285,8 +285,8 @@ func optionAccepted(t *testing.T, sub, candidate string) bool {
 			// launch refuses a template for exec after parsing.
 			return err == nil && (sub == "run" || o.templateFile == "")
 		}
-		_, rest, err = selectors(rest)
-		return err == nil && len(rest) == 0
+		_, rest, err = selectors(sub, append([]string{"synthetic"}, rest...))
+		return err == nil && len(rest) == 1
 	}
 	_, _, err := featureOptions(sub, args)
 	return err == nil

@@ -350,15 +350,8 @@ func precedesCommand(word string) bool {
 
 // optionNames omits options that were already given and cannot repeat.
 func (l *completionLine) optionNames() []string {
-	switch l.page.name {
-	case "get", "clip", "stash", "show":
-		if l.operands != 0 {
-			return nil // These take options only before FILE.
-		}
-	case "completion":
-		if l.operands != 0 {
-			return nil
-		}
+	if l.page.name == "completion" && l.operands != 0 {
+		return nil // SHELL stands alone.
 	}
 	var names []string
 	for _, option := range l.page.options {
