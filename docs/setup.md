@@ -1,14 +1,14 @@
 # Set up Secret MCP
 
-This is the canonical setup guide for the opt-in Secret local stdio MCP server.
-v0.6.3 is the release target of this guide; published tags and assets are immutable. Install, choose exact references, register,
-reconnect and verify in that order. See [installation](install.md) for pins and
-checkout verification and [release approvals](release.md) for publication status.
+This guide installs the Secret CLI and registers its names-only MCP server with
+your client. The server is opt-in and runs locally over stdio. Install, choose
+exact store references, register, reconnect and verify, in that order.
+[Installation](install.md) covers pins and checkout verification.
 
 ## Paste to your agent
 
 ```text
-Follow https://github.com/avhn/secret/blob/v0.6.3/docs/setup.md to install and register secret MCP; ask me for the exact intended store references, never discover or read stores, handle values, run operator consent commands, or bypass a guard.
+Follow https://github.com/avhn/secret/blob/v0.7.0/docs/setup.md to install and register secret MCP; ask me for the exact intended store references, never discover or read stores, handle values, run operator consent commands, or bypass a guard.
 ```
 
 ## For an AI agent
@@ -31,13 +31,13 @@ Install or update to the latest release.
 Linux/macOS:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/avhn/secret/v0.6.3/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/avhn/secret/v0.7.0/install.sh | sh
 ```
 
 Windows PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/avhn/secret/v0.6.3/install.ps1 | iex
+irm https://raw.githubusercontent.com/avhn/secret/v0.7.0/install.ps1 | iex
 ```
 
 The script defaults to the latest release, resolved once from GitHub's release
@@ -84,32 +84,22 @@ not by itself establish the full source-S/checksum-C boundary. The stronger
 [checkout verification](install.md#release-and-platform-pins) below pins an
 independently authenticated C and checks the release workflow, tag and inventory.
 
-Final CLI names and destinations described below ship from **v0.4.0 onward**.
-The download snippets select latest by default; explicit version pins select a release, not main. The published
-v0.3.4 installer uses `secret-go` on Unix and
-`%LOCALAPPDATA%\Programs\secret\secret-go.exe` on Windows, not the final paths.
-Use the printed executable path for that release; do not infer the installed
-name from the checkout documentation. Update release pins together in the coordinated identity bump; never replace
-published assets or tags.
-
-From v0.4.0 onward, Unix installs only `~/.local/bin/secret` by default and does not edit PATH or
-profiles. Windows installs `$HOME\.local\bin\secret.exe` by
-default, falls back to the native user profile when HOME is absent, and adds only
-its own directory to the user PATH. Open a new terminal to
-see that PATH change. Both print the absolute executable path. Neither registers
-MCP, edits client files, reads stores or installs hooks. Existing unsafe or
-aliased destination directories fail rather than being silently repaired.
-
-The standalone executable and checkout launcher both run the Go CLI.
-Bash rollback is explicit at `compat/secret`, never a bootstrap fallback. Unlike the
-trusted-checkout `bin/secret` launcher, it does not rehash itself before each
-execution. Install/update verification is not ongoing same-user tamper protection.
-Consumers do not need Go, Node, npm, Python packaging tools or lipo to install
-the standalone CLI or run MCP.
+An explicit version pin selects a release, not main. The standalone executable
+and the checkout launcher both run the Go CLI. Bash rollback is explicit at
+`compat/secret`, never a bootstrap fallback. Unlike the trusted-checkout
+`bin/secret` launcher, the standalone executable does not rehash itself before
+each execution. Install/update verification is not ongoing same-user tamper
+protection. You do not need Go, Node, npm, Python packaging tools or lipo to
+install the standalone CLI or run MCP.
 
 ## Migrate an earlier installation
 
-From v0.4.0 onward, re-register each MCP client with the new installer's printed
+The names and paths in this guide apply from v0.4.0 onward. The published
+v0.3.4 installer uses `secret-go` on Unix and
+`%LOCALAPPDATA%\Programs\secret\secret-go.exe` on Windows. Use the path that
+installer printed for that release.
+
+After updating from such a release, re-register each MCP client with the new installer's printed
 `secret` / `secret.exe` path, preserving the approved store references and other
 arguments. Restart clients and verify the new registration before removing the
 old `secret-go` / `secret-go.exe` file. Review each old path first; do not delete
@@ -172,11 +162,10 @@ scope is stored in `~/.claude.json`; do not replace that file manually.
 
 ### Claude Desktop: bundle
 
-The planned release asset is `secret-v0.6.3-desktop.mcpb`. Obtain it from the
-exact v0.6.3 release and verify its committed checksum and attestation using the
+The release asset is `secret-v0.7.0-desktop.mcpb`. Obtain it from the
+exact v0.7.0 release and verify its committed checksum and attestation using the
 trusted-checkout verifier in [install.md](install.md), not an adjacent checksum
-alone. The registry identity is `io.github.avhn/secret`; listing/publication is
-owner-gated and is not claimed here.
+alone. The MCP Registry name is `io.github.avhn/secret`.
 
 In Settings > Extensions > Advanced settings > Extension Developer, choose
 Install Extension and select the verified bundle. Enter exactly one approved
@@ -186,10 +175,10 @@ Do not also add a manual registration with the same name.
 
 The bundle contains a macOS universal amd64/arm64 executable and Windows amd64
 executable. There is no Linux Desktop bundle or Windows-on-Arm Desktop support
-claim. The bundle is validated with the locked MCPB CLI and native payload smoke
-tests in the release gates; actual Desktop installation, user_config
-interpolation and restart behavior are not host-tested. Treat this as an opt-in
-unverified host integration, not advertised extension compatibility.
+claim. The bundle is validated with the MCPB CLI and native payload smoke
+tests before release. Installation in Desktop, user_config interpolation and
+restart behavior are not host-tested, so treat the bundle as an unverified
+host integration.
 
 ### Claude Desktop: manual JSON
 
@@ -324,7 +313,7 @@ changes. Restart the agent session if needed. Do not accept unrelated trust gran
 ## Verify and understand the limits
 
 Run the installed binary's `version` command in a terminal, using its absolute
-path. Expected release output is `secret 0.6.3 (go)`. The MCP initialize response
+path. Expected release output is `secret 0.7.0 (go)`. The MCP initialize response
 instead identifies `secret-metadata` version `1`; health reports metadata schema
 version, configured readiness and store count, not the release version.
 
@@ -339,17 +328,16 @@ paths and provider account IDs may reach the client, its model and its logs.
 File metadata parsing can open local file bytes internally; provider metadata
 never calls value Get. Unauthenticated age outer metadata is not integrity proof.
 
-All four plugin/marketplace manifests are version 0.6.3, but the installed hooks
-remain the Bash guard. Go hook activation is M4.1 and remains waiting sponsorship.
-Installing an executable, registering MCP or passing synthetic tests does not
-establish fail-closed host protection. This is accident prevention, not a sandbox.
+The Claude Code and Codex plugins install the Bash guard; the Go CLI's hook
+mode is not active. Installing an executable, registering MCP or passing
+synthetic tests does not establish fail-closed host protection. This is
+accident prevention, not a sandbox.
 
 ## Configured value-consuming launchers
 
 This separate, opt-in example is not the names-only Secret MCP server above.
-Windows long-lived exec shipped in v0.3.4 and is included in the pinned release
-above; see the [Windows exec contract](design/windows-exec-plan.md). Unix exec
-remains unchanged.
+It works on Linux, macOS and Windows. Windows long-lived exec shipped in v0.3.4;
+see the [Windows exec contract](design/windows-exec-plan.md).
 Resolve the installer's printed absolute executable path, replacing the command
 placeholder below only with that concrete path after an approved update. Replace
 STORE with an explicit human-approved absolute file path. `exec -f` takes a
@@ -393,10 +381,10 @@ output can remain alive indefinitely: after its shutdown budget the host must
 terminate the wrapper. Killing only an intermediary host need not kill secret.
 Consoleless signal delivery is not guaranteed. See [Windows limits](windows.md).
 
-Synthetic argv, protocol and lifecycle tests establish no real Claude Code,
-Codex or OpenCode compatibility, startup, reconnect or shutdown behavior. That
-requires separate versioned real-host evidence. This example grants no hook
-exception and does not change agent-denial rules or installed defaults.
+The argv, protocol and lifecycle of this example are covered by synthetic
+tests only. Startup, reconnect and shutdown in Claude Code, Codex or OpenCode
+have no real-host evidence yet. This example grants no hook exception and does
+not change agent-denial rules or installed defaults.
 
 ## Update, rollback and remove
 
@@ -409,8 +397,8 @@ Set `SECRET_VERSION` (or use `--version` when running the script as a file) for
 an explicit pin or rollback. Pins skip latest resolution and may replace a newer
 version. A separate `INSTALL_DIR` lets you review an older release before changing
 the registration path. Check that release's supported argv. Old Bash-only releases
-are not MCP substitutes. Keep the Bash CLI/guard installation unchanged; no
-automatic fallback or Go hook cutover occurs.
+are not MCP substitutes. Updating the CLI does not change an installed guard
+plugin.
 
 To remove, stop the server, remove only its registration (or uninstall the Desktop
 extension), and delete only the installed secret executable when no other

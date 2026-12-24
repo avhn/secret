@@ -18,7 +18,7 @@ import tomllib
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.6.3"
+VERSION = "0.7.0"
 DOCUMENT = ROOT / "docs/setup.md"
 UNIX_COMMAND = "/ABSOLUTE/INSTALL DIR/secret"
 UNIX_STORE = "file:/ABSOLUTE/STORE DIR/STORE.secret"
@@ -129,18 +129,20 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(argv[1:], ["mcp", "--store", expected])
 
     def test_mcp_argv_contract_matches_go_source(self):
-        cli = (ROOT / "internal/cli/cli.go").read_text()
-        dispatch = cli.split("switch sub {", 1)[1].split("home, homeErr :=", 1)[0]
-        clauses = re.findall(r'case((?:\s*"[^"]+"\s*,?)+):', dispatch)
-        subcommands = {name for clause in clauses for name in re.findall(r'"([^"]+)"', clause)}
+        # The command table drives dispatch, help and the option parsers.
+        table = (ROOT / "internal/cli/usage.go").read_text().split("var commandPages = ", 1)[1].split("\n}\n", 1)[0]
+        pages = re.split(r'\n\t\tname: "', table)[1:]
+        subcommands = {page.split('"', 1)[0] for page in pages}
         self.assertIn("version", subcommands)
         self.assertIn("mcp", subcommands)
         features = (ROOT / "internal/cli/features.go").read_text()
         mcp = features.split("func (c command) mcp(args []string) int {", 1)[1].split("\n}", 1)[0]
-        specification = re.search(r'featureOptions\(args, "([^"]+)"\)', mcp)[1]
-        self.assertEqual(specification, "--store*")
-        flags = {word.rstrip("*") for word in specification.split()}
-        self.assertIn('Enabled: len(options["--store"]) != 0', mcp)
+        self.assertIn('featureOptions("mcp", args)', mcp)
+        page = next(page for page in pages if page.startswith('mcp"'))
+        options = re.findall(r'\{"(--[a-z-]+)[^"]*", "(\*?)"', page)
+        self.assertEqual(options, [("--store", "*")])
+        flags = {name for name, _ in options}
+        self.assertIn('if len(options["--store"]) == 0', mcp)
         self.assertIn("if len(rest) != 0", mcp)
         for language, body in self.examples:
             if language in ("json", "toml"):
@@ -172,10 +174,10 @@ class SetupTests(unittest.TestCase):
                     commands += 1
                 else:
                     self.assertIn(language, ("sh", "powershell"))
-                    self.assertIn("https://raw.githubusercontent.com/avhn/secret/v0.6.3/install.", body)
-                    expected = ('curl -fsSL https://raw.githubusercontent.com/avhn/secret/v0.6.3/install.sh | sh'
+                    self.assertIn("https://raw.githubusercontent.com/avhn/secret/v0.7.0/install.", body)
+                    expected = ('curl -fsSL https://raw.githubusercontent.com/avhn/secret/v0.7.0/install.sh | sh'
                                 if language == 'sh' else
-                                'irm https://raw.githubusercontent.com/avhn/secret/v0.6.3/install.ps1 | iex')
+                                'irm https://raw.githubusercontent.com/avhn/secret/v0.7.0/install.ps1 | iex')
                     self.assertEqual(body.strip(), expected)
         self.assertEqual((configs, commands), (7, 3))
 
@@ -238,7 +240,7 @@ class SetupTests(unittest.TestCase):
     def test_bootstrap_examples_match_readme(self):
         def installers(document):
             return {language: body for language, body in blocks(document)
-                    if "https://raw.githubusercontent.com/avhn/secret/v0.6.3/install." in body}
+                    if "https://raw.githubusercontent.com/avhn/secret/v0.7.0/install." in body}
         canonical = installers(self.document)
         self.assertEqual(set(canonical), {"sh", "powershell"})
         self.assertEqual(installers((ROOT / "README.md").read_text()), canonical)
@@ -250,9 +252,9 @@ class SetupTests(unittest.TestCase):
         self.assertIn("Install or update the Secret CLI", document)
         self.assertEqual(self.document.splitlines()[0], "# Set up Secret MCP")
         headings = re.findall(r"^## (.+)$", document, re.MULTILINE)
-        self.assertEqual(headings, ["Install", "Quick start", "Where values can live",
-                         "For agents", "Connect your agent", "Command overview",
-                         "Security limits", "More", "License"])
+        self.assertEqual(headings, ["Install", "Use it", "Connect your agent",
+                         "Where values can live", "Commands", "Limits", "Docs",
+                         "License"])
         prompt = self.document.split("## Paste to your agent\n\n", 1)[1].split("\n\n", 1)[0]
         self.assertIn("never discover or read stores", prompt)
         self.assertNotIn(prompt, document)
@@ -290,15 +292,15 @@ class SetupTests(unittest.TestCase):
         self.assertIn("v0.3.4 installer uses `secret-go`", self.names_only_document)
         self.assertIn("re-register each MCP client", self.names_only_document)
         urls = re.findall(r"https://raw\.githubusercontent\.com/[^\s`]+", self.document)
-        self.assertEqual(urls, ["https://raw.githubusercontent.com/avhn/secret/v0.6.3/install.sh",
-                                "https://raw.githubusercontent.com/avhn/secret/v0.6.3/install.ps1"])
+        self.assertEqual(urls, ["https://raw.githubusercontent.com/avhn/secret/v0.7.0/install.sh",
+                                "https://raw.githubusercontent.com/avhn/secret/v0.7.0/install.ps1"])
         self.assertIn("curl -fsSL " + urls[0] + " | sh", self.document)
         self.assertIn("irm " + urls[1] + " | iex", self.document)
         self.assertIn("io.github.avhn/secret", self.document)
-        self.assertIn("secret-v0.6.3-desktop.mcpb", self.document)
+        self.assertIn("secret-v0.7.0-desktop.mcpb", self.document)
         for installer in ("install.sh", "install.ps1"):
             source = (ROOT / installer).read_text()
-            self.assertNotIn("0.6.3", source)
+            self.assertNotIn("0.7.0", source)
             self.assertIn("releases/latest", source)
             for option in ("SECRET_VERSION", "SECRET_RELEASE_COMMIT", "INSTALL_DIR", "--version", "--commit", "--dir", "--help"):
                 self.assertIn(option, source)

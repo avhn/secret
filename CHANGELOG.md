@@ -4,7 +4,64 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
-### 0.6.3 (in preparation)
+### 0.7.0 (in preparation)
+
+#### Added
+
+- `secret help CMD`, `secret CMD --help` and `secret CMD -h` print one command:
+  its options, examples, limits and exit statuses. `secret help` is now a
+  one-screen list of commands. Help never opens a store.
+- A mistyped command suggests the closest one. The typed word is not echoed, as it
+  may be a pasted value.
+- Operator, names-only and MCP commands name the option that is missing, repeated
+  or malformed and print a usage line, where they said "invalid operator request".
+- `doctor` accepts store names and plain paths, as `show` does.
+- Completion offers `help`, `-f`, `--audit-dir` and the missing options of
+  `audit`, `completion`, `diff`, `doctor`, `import` and `mcp`. A test keeps
+  completion, parsers and help equal.
+
+#### Fixed
+
+- The MCP server accepts the reserved `_meta` object on `ping`, `tools/list`,
+  `tools/call` and `notifications/initialized`. Clients that send it, for example
+  for progress tokens, got "invalid parameters". `_meta` must be an object, now
+  also on `initialize`.
+- The missing-key hint names the store that was searched, with its labels, quoted
+  for the shell. It always named `~/.secrets.env` before.
+- `doctor` no longer says that the installed CLI is Bash.
+- Completion no longer offers `--label` for `diff`, which rejects it.
+
+#### Changed
+
+- `secret help WORD` exits 1 for an unknown command. It printed the full help and
+  exited 0.
+- `audit` checks its filters before it opens the directory.
+- The README and the site are shorter and lead with the install command and one
+  worked example.
+- CI runs the lanes a change needs and no suite twice. `scripts/ci-scope.sh`
+  stops prose and site changes after lint and runs the exhaustive guard suites
+  only when the guard, its cases or the Go policy changed; `release/*` branches
+  run everything. `main` does not repeat a commit that passed as a pull request.
+- `tests/shard.sh` splits the guard and Codex suites across cores. Every shard
+  records every case and the merge fails if a case never ran.
+- `go test` runs with `-count=1` in CI. The result cache cost macOS runners about
+  ten minutes of file checks after the tests had finished.
+- One complete green candidate run replaces two identical ones. Two independent
+  builds still have to match byte for byte, before the tag and again on it.
+- The GitHub release page shows written notes from `docs/releases/`. Until now
+  every release carried the same sentence.
+- `scripts/bump-version.py` moves all current identities in one step.
+- The release procedure is rewritten without per-release history. The milestone
+  log moved to `docs/design/milestones.md` and the roadmap holds plans only.
+
+## Published releases
+
+### 0.6.3 (2026-12-20, published)
+
+Published at checksum commit C `961d7fa` (tag `v0.6.3`, source S `7e31c33`). The
+MCP Registry record `io.github.avhn/secret` 0.6.3 was published after all six
+public native installs passed in Registry run
+[50584402326](https://github.com/avhn/secret/actions/runs/50584402326).
 
 Security patch with a coordinated identity bump. No CLI identifier, hook
 activation or release inventory changes.
@@ -27,8 +84,6 @@ activation or release inventory changes.
 - Patch the packaging runtimes to Node 26.15.1 and Python 3.14.10, the Windows
   CI oracle to PowerShell 7.6.11 (.NET 10.0.16), and the Registry publisher to
   checksum-pinned 1.8.41. None ships in the release assets.
-
-## Published releases
 
 ### 0.6.2 (2026-11-19, published)
 

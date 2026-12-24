@@ -15,7 +15,7 @@ import textwrap
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.6.3"
+VERSION = "0.7.0"
 TAG = "v" + VERSION
 MANIFEST = "checksums-" + TAG + ".txt"
 HISTORICAL_MANIFESTS = ("dist/checksums-v0.3.0.txt", "dist/checksums-v0.3.1.txt",
@@ -39,10 +39,12 @@ if args[:2] == ["attestation", "download"]:
     sys.exit(0)
 if args[:2] == ["release", "create"]:
     import shutil
-    assert args[2] == "v0.6.3"
+    assert args[2] == "v0.7.0"
     assert "--draft" in args and "--verify-tag" in args
     assert args[args.index("--target") + 1] == os.environ["EXPECTED_COMMIT"]
     assert args[args.index("--repo") + 1] == "avhn/secret"
+    assert "--notes" not in args
+    assert args[args.index("--notes-file") + 1] == "docs/releases/v0.7.0.md"
     assets = [pathlib.Path(arg) for arg in args if arg.startswith("assets/")]
     assert len(assets) == 18
     destination = pathlib.Path(os.environ["GH_RELEASE_ASSETS"])
@@ -53,14 +55,14 @@ if args[:2] == ["release", "create"]:
     sys.exit(0)
 if args[:2] == ["release", "download"]:
     import shutil
-    assert args[2:5] == ["v0.6.3", "--repo", "avhn/secret"]
+    assert args[2:5] == ["v0.7.0", "--repo", "avhn/secret"]
     destination = pathlib.Path(args[args.index("--dir") + 1])
     assert not any(destination.iterdir())
     for asset in pathlib.Path(os.environ["GH_RELEASE_ASSETS"]).iterdir():
         shutil.copyfile(asset, destination / asset.name)
     mode = os.environ.get("GH_MODE")
     if mode == "corrupt-draft":
-        (destination / "secret-v0.6.3-linux-amd64").write_bytes(b"corrupt uploaded binary")
+        (destination / "secret-v0.7.0-linux-amd64").write_bytes(b"corrupt uploaded binary")
     if mode == "extra-draft":
         (destination / "unexpected.exe").write_bytes(b"unexpected")
     if mode == "missing-draft":
@@ -74,8 +76,8 @@ expected = {
     "--repo": "avhn/secret",
     "--source-digest": os.environ["EXPECTED_COMMIT"],
     "--signer-digest": os.environ["EXPECTED_COMMIT"],
-    "--source-ref": "refs/tags/v0.6.3",
-    "--cert-identity": "https://github.com/avhn/secret/.github/workflows/release.yml@refs/tags/v0.6.3",
+    "--source-ref": "refs/tags/v0.7.0",
+    "--cert-identity": "https://github.com/avhn/secret/.github/workflows/release.yml@refs/tags/v0.7.0",
     "--cert-oidc-issuer": "https://token.actions.githubusercontent.com",
     "--format": "json",
 }
@@ -115,7 +117,7 @@ if args == ["env", "GOVERSION"]:
 if args in (["mod", "download"], ["mod", "verify"]):
     sys.exit(0)
 assert args[:3] == ["build", "-trimpath", "-buildvcs=false"]
-assert args[3] == "-ldflags=-buildid= -s -w -X main.version=0.6.3"
+assert args[3] == "-ldflags=-buildid= -s -w -X main.version=0.7.0"
 assert args[4] == "-o" and args[6:] == ["./cmd/secret"]
 if os.environ.get("GO_FAIL_BUILD") == "1": sys.exit(1)
 expected = {"CGO_ENABLED": "0", "GOAMD64": "v1", "GOARM64": "v8.0",
@@ -137,7 +139,7 @@ p = argparse.ArgumentParser()
 for flag in ("version", "darwin-amd64", "darwin-arm64", "windows-amd64", "out"):
     p.add_argument("--" + flag, required=True)
 a = p.parse_args()
-assert a.version == "0.6.3"
+assert a.version == "0.7.0"
 if os.environ.get("PACKAGE_FAIL"): raise SystemExit(1)
 parts = []
 for system, arch in (("darwin", "amd64"), ("darwin", "arm64"), ("windows", "amd64")):
@@ -318,7 +320,7 @@ class ReleaseTest(unittest.TestCase):
             "one space": self.manifest.replace(b"  ", b" "),
             "path": self.manifest.replace(b"  secret", b"  ./secret"),
             "uppercase": self.manifest.upper(),
-            "other version": self.manifest.replace(b"v0.6.3", b"v9.9.9"),
+            "other version": self.manifest.replace(b"v0.7.0", b"v9.9.9"),
             "windows without exe": self.manifest.replace(b".exe", b""),
             "unix with exe": self.manifest.replace(b"linux-amd64\n", b"linux-amd64.exe\n"),
             "six binaries only": b"".join(line for line in lines if b"desktop.mcpb" not in line and b"server.json" not in line),
@@ -745,8 +747,8 @@ class ReleaseTest(unittest.TestCase):
         self.env["EXPECTED_COMMIT"] = final
         # Same mechanical substitution as the rehearsal, only in disposable code.
         verify = self.repo / "scripts/verify-release.sh"
-        verify.write_text(verify.read_text().replace("0.6.3", "0.2.2"))
-        (self.tools / "gh").write_text(GH.replace("0.6.3", "0.2.2"))
+        verify.write_text(verify.read_text().replace("0.7.0", "0.2.2"))
+        (self.tools / "gh").write_text(GH.replace("0.7.0", "0.2.2"))
         self.assert_ok(self.script("verify-release.sh", assets, final))
         calls = Path(self.env["GH_CALLS"]).read_text().splitlines()
         self.assertEqual(len(calls), 5, "old subjects are not Windows/MCPB evidence")
@@ -798,8 +800,96 @@ class WorkflowTest(unittest.TestCase):
             self.assertIn('if [[ "$SECRET" -ef "$ROOT/compat/secret" ]]; then', source)
         ci = (ROOT / ".github/workflows/ci.yml").read_text()
         self.assertNotIn('SECRET_CLI="$GITHUB_WORKSPACE/compat/secret"', ci)
-        self.assertIn('SECRET_REQUIRE_KEYCHAIN=1 /bin/bash tests/test-keychain.sh', ci)
+        # The inventory check runs the suite itself and requires the provider.
+        self.assertNotIn('tests/test-keychain.sh', ci)
+        self.assertIn('[[ "$suite" == keychain ]] && require_keychain=1',
+                      (ROOT / "tests/inventory.sh").read_text())
         self.assertIn('BASH_BIN=/bin/bash /bin/bash tests/inventory.sh --check --suite keychain', ci)
+
+    def test_release_publishes_written_notes(self):
+        notes = (ROOT / "docs/releases" / (TAG + ".md")).read_text()
+        self.assertTrue(notes.startswith("# Secret " + VERSION + "\n"))
+        for heading in ("\n## Highlights\n", "\n## Upgrade\n"):
+            self.assertIn(heading, notes)
+        self.assertNotRegex(notes, "[\u2013\u2014]|(?i:todo|tbd)")
+        self.assertIn("### " + VERSION + " ", (ROOT / "CHANGELOG.md").read_text())
+
+    def test_ci_scope_never_skips_what_a_change_can_break(self):
+        def scope(*paths, option=None):
+            result = subprocess.run(["sh", ROOT / "scripts/ci-scope.sh", *([option] if option else [])],
+                                    input="".join(path + "\n" for path in paths),
+                                    capture_output=True, text=True, check=True)
+            return tuple(line.split("=")[1] == "true" for line in result.stdout.splitlines())
+
+        prose, code, everything = (False, False), (True, False), (True, True)
+        for paths, expected in (
+                (("README.md", "docs/usage.md", "site/index.html"), prose),
+                (("docs/usage.md", "internal/cli/cli.go"), code),
+                (("scripts/build-release.sh",), code),
+                (("unknown/new-directory/file",), code),
+                (("packaging/README.md",), code),
+                (("hooks/guard-secrets",), everything),
+                (("internal/hook/policy/git.go",), everything),
+                (("tests/test-codex.sh",), everything),
+                (("go.sum",), everything),
+                ((), everything)):
+            with self.subTest(paths=paths):
+                self.assertEqual(scope(*paths), expected)
+        self.assertEqual(scope("README.md", option="--all"), everything)
+        self.assertEqual(scope("hooks/guard-secrets", option="--none"), prose)
+        jobs = workflow_jobs("ci.yml")
+        self.assertIn("release/*) set -- --all", jobs["scope"])
+        for name, job in jobs.items():
+            if "    runs-on:" not in job:
+                continue  # The trigger block parses like a job.
+            if name in ("scope", "lint"):
+                self.assertNotIn("needs:", job)
+            else:
+                lane = "guard" if name == "guard" else "code"
+                self.assertIn("    if: needs.scope.outputs." + lane + " == 'true'\n", job)
+
+    def test_pull_requests_replace_superseded_runs_but_tags_never_cancel(self):
+        for name in ("release.yml", "plugin.yml"):
+            workflow = (ROOT / ".github/workflows" / name).read_text()
+            self.assertIn("  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n", workflow)
+            self.assertIn("    paths: ['**', '!docs/**', '!site/**', '!resources/**', '!*.md', "
+                          "'docs/releases/**']\n", workflow)
+
+    def test_version_bump_moves_identities_and_keeps_history(self):
+        with tempfile.TemporaryDirectory(prefix="bump-") as temporary:
+            root = Path(temporary)
+            files = {
+                "scripts/verify-release.sh": 'VERSION = "1.2.3"\n',
+                "README.md": "v1.2.3/install.sh and 11.2.3 and v1.2.3-rc1\r\n",
+                "tests/test-install.sh": "next:1.2.4 pin:1.2.3\n",
+                "CHANGELOG.md": "### 1.2.3\n",
+                "docs/design/plan.md": "since v1.2.3\n",
+                "docs/releases/v1.2.3.md": "# Secret 1.2.3\n",
+                "dist/checksums-v1.2.3.txt": "secret-v1.2.3-linux-amd64\n",
+                "go.sum": "example.test/module v1.2.3 h1:synthetic\n"}
+            for name, content in files.items():
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_bytes(content.encode())
+            (root / "scripts/bump-version.py").write_bytes((ROOT / "scripts/bump-version.py").read_bytes())
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+
+            def bump(*arguments):
+                return subprocess.run([sys.executable, "-I", root / "scripts/bump-version.py", *arguments],
+                                      capture_output=True, text=True)
+
+            for bad in ("1.2.3", "1.2.2", "1.3", "v1.3.0", "01.3.0"):
+                self.assertNotEqual(bump(bad).returncode, 0, bad)
+            moved = ["README.md", "scripts/verify-release.sh", "tests/test-install.sh"]
+            self.assertEqual(bump("1.3.0", "--dry-run").stdout.split(), moved)
+            self.assertEqual((root / "README.md").read_bytes().decode(), files["README.md"])
+            self.assertEqual(bump("1.3.0").stdout.split(), moved)
+            self.assertEqual((root / "README.md").read_bytes(),
+                             b"v1.3.0/install.sh and 11.2.3 and v1.3.0-rc1\r\n")
+            self.assertEqual((root / "tests/test-install.sh").read_text(), "next:1.3.1 pin:1.3.0\n")
+            self.assertEqual((root / "scripts/verify-release.sh").read_text(), 'VERSION = "1.3.0"\n')
+            for name in set(files) - set(moved):
+                self.assertEqual((root / name).read_bytes().decode(), files[name], name)
 
     def test_macos_plugin_verifies_pinned_shellcheck_before_extraction(self):
         job = workflow_jobs("plugin.yml")["plugin-install-macos"]
@@ -817,7 +907,7 @@ class WorkflowTest(unittest.TestCase):
         selectors = re.findall(r"stage=\"\$\(python3 -I -c '([^']+)'\)\"", workflow)
         self.assertEqual(len(selectors), 5)
         self.assertEqual(len(set(selectors)), 1)
-        cases = [('choices=("cli-only", "m4.1")', "v0.6.3", "cli-only"),
+        cases = [('choices=("cli-only", "m4.1")', "v0.7.0", "cli-only"),
                  ('choices=("m4", "m4.1", "v0.3.4")', "v0.3.4", "v0.3.4"),
                  ('choices=("m4", "m4.1")', "v0.2.3", "m4")]
         with tempfile.TemporaryDirectory(prefix="plugin-stage-") as temporary:
@@ -848,7 +938,7 @@ class WorkflowTest(unittest.TestCase):
         self.assertNotIn("--stage m4.1", workflow)
         self.assertIn('sh -n "$cli"', workflow)
         self.assertEqual(workflow.count("if [ -f bin/secret-go ]; then cli=bin/secret-go; fi"), 2)
-        self.assertIn("secret-v0.6.3-windows-amd64.exe", contract["assets"])
+        self.assertIn("secret-v0.7.0-windows-amd64.exe", contract["assets"])
         for name in ("hooks/hooks.json", ".codex-plugin/hooks.json", "codex/hooks.json"):
             hooks = (ROOT / name).read_text()
             self.assertIn("guard-secrets", hooks)
@@ -900,9 +990,9 @@ class WorkflowTest(unittest.TestCase):
                 ("release.yml", ("release-repro", "release-verify", "release-publish")),
                 ("plugin.yml", ("plugin-install-linux", "plugin-install-macos"))):
             if filename == "release.yml":
-                fetch = 'git fetch --no-tags --force origin "refs/tags/v0.6.3:refs/tags/v0.6.3"'
-                tag_type = 'git cat-file -t refs/tags/v0.6.3'
-                peel = "git rev-parse 'refs/tags/v0.6.3^{commit}'"
+                fetch = 'git fetch --no-tags --force origin "refs/tags/v0.7.0:refs/tags/v0.7.0"'
+                tag_type = 'git cat-file -t refs/tags/v0.7.0'
+                peel = "git rev-parse 'refs/tags/v0.7.0^{commit}'"
                 final = "$GITHUB_SHA"
             else:
                 fetch = 'git fetch --no-tags --force origin "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"'
@@ -925,7 +1015,7 @@ class WorkflowTest(unittest.TestCase):
                     self.assertLess(job.index(fetch), entry.start())
                     if filename == "plugin.yml":
                         self.assertIn("if: inputs.published || inputs.commit != ''", job)
-                        self.assertIn('test "$RELEASE_TAG" = v0.6.3', job)
+                        self.assertIn('test "$RELEASE_TAG" = v0.7.0', job)
                         self.assertLess(job.index(fetch), job.index("--published"))
 
     def test_real_provenance_rehearsal_is_read_only_and_runs_on_pr_head(self):
@@ -948,7 +1038,7 @@ class WorkflowTest(unittest.TestCase):
         rehearsal = (ROOT / "scripts/rehearse-release.py").read_text()
         self.assertIn('TAG = "v0.2.2"', rehearsal)
         self.assertIn('FINAL = "68b2cf8c5e9196f4d79afc032ea95b535751971d"', rehearsal)
-        self.assertIn('source.replace("0.6.3", "0.2.2")', rehearsal)
+        self.assertIn('source.replace("0.7.0", "0.2.2")', rehearsal)
         self.assertIn('"cat-file", "-t", "refs/tags/" + TAG', rehearsal)
         self.assertIn('run("sh", verify, assets, FINAL, env=env)', rehearsal)
         self.assertIn('"--bundle-dir", bundles', rehearsal)
@@ -957,11 +1047,11 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn('run("sh", install, "--from-dir", corrupt, env=bad_env, deny=True)', rehearsal)
         self.assertIn('run("sh", verify, assets, source, env=env, deny=True)', rehearsal)
         self.assertIn('("--source-digest", source)', rehearsal)
-        self.assertIn('("--source-ref", "refs/tags/v0.6.3")', rehearsal)
+        self.assertIn('("--source-ref", "refs/tags/v0.7.0")', rehearsal)
         self.assertIn('"--offline", "--from-dir", inputs', rehearsal)
         self.assertIn('"worktree", "remove", "--force", worktree', rehearsal)
         self.assertLess(rehearsal.index('worktree / "scripts/build-release.sh"'),
-                        rehearsal.index('source.replace("0.6.3", "0.2.2")'))
+                        rehearsal.index('source.replace("0.7.0", "0.2.2")'))
 
     def test_gh_attestation_argvs_respect_mutually_exclusive_flag_groups(self):
         # gh 2.102.0 verify/verify.go and download/download.go declare these
@@ -1023,7 +1113,7 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn('for asset in artifacts-a/*', repro)
         self.assertIn('find artifacts-a -type f | wc -l)" -eq 9', repro)
         self.assertIn('find artifacts-b -type f | wc -l)" -eq 9', repro)
-        self.assertIn('cmp dist/checksums-v0.6.3.txt', repro)
+        self.assertIn('cmp dist/checksums-v0.7.0.txt', repro)
         # The complete build, not the tests, invokes the two frozen lane APIs.
         build = (ROOT / "scripts/build-release.sh").read_text()
         self.assertIn('npm ci --ignore-scripts', build)
@@ -1044,7 +1134,7 @@ class WorkflowTest(unittest.TestCase):
                                      "release-rehearsal"})
         for name in ("release-attest", "release-verify", "release-publish"):
             self.assertIn("github.event_name == 'push'", jobs[name])
-            self.assertIn("github.ref == 'refs/tags/v0.6.3'", jobs[name])
+            self.assertIn("github.ref == 'refs/tags/v0.7.0'", jobs[name])
             self.assertIn("github.repository == 'avhn/secret'", jobs[name])
         for name in ("release-build-a", "release-build-b"):
             self.assertIn("cache: false", jobs[name])
@@ -1057,7 +1147,7 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn('select(.type == "required_reviewers" and (.reviewers | length) > 0)', jobs["release-verify"])
         self.assertIn("if: vars.SECRET_RELEASE_APPROVAL_GATE == 'enabled'", jobs["release-verify"])
         self.assertIn(".deployment_branch_policy.custom_branch_policies == true", jobs["release-verify"])
-        self.assertIn('[{"name": "v0.6.3", "type": "tag"}]', jobs["release-verify"])
+        self.assertIn('[{"name": "v0.7.0", "type": "tag"}]', jobs["release-verify"])
         self.assertNotIn("prevent_self_review", jobs["release-verify"])
         self.assertIn("attestations: read", jobs["release-verify"])
         for job, dependency in (("release-attest", "release-repro"),

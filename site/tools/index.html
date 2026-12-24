@@ -23,7 +23,7 @@
 <link rel="icon" href="/secret/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/secret/assets/style.css">
 <script src="/secret/assets/copy.js" defer></script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","@id":"https://avhn.github.io/secret/#software","name":"Secret","url":"https://avhn.github.io/secret/","description":"Secret: credentials for coding agents. A Go CLI that redacts literal values from program output, a names-only MCP server and a guard hook. Accident prevention, not a sandbox.","operatingSystem":"Linux, macOS, Windows","applicationCategory":"DeveloperApplication","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://github.com/avhn/secret/blob/main/LICENSE","softwareVersion":"0.6.3","downloadUrl":"https://github.com/avhn/secret/releases","codeRepository":"https://github.com/avhn/secret","programmingLanguage":"Go"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","@id":"https://avhn.github.io/secret/#software","name":"Secret","url":"https://avhn.github.io/secret/","description":"Secret: credentials for coding agents. A Go CLI that redacts literal values from program output, a names-only MCP server and a guard hook. Accident prevention, not a sandbox.","operatingSystem":"Linux, macOS, Windows","applicationCategory":"DeveloperApplication","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://github.com/avhn/secret/blob/main/LICENSE","softwareVersion":"0.7.0","downloadUrl":"https://github.com/avhn/secret/releases","codeRepository":"https://github.com/avhn/secret","programmingLanguage":"Go"}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://avhn.github.io/secret/"},{"@type":"ListItem","position":2,"name":"Tools","item":"https://avhn.github.io/secret/tools/"}]}</script>
 </head>
 <body>
@@ -60,9 +60,9 @@
 <dt id="cli-clip"><code>secret clip FILE KEY [SECONDS]</code></dt>
 <dd>Copies a value and clears the clipboard after 45 seconds unless you have copied something else since. Agents use it only when you ask for the clipboard.</dd>
 <dt id="cli-version"><code>secret version</code>, <code>secret --version</code></dt>
-<dd>Prints the release, for example <code>secret 0.6.3 (go)</code>.</dd>
-<dt id="cli-help"><code>secret help</code></dt>
-<dd>The full reference, including exit statuses.</dd>
+<dd>Prints the release, for example <code>secret 0.7.0 (go)</code>.</dd>
+<dt id="cli-help"><code>secret help [CMD]</code></dt>
+<dd>Lists the commands, or prints the options, examples, limits and exit statuses of one.</dd>
 </dl></section>
 <section aria-labelledby="cli-human"><h2 id="cli-human">Human-only commands</h2>
 <p>The guard denies these to agents.</p>
@@ -108,6 +108,6 @@
 <section aria-labelledby="mcp-protocol"><h2 id="mcp-protocol">Protocol details</h2>
 <ul><li>Newline-delimited JSON-RPC over stdio. The server identifies as <code>secret-metadata</code> version <code>1</code> and answers protocol <code>2025-06-18</code>, or <code>2024-11-05</code> and <code>2025-03-26</code> when the client requests them.</li><li>Input frames are bounded to 64 KiB and responses to 4 MiB. Batches and duplicate JSON keys are rejected.</li><li>Error messages never echo input, parser diagnostics, store errors, argv or provider stderr.</li><li>Up to 64 distinct <code>--store</code> references per server; file references must be absolute.</li></ul></section>
 </main>
-<footer class="site-footer"><div class="wrap footer-inner"><div><p><strong>Secret</strong> / Go CLI, names-only MCP server and guard hook. GPL-3.0-or-later licensed.</p><p>Accident prevention, not a sandbox. Installing it does not establish fail-closed host protection.</p></div><nav class="footer-links" aria-label="Project links"><a href="https://github.com/avhn/secret">Source</a><a href="https://github.com/avhn/secret/releases">Releases</a><a href="https://github.com/avhn/secret/blob/main/LICENSE">License</a></nav></div></footer>
+<footer class="site-footer"><div class="wrap footer-inner"><div><p><strong>Secret</strong> / Go CLI, names-only MCP server and guard hook. GPL-3.0-or-later licensed.</p></div><nav class="footer-links" aria-label="Project links"><a href="https://github.com/avhn/secret">Source</a><a href="https://github.com/avhn/secret/releases">Releases</a><a href="https://github.com/avhn/secret/blob/main/LICENSE">License</a></nav></div></footer>
 </body>
 </html>
