@@ -23,7 +23,8 @@ class RuntimeInventoryTests(unittest.TestCase):
             tests.mkdir()
             inventory = root / "testdata/inventory"
             inventory.mkdir(parents=True)
-            shutil.copyfile(ROOT / "tests/inventory.sh", tests / "inventory.sh")
+            for script in ("inventory.sh", "shard.sh"):
+                shutil.copyfile(ROOT / "tests" / script, tests / script)
             rows = ["guard\trequired\tdecision\tallow\n"] + [
                 "guard\t" + name + "\tdecision\t" + ("deny" if changed_deny else "allow") + "\n"
                 for name in CONDITIONAL

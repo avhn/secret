@@ -1,17 +1,19 @@
 name: plugin install
 
 on:
+  # Prose and site changes cannot alter a release asset; ci.yml still checks them.
   pull_request:
+    paths: ['**', '!docs/**', '!site/**', '!resources/**', '!*.md', 'docs/releases/**']
   workflow_dispatch:
     inputs:
       published:
-        description: Repeat against published v0.6.3 assets from final checksum commit C
+        description: Repeat against published v0.7.0 assets from final checksum commit C
         type: boolean
         default: false
       tag:
         description: Exact published tag
         type: string
-        default: v0.6.3
+        default: v0.7.0
       commit:
         description: Authenticated full checksum commit C (required for published checks)
         type: string
@@ -26,6 +28,12 @@ on:
         description: Authenticated full checksum commit C
         required: true
         type: string
+
+# A new push to a pull request replaces the run it supersedes. Runs called by
+# registry.yml have no pull request, so each one keeps its own group.
+concurrency:
+  group: plugin-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -44,7 +52,7 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag }}
           RELEASE_COMMIT: ${{ inputs.commit }}
         run: |
-          test "$RELEASE_TAG" = v0.6.3
+          test "$RELEASE_TAG" = v0.7.0
           printf '%s\n' "$RELEASE_COMMIT" | grep -Eq '^[0-9a-f]{40}$'
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -180,14 +188,14 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag }}
           RELEASE_COMMIT: ${{ inputs.commit }}
         run: |
-          test "$RELEASE_TAG" = v0.6.3
+          test "$RELEASE_TAG" = v0.7.0
           git fetch --no-tags --force origin "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
           test "$(git rev-parse --is-shallow-repository)" = false
           test "$(git cat-file -t "refs/tags/$RELEASE_TAG")" = tag
           test "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" = "$RELEASE_COMMIT"
           test "$(git rev-parse HEAD)" = "$RELEASE_COMMIT"
-          test -f dist/checksums-v0.6.3.txt
-          git diff --exit-code HEAD -- dist/checksums-v0.6.3.txt
+          test -f dist/checksums-v0.7.0.txt
+          git diff --exit-code HEAD -- dist/checksums-v0.7.0.txt
           sh scripts/verify-release.sh --source
       - name: Public anonymous standalone and authenticated checkout installs
         if: inputs.published || inputs.commit != ''
@@ -296,14 +304,14 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag }}
           RELEASE_COMMIT: ${{ inputs.commit }}
         run: |
-          test "$RELEASE_TAG" = v0.6.3
+          test "$RELEASE_TAG" = v0.7.0
           git fetch --no-tags --force origin "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
           test "$(git rev-parse --is-shallow-repository)" = false
           test "$(git cat-file -t "refs/tags/$RELEASE_TAG")" = tag
           test "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" = "$RELEASE_COMMIT"
           test "$(git rev-parse HEAD)" = "$RELEASE_COMMIT"
-          test -f dist/checksums-v0.6.3.txt
-          git diff --exit-code HEAD -- dist/checksums-v0.6.3.txt
+          test -f dist/checksums-v0.7.0.txt
+          git diff --exit-code HEAD -- dist/checksums-v0.7.0.txt
           sh scripts/verify-release.sh --source
       - name: Public anonymous standalone and authenticated checkout installs
         if: inputs.published || inputs.commit != ''

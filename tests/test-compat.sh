@@ -17,7 +17,7 @@ mkdir -p "$TMP/checkout/compat" "$TMP/checkout/bin" "$TMP/checkout/tests" "$TMP/
 cp "$ROOT/examples/ripgreprc" "$TMP/checkout/examples/ripgreprc"
 cp "$ROOT/compat/secret" "$TMP/checkout/compat/secret"
 cp "$ROOT/bin/secret" "$TMP/checkout/bin/secret"
-cp "$ROOT/tests/test-secret.sh" "$ROOT/tests/test-backends.sh" "$ROOT/tests/inventory.sh" "$TMP/checkout/tests/"
+cp "$ROOT/tests/test-secret.sh" "$ROOT/tests/test-backends.sh" "$ROOT/tests/inventory.sh" "$ROOT/tests/shard.sh" "$TMP/checkout/tests/"
 cp "$ROOT"/testdata/inventory/secret*.tsv "$ROOT"/testdata/inventory/backends*.tsv "$TMP/checkout/testdata/inventory/"
 chmod +x "$TMP/checkout/compat/secret" "$TMP/checkout/bin/secret"
 cmp "$ROOT/compat/secret" "$TMP/checkout/compat/secret"
@@ -45,8 +45,11 @@ for phase in original broken; do
             SECRET_TEST_RESULTS="$TMP/$phase-$suite.results" \
             SECRET_TEST_INVENTORY="$TMP/$phase-$suite.inventory" \
             "$RUNTIME" "$TMP/checkout/tests/test-$suite.sh"
-        BASH_BIN="$RUNTIME" "$RUNTIME" "$TMP/checkout/tests/inventory.sh" --check --suite "$suite"
-        if [[ "$phase" == broken ]]; then
+        # The broken phase must match the original one byte for byte, so the
+        # committed inventory needs checking only once.
+        if [[ "$phase" == original ]]; then
+            BASH_BIN="$RUNTIME" "$RUNTIME" "$TMP/checkout/tests/inventory.sh" --check --suite "$suite"
+        else
             cmp "$TMP/original-$suite.results" "$TMP/broken-$suite.results"
             cmp "$TMP/original-$suite.inventory" "$TMP/broken-$suite.inventory"
         fi

@@ -12,6 +12,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 PASSED=0 FAILED=0
+# shellcheck source=tests/shard.sh
+source "$ROOT/tests/shard.sh"
 # Alternate commands are split as arguments, never evaluated as shell source.
 if [[ -n "${SECRET_GUARD:-}" ]]; then
     read -r -a GUARD_ARGS <<<"$SECRET_GUARD"
@@ -34,6 +36,7 @@ audit27_case() {
     # shellcheck disable=SC2053  # match the focused synthetic-case glob
     if [[ -n "${SECRET_TEST_FILTER:-}" && "$name" != $SECRET_TEST_FILTER ]]; then return 0; fi
     [[ -z "${SECRET_TEST_INVENTORY:-}" ]] || printf '%s\t%s\tdecision\t%s\n' codex "$name" "$expected" >>"$SECRET_TEST_INVENTORY"
+    in_shard codex "$name" || return 0
     jq -cn --arg w "$TMP/work" '{hook_event_name:"PreToolUse",session_id:"synthetic",turn_id:"synthetic",model:"synthetic",permission_mode:"default",tool_use_id:"synthetic",transcript_path:null,cwd:$w,tool_name:"Bash",tool_input:{command:"true"}} | '"$filter" >"$TMP/audit27-envelope"
     started="$(perl -MTime::HiRes=time -e 'print time')"
     if PATH="${4:-$PATH}" perl -e 'alarm 4; exec @ARGV' "${GUARD_ARGS[@]}" <"$TMP/audit27-envelope" 2>"$TMP/audit27-error" >"$TMP/$name.out"; then
@@ -547,6 +550,7 @@ check() {
         [[ "$tool" != Bash ]] || category=pending-M2-ast
         printf 'codex\t%s\t%s\n' "$name" "$category" >>"$SECRET_TEST_CATEGORIES"
     fi
+    in_shard codex "$name" || return 0
     # A fail-closed deadline on a loaded runner can over-deny once. Replay the
     # identical envelope once for an unexpected deny only; a deterministic
     # over-denial still fails, and unexpected allows or crashes never replay.
@@ -1016,6 +1020,7 @@ done
 audit20_raw() {
     local name="$1" expected="$2" encoded="$3" got output
     [[ -z "${SECRET_TEST_INVENTORY:-}" ]] || printf 'codex\t%s\tdecision\t%s\n' "$name" "$expected" >>"$SECRET_TEST_INVENTORY"
+    in_shard codex "$name" || return 0
     printf '%b' "$encoded" >"$TMP/audit20-envelope"
     if "${GUARD_ARGS[@]}" <"$TMP/audit20-envelope" >"$TMP/$name.out"; then
         output="$(cat "$TMP/$name.out")"
@@ -1725,6 +1730,7 @@ audit22_large() {
     # shellcheck disable=SC2053  # same focused filter as ordinary cases
     if [[ -n "${SECRET_TEST_FILTER:-}" && audit22_n14_oversized != $SECRET_TEST_FILTER ]]; then return 0; fi
     [[ -z "${SECRET_TEST_INVENTORY:-}" ]] || printf '%s\taudit22_n14_oversized\tdecision\tdeny\n' codex >>"$SECRET_TEST_INVENTORY"
+    in_shard codex audit22_n14_oversized || return 0
     perl -e 'print qq({"tool_name":"Bash","cwd":"/synthetic","tool_input":{"command":"echo ), "x" x (16 * 1024 * 1024), qq("}})' >"$TMP/audit22-large"
     if perl -e 'alarm 3; exec @ARGV' "${GUARD_ARGS[@]}" <"$TMP/audit22-large" >"$TMP/audit22_n14_oversized.out"; then
         output="$(cat "$TMP/audit22_n14_oversized.out")"
@@ -1754,6 +1760,7 @@ audit23_envelope() {
     # shellcheck disable=SC2053  # same focused filter as ordinary cases
     if [[ -n "${SECRET_TEST_FILTER:-}" && "$name" != $SECRET_TEST_FILTER ]]; then return 0; fi
     [[ -z "${SECRET_TEST_INVENTORY:-}" ]] || printf '%s\t%s\tdecision\t%s\n' codex "$name" "$expected" >>"$SECRET_TEST_INVENTORY"
+    in_shard codex "$name" || return 0
     if perl -e 'alarm 4; exec @ARGV' "${guard_cmd[@]}" <"$TMP/audit23-envelope" 2>"$TMP/audit23-error" >"$TMP/$name.out"; then
         output="$(cat "$TMP/$name.out")"
     else

@@ -27,6 +27,8 @@ case "$SUITE" in
     '' | guard | secret | backends | codex | libsecret | keychain) ;;
     *) printf 'unknown suite: %s\n' "$SUITE" >&2; exit 2 ;;
 esac
+# shellcheck source=tests/shard.sh
+source "$ROOT/tests/shard.sh"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 FAILED=0
@@ -44,14 +46,13 @@ for suite in "${SUITES[@]}"; do
         exit 2
     fi
     raw="$TMP/$suite.raw"
-    : >"$raw"
     # Explicitly require providers so a skipped suite cannot create an empty inventory.
     require_libsecret=0 require_keychain=0
     [[ "$suite" == libsecret ]] && require_libsecret=1
     [[ "$suite" == keychain ]] && require_keychain=1
-    if ! env SECRET_TEST_INVENTORY="$raw" SECRET_REQUIRE_LIBSECRET="$require_libsecret" \
-        SECRET_REQUIRE_KEYCHAIN="$require_keychain" SECRET_CLI="$ROOT/compat/secret" "${BASH_BIN:-bash}" \
-        "$ROOT/tests/test-$suite.sh" >"$TMP/$suite.log" 2>&1; then
+    if ! SECRET_REQUIRE_LIBSECRET="$require_libsecret" SECRET_REQUIRE_KEYCHAIN="$require_keychain" \
+        SECRET_CLI="$ROOT/compat/secret" \
+        run_suite "$ROOT/tests/test-$suite.sh" "$raw" "$TMP/$suite.results" "$TMP/$suite.log"; then
         cat "$TMP/$suite.log" >&2
         printf '%s: suite failed\n' "$suite" >&2
         FAILED=1

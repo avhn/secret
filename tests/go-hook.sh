@@ -14,10 +14,10 @@ log_tail() {
     printf '%s: last 40 lines of suite log (synthetic- lines redacted)\n' "$1" >&2
     tail -n 40 "$2" | sed -e 's/.*synthetic-.*/[redacted: line matches synthetic- value pattern]/' >&2
 }
-: >"$tmp/results"
-: >"$tmp/inventory"
-SECRET_GUARD="$binary hook $host" SECRET_TEST_RESULTS="$tmp/results" SECRET_TEST_INVENTORY="$tmp/inventory" \
-    "${BASH_BIN:-bash}" "$root/tests/test-$suite.sh" >"$tmp/log" 2>&1 || true
+# shellcheck source=tests/shard.sh
+source "$root/tests/shard.sh"
+SECRET_GUARD="$binary hook $host" \
+    run_suite "$root/tests/test-$suite.sh" "$tmp/inventory" "$tmp/results" "$tmp/log" || true
 if ! grep -Eq '^[0-9]+ passed, [0-9]+ failed' "$tmp/log"; then
     printf '%s: suite did not finish\n' "$suite" >&2
     log_tail "$suite" "$tmp/log"

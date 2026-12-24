@@ -22,8 +22,9 @@ These offline checks do not prove installed-host protection or native runtime su
 ```bash
 bash tests/test-secret.sh    # CLI; Perl, Python 3 and ripgrep
 bash tests/test-backends.sh  # disposable provider stub
-bash tests/test-guard.sh     # Claude Code guard; jq
-bash tests/test-codex.sh     # Codex guard
+bash tests/inventory.sh --check --suite guard  # every Claude Code guard case, split across cores; jq
+bash tests/inventory.sh --check --suite codex  # every Codex guard case
+SECRET_TEST_FILTER='git_globals_*' bash tests/test-guard.sh  # one group while you work
 shellcheck compat/secret bin/secret hooks/guard-secrets tests/*.sh
 ```
 
@@ -31,7 +32,7 @@ The four CLI/provider suites also accept `SECRET_CLI=/absolute/path/to/secret` t
 
 The Claude and Codex guard suites also accept `SECRET_GUARD='/absolute/path/to/secret hook claude'` and `SECRET_GUARD='/absolute/path/to/secret hook codex'` respectively. Run `bash tests/go-hook.sh guard /absolute/path/to/secret claude` and `bash tests/go-hook.sh codex /absolute/path/to/secret codex` to require exact case outcomes from `testdata/inventory/go-hook-divergence.tsv`. The listed `pending-M2-ast` shell cases are not yet protected by Go; the Bash guard remains installed. Malformed-call denials are recorded in [hook tightening decisions](docs/design/hook-tightening.md). Do not broaden a divergence list without classifying the cause.
 
-In isolated provider environments, run `SECRET_REQUIRE_LIBSECRET=1 bash tests/test-libsecret.sh` on Linux and `SECRET_REQUIRE_KEYCHAIN=1 bash tests/test-keychain.sh` on macOS. These suites use synthetic fixtures; CI provides the required isolation. Run the Go versions only on the corresponding isolated CI runners, never against a normal keyring or Keychain. For Go changes, check `gofmt -l .`, `go vet ./...` and `go test ./...`; CI also runs `go test -race ./...`, a `go mod tidy` diff check and cross-compilation. The macOS CI matrix also tests stock Bash 3.2.
+In isolated provider environments, run `SECRET_REQUIRE_LIBSECRET=1 bash tests/test-libsecret.sh` on Linux and `SECRET_REQUIRE_KEYCHAIN=1 bash tests/test-keychain.sh` on macOS. These suites use synthetic fixtures; CI provides the required isolation. Run the Go versions only on the corresponding isolated CI runners, never against a normal keyring or Keychain. For Go changes, check `gofmt -l .`, `go vet ./...` and `go test ./...`; CI also runs the race detector and a `go mod tidy` diff check. The macOS shell jobs use stock Bash 3.2. CI runs only the lanes a change needs; `scripts/ci-scope.sh` holds the rules.
 
 ## M3 operator and metadata tests
 
@@ -164,18 +165,16 @@ Keep all previous Go, race, shell, provider, Bash 3.2 and exact inventory gates.
 M5d passed its hosted gate in PR #28; changed inputs still require the applicable
 hosted jobs. Local tests alone do not establish new native or release evidence.
 
-## M4 release, launcher and offline host tests
+## Release, launcher and offline host tests
 
-M4's v0.2.3 release is complete. The v0.6.3 preparation retains packaging and
-advances all four manifests to 0.6.3. The owner-approved CLI-only extraction puts
-the verified launcher at `bin/secret`, retaining Bash at `compat/secret`.
-Claude/Codex hooks remain Bash. M4.1 still owns `onFailure: "block"`, `guard-go`
-activation and Go hook output-contract changes, waiting sponsorship. See [the release plan](docs/design/v0.3.0-plan.md),
-[installation](docs/install.md) and [release approvals](docs/release.md).
+`bin/secret` launches the verified Go release and `compat/secret` keeps the Bash
+CLI. The Claude Code and Codex hooks run the Bash guard. `onFailure: "block"`,
+`guard-go` activation and the Go hook output contract wait for real-host evidence
+(M4.1). See [installation](docs/install.md) and [releases](docs/release.md).
 
-New production files are `scripts/build-release.sh`, `scripts/verify-release.sh`,
-`scripts/install-release.sh`, `hooks/guard-go` and `bin/secret`. New workflows
-are `release.yml`, `plugin.yml` and inactive `host-hooks.yml`. Synthetic fixtures
+The release path is `scripts/build-release.sh`, `scripts/verify-release.sh`,
+`scripts/install-release.sh`, `hooks/guard-go` and `bin/secret`. Its workflows are
+`release.yml`, `plugin.yml` and inactive `host-hooks.yml`. Synthetic fixtures
 live in `testdata/plugin/` and `testdata/host-hooks/`; `tests/host-hook-fixture.go`
 is test-only under `-tags hosthookfixture`, never a shipped binary.
 
@@ -229,7 +228,7 @@ CI runs independent macOS full assembly plus native Linux/macOS/Windows
 amd64/arm64 candidate and public-install jobs. Release workflows explicitly use
 `--stage cli-only`, the final Go CLI plus unchanged Bash hook contract.
 The test default is `cli-only`; `--stage m4.1` preserves the stronger
-activation assertions for that milestone. Do not use it as a v0.6.3 gate or
+activation assertions for that milestone. Do not use it as a release gate or
 weaken other assertions. Tests assert
 statuses, JSON and filesystem execution witnesses, not diagnostics alone.
 `.secret-release-test-fixture` is forbidden in the shipped tree, S and C,
