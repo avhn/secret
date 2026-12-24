@@ -13,7 +13,7 @@ func TestWindowsDefaultsRejectAmbiguousOverrides(t *testing.T) {
 	} {
 		loc := Locator{SecretsDir: overrides[0], SecretsEnv: overrides[1],
 			IsFile: func(string) bool { t.Fatal("invalid default reached filesystem"); return false },
-			Glob:   func(string) ([]string, error) { t.Fatal("invalid default reached glob"); return nil, nil },
+			Names:  func(string) []string { t.Fatal("invalid default reached the directory"); return nil },
 		}
 		if _, err := loc.Defaults(); err != ErrInvalidKeystoreName {
 			t.Fatal("ambiguous default accepted")

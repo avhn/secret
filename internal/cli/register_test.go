@@ -178,7 +178,7 @@ func TestOnePasswordMixedBashDiscovery(t *testing.T) {
 	if !bytes.Contains(output, []byte("libsecret:legacy")) || !bytes.Contains(output, []byte("file.secret")) || bytes.Contains(output, []byte("onepassword")) {
 		t.Fatal("Bash discovery changed")
 	}
-	loc := store.Locator{SecretsDir: dir, Home: root, IsFile: func(path string) bool { info, err := os.Stat(path); return err == nil && info.Mode().IsRegular() }, Glob: filepath.Glob}
+	loc := store.Locator{SecretsDir: dir, Home: root, IsFile: func(path string) bool { info, err := os.Stat(path); return err == nil && info.Mode().IsRegular() }}
 	c := command{dir: dir, loc: loc, onePasswordTest: true}
 	refs, err := c.defaults()
 	if err != nil || !strings.Contains(strings.Join(refs, ","), "onepassword:test") {

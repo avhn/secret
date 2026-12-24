@@ -186,12 +186,12 @@ func (c command) stashHint(o launchOptions) string {
 	return hint + " " + pasteable(o.lastFile)
 }
 
-// pasteable quotes a path for this platform's shell. Control characters could
-// drive the terminal and PowerShell also ends a string at typographic quotes, so
-// a path with either becomes the placeholder FILE.
+// pasteable quotes a path for this platform's shell. Control and invisible
+// formatting characters could drive or mislead the terminal, and PowerShell also
+// ends a string at typographic quotes. A path with any becomes the placeholder FILE.
 func pasteable(path string) string {
 	unsafe := func(r rune) bool {
-		return unicode.IsControl(r) || r >= '\u2018' && r <= '\u201b' || r == unicode.ReplacementChar
+		return unicode.In(r, unicode.Cc, unicode.Cf, unicode.Zl, unicode.Zp) || r >= '\u2018' && r <= '\u201b' || r == unicode.ReplacementChar
 	}
 	if strings.ContainsFunc(path, unsafe) {
 		return "FILE"

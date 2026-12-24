@@ -411,6 +411,22 @@ func TestDefaultsTreatDotFilesLikeAShell(t *testing.T) {
 	}
 }
 
+func TestDefaultsReadTheDirectoryLiterally(t *testing.T) {
+	dir := filepath.Join(testutil.TempDir(t), "br[a]cket")
+	if err := testutil.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "one.secret")
+	if err := testutil.WriteFile(path, []byte("TOKEN=synthetic\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SECRETS_DIR", dir)
+	t.Setenv("SECRETS_ENV", filepath.Join(dir, "missing.env"))
+	if status, out, diagnostic := runCLI("list"); status != 0 || out != path+"\n" {
+		t.Errorf("list: status %d stdout %q stderr %q", status, out, diagnostic)
+	}
+}
+
 func TestDoctorAcceptsStoreNames(t *testing.T) {
 	dir, ref := featureFixture(t)
 	path := strings.TrimPrefix(ref, "file:")
@@ -466,7 +482,7 @@ func TestMissingKeyHint(t *testing.T) {
 	if got, want := c.stashHint(launchOptions{files: []string{"age:team"}, lastFile: "age:team"}), "secret stash --age-identity "+shellQuote(identity, windows)+" age:team"; got != want {
 		t.Errorf("age hint %q, want %q", got, want)
 	}
-	for _, path := range []string{"a\x1bb", "a\nb", "it\u2019s", "\xff"} {
+	for _, path := range []string{"a\x1bb", "a\nb", "it\u2019s", "\xff", "a\u202eb", "a\u2028b"} {
 		if got := pasteable(path); got != "FILE" {
 			t.Errorf("hint repeats an unsafe path as %q", got)
 		}

@@ -2,10 +2,9 @@ package store
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
-	"sort"
 	"strings"
 
 	"github.com/avhn/secret/internal/secure"
@@ -18,7 +17,15 @@ var backendName = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]*$`)
 type Locator struct {
 	Home, SecretsEnv, SecretsDir string
 	IsFile                       func(string) bool
-	Glob                         func(string) ([]string, error)
+	// Names replaces DirectoryNames in tests.
+	Names func(dir string) []string
+}
+
+func (l Locator) names(dir string) []string {
+	if l.Names != nil {
+		return l.Names(dir)
+	}
+	return DirectoryNames(dir)
 }
 
 func (l Locator) envFile() string {
@@ -65,10 +72,27 @@ func (l Locator) Resolve(name string) (string, error) {
 	return hidden, nil
 }
 
-// WithoutHidden drops dot files from the matches of a pattern that starts with *.
-// A shell glob never matches them there, but filepath.Glob does.
-func WithoutHidden(paths []string) []string {
-	return slices.DeleteFunc(paths, func(path string) bool { return strings.HasPrefix(filepath.Base(path), ".") })
+// DirectoryNames lists dir in byte order. A missing or unreadable directory has no
+// names, as for a shell glob without matches.
+func DirectoryNames(dir string) []string {
+	entries, _ := os.ReadDir(dir)
+	names := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		names = append(names, entry.Name())
+	}
+	return names
+}
+
+// VisiblePaths returns what a shell's "$dir"/*suffix matches: never dot files, and
+// pattern characters in dir are literal. filepath.Glob differs in both.
+func VisiblePaths(dir, suffix string) []string {
+	var paths []string
+	for _, name := range DirectoryNames(dir) {
+		if !strings.HasPrefix(name, ".") && strings.HasSuffix(name, suffix) {
+			paths = append(paths, filepath.Join(dir, name))
+		}
+	}
+	return paths
 }
 
 // Defaults lists file stores in Bash discovery order. Manifest discovery is
@@ -81,21 +105,16 @@ func (l Locator) Defaults() ([]string, error) {
 	if l.IsFile(l.envFile()) {
 		files = append(files, l.envFile())
 	}
-	for _, pattern := range []string{"*.secret", ".*.secret"} {
-		names, err := l.Glob(filepath.Join(l.dir(), pattern))
-		if err != nil {
-			return nil, err
-		}
-		if pattern == "*.secret" {
-			names = WithoutHidden(names)
-		}
-		sort.Strings(names)
+	// Visible names first, then hidden ones: "$dir"/*.secret "$dir"/.*.secret.
+	names := l.names(l.dir())
+	for _, hidden := range []bool{false, true} {
 		for _, name := range names {
-			if strings.HasSuffix(name, "~") || strings.HasSuffix(name, ".swp") || strings.HasSuffix(name, ".bak") {
+			visible, dotted := strings.CutPrefix(name, ".")
+			if dotted != hidden || !strings.HasSuffix(visible, ".secret") {
 				continue
 			}
-			if l.IsFile(name) {
-				files = append(files, name)
+			if path := filepath.Join(l.dir(), name); l.IsFile(path) {
+				files = append(files, path)
 			}
 		}
 	}

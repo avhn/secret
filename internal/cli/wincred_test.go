@@ -29,7 +29,7 @@ func TestWincredInventoryAndNoFileFallback(t *testing.T) {
 	if err := testutil.WriteFile(file, []byte("PLAIN=synthetic-value-sentinel\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	c := command{dir: dir, loc: store.Locator{Home: dir, SecretsDir: dir, SecretsEnv: filepath.Join(dir, "missing.env"), IsFile: func(p string) bool { info, err := os.Stat(p); return err == nil && info.Mode().IsRegular() }, Glob: filepath.Glob}}
+	c := command{dir: dir, loc: store.Locator{Home: dir, SecretsDir: dir, SecretsEnv: filepath.Join(dir, "missing.env"), IsFile: func(p string) bool { info, err := os.Stat(p); return err == nil && info.Mode().IsRegular() }}}
 	resolved, err := c.loc.Resolve(ref)
 	if err != nil || resolved != ref || !providerRef(resolved) {
 		t.Fatal("wincred fell through to file resolution")

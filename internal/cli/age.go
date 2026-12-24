@@ -95,7 +95,8 @@ func (c command) ageList(args []string) int {
 	}
 	var refs []string
 	for _, entry := range entries {
-		if !strings.HasSuffix(entry.Name(), ".secret.age") {
+		// No store name starts with a dot; macOS leaves ._ companions on some volumes.
+		if !strings.HasSuffix(entry.Name(), ".secret.age") || strings.HasPrefix(entry.Name(), ".") {
 			continue
 		}
 		ref := "age:" + strings.TrimSuffix(entry.Name(), ".secret.age")

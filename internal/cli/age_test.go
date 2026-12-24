@@ -53,6 +53,10 @@ func cliAgeFixture(t *testing.T) (command, string) {
 }
 func TestAgeCLIInterfaces(t *testing.T) {
 	c, reference := cliAgeFixture(t)
+	// macOS leaves such companions on volumes without extended attributes.
+	if err := os.WriteFile(filepath.Join(c.dir, "._test.secret.age"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
 	for _, args := range [][]string{{"show", reference}, {"show", "--format=json", reference}, {"list", "--backend", "age"}, {"list", "--backend=age", "--format=json"}, {"diff", "--format=json", reference}, {"completion", "--command", "run", "--flag=--key", "-f", reference}} {
 		var out, diagnostic bytes.Buffer
 		if status := Main(args, nil, &out, &diagnostic); status != 0 {

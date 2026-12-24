@@ -93,15 +93,8 @@ func TestResolve(t *testing.T) {
 	dir := filepath.Join(home, ".secrets")
 	path := func(name string) string { return filepath.Join(dir, name) }
 	regular := map[string]bool{"local": true, path(".hidden.secret"): true, path("visible.secret"): true, filepath.Join(home, ".secrets.env"): true, path("z.secret"): true, path("spare.secret.bak"): true}
-	loc := Locator{Home: home, IsFile: func(name string) bool { return regular[name] }, Glob: func(pattern string) ([]string, error) {
-		switch pattern {
-		case path("*.secret"):
-			// filepath.Glob also matches the dot file here, unlike a shell.
-			return []string{path(".hidden.secret"), path("z.secret"), path("spare.secret.bak"), path("visible.secret")}, nil
-		case path(".*.secret"):
-			return []string{path(".hidden.secret")}, nil
-		}
-		return nil, nil
+	loc := Locator{Home: home, IsFile: func(name string) bool { return regular[name] }, Names: func(string) []string {
+		return []string{".hidden.secret", ".secret", "spare.secret.bak", "visible.secret", "z.secret"}
 	}}
 	for _, tt := range []struct{ name, want string }{
 		{"local", "local"}, {"visible", path("visible.secret")}, {"hidden", path(".hidden.secret")},

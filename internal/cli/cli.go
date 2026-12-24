@@ -119,7 +119,7 @@ func Main(args []string, in *os.File, out, errOut io.Writer) int {
 		return c.failure(store.ErrInvalidKeystoreName)
 	}
 	c.dir = dir
-	c.loc = store.Locator{Home: home, SecretsDir: dir, SecretsEnv: env, IsFile: func(p string) bool { s, e := os.Stat(p); return e == nil && s.Mode().IsRegular() }, Glob: filepath.Glob}
+	c.loc = store.Locator{Home: home, SecretsDir: dir, SecretsEnv: env, IsFile: func(p string) bool { s, e := os.Stat(p); return e == nil && s.Mode().IsRegular() }}
 	if sub == "age-init" || sub == "age-rekey" {
 		return c.ageOperate(sub, args)
 	}
@@ -319,16 +319,7 @@ func providerRef(ref string) bool {
 }
 func (c command) defaults() ([]string, error) {
 	var refs []string
-	keys, e := filepath.Glob(filepath.Join(c.dir, "*.keys"))
-	if e != nil {
-		return nil, e
-	}
-	passKeys, e := filepath.Glob(filepath.Join(c.dir, "*.pass-keys"))
-	if e != nil {
-		return nil, e
-	}
-	keys = store.WithoutHidden(append(keys, passKeys...))
-	for _, path := range keys {
+	for _, path := range append(store.VisiblePaths(c.dir, ".keys"), store.VisiblePaths(c.dir, ".pass-keys")...) {
 		info, er := os.Lstat(path)
 		if er != nil {
 			return nil, errors.New("cannot read manifest")
@@ -363,11 +354,7 @@ func (c command) defaults() ([]string, error) {
 		refs = append(refs, ref)
 	}
 	if backend.OnePasswordEnabled() || c.onePasswordTest {
-		names, err := filepath.Glob(filepath.Join(c.dir, "*.onepassword-keys"))
-		if err != nil {
-			return nil, err
-		}
-		for _, path := range store.WithoutHidden(names) {
+		for _, path := range store.VisiblePaths(c.dir, ".onepassword-keys") {
 			if _, err := store.ReadManifestV2(path, "onepassword"); err != nil {
 				return nil, err
 			}

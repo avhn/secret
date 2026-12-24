@@ -360,7 +360,7 @@ and provider account IDs, never values, hashes or lengths.`,
 	{
 		name: "help", group: groupIntegrate, summary: "show the overview or the page of one command",
 		usage:    []string{"help [CMD]", "CMD --help"},
-		details:  "-h is the same as --help. Help never opens a store or contacts a provider. For\nrun and exec only options before -- count.",
+		details:  "-h is the same as --help. Help never opens a store or contacts a provider. For\nrun and exec it must come before the child command.",
 		examples: []string{"secret help run"}, exit: "0 success, 1 unknown command.",
 	},
 	{

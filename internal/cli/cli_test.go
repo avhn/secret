@@ -68,7 +68,7 @@ func TestManifestInventorySelection(t *testing.T) {
 	if err := testutil.WriteFile(filepath.Join(dir, "synthetic.keys"), []byte(manifest), 0600); err != nil {
 		t.Fatal(err)
 	}
-	c := command{dir: dir, loc: store.Locator{Home: home, SecretsDir: dir, SecretsEnv: filepath.Join(home, "fallback.store"), IsFile: func(p string) bool { info, err := os.Stat(p); return err == nil && info.Mode().IsRegular() }, Glob: filepath.Glob}}
+	c := command{dir: dir, loc: store.Locator{Home: home, SecretsDir: dir, SecretsEnv: filepath.Join(home, "fallback.store"), IsFile: func(p string) bool { info, err := os.Stat(p); return err == nil && info.Mode().IsRegular() }}}
 	refs, err := c.defaults()
 	if err != nil {
 		t.Fatal(err)

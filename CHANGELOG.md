@@ -29,8 +29,9 @@ All notable changes to this project are documented here. Format follows [Keep a 
 - The missing-key hint names the store that was searched, with its labels, quoted
   for the shell. It always named `~/.secrets.env` before.
 - Stores named with a leading dot, such as `~/.secrets/.team.secret`, are listed
-  once and last. A hidden `._NAME.keys` file, which macOS leaves on some volumes,
-  no longer makes `list` fail. Both now match the Bash CLI.
+  once and last. Hidden `._NAME` companions, which macOS leaves on some volumes, no
+  longer make `list` fail, and `[`, `*` or `?` in the path of `SECRETS_DIR` no
+  longer hides every store. The Bash CLI always behaved this way.
 - `doctor` no longer says that the installed CLI is Bash.
 - Completion no longer offers `--label` for `diff`, which rejects it.
 
