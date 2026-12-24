@@ -55,5 +55,14 @@ RESOLVE_FAIL=0
 git_write_context
 expect_calls 17
 printf '10 cache, scope, failure and deadline controls passed\n'
+# The first clock read must use a decimal point in every locale. A comma breaks
+# the deadline arithmetic. Without the locale, or in Bash 3.2, this is a no-op.
+HEADER="$(sed -n '/^set -euo pipefail$/,/^within_budget() {$/p' "$ROOT/hooks/guard-secrets" | sed '$d')"
+[[ "$HEADER" == *GUARD_REALTIME=* ]] || { printf 'guard header not found\n' >&2; exit 1; }
+for locale in de_DE.UTF-8 tr_TR.UTF-8; do
+    clock="$(LC_ALL="$locale" "$BASH" -c "$HEADER"$'\nprintf %s "$GUARD_REALTIME"' 2>/dev/null)"
+    [[ "$clock" != *,* ]] || { printf 'guard clock depends on the locale: %s\n' "$locale" >&2; exit 1; }
+done
+printf 'clock is independent of the locale\n'
 # Exercise empty-array compatibility under this suite's Bash, including 3.2 CI.
 "$BASH" "$ROOT/tests/test-guard-nounset.sh"
