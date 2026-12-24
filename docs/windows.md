@@ -1,11 +1,10 @@
 # Windows support
 
 `secret.exe` runs natively on Windows amd64 and arm64. Every release installs the
-published binary on both architectures before the Registry record goes out. The
-Claude Code and Codex plugins still run the Bash guard, and no Windows host
-protection is claimed.
+published binary on both architectures. The Claude Code and Codex plugins still
+run the Bash guard, and no Windows host protection is claimed.
 See [MCP setup](setup.md), [installation and rollback](install.md) and the
-[M5a implementation and evidence plan](design/m5a-plan.md).
+[Windows plan](design/m5a-plan.md).
 
 ## Release installation and MCP
 
@@ -66,7 +65,7 @@ in [release tooling security](release.md#packaging-tools-and-advisory-review) an
 | Private files | Templates, audit, stores, locks, scratch and recovery use handle-checked, protected owner-only DACLs. |
 | File/patch hooks | Native checks retain protected paths across UNC and administrative shares, subst drives, junctions and resolvable 8.3 aliases, with public-file controls and ambiguous-path denial. |
 
-Use the staged executable directly in your own terminal for value entry and
+Use the executable directly in your own terminal for value entry and
 operator actions. Values do not belong in argv or chat. `get` is human-terminal-only
 and rejects redirected output; it is not an agent retrieval route. `exec` is
 unfiltered and is only for human or configured-launcher use, not agent transport.
@@ -148,11 +147,11 @@ evidence gates; installed defaults and every agent-denial rule are unchanged.
 
 ## Native clipboard
 
-The staged Go CLI supports `secret clip FILE KEY [SECONDS]` on Windows, with
+The CLI supports `secret clip FILE KEY [SECONDS]` on Windows, with
 existing selectors, exit statuses and the `copied KEY; clears in Ns if
 unchanged` message. The default timeout remains 45 seconds, and zero requests
 an immediate conditional clear. Unix pbcopy, wl-copy and xclip providers are
-unchanged. The staged Go CLI now rejects values larger than 16 MiB before
+unchanged. The CLI rejects values larger than 16 MiB before
 copying on every platform. Its clearer reads into one bounded allocation and
 zeros the full allocation on success and input failures. If timer setup fails
 after copying, the caller immediately attempts a conditional clear before

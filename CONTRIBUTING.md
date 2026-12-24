@@ -36,8 +36,7 @@ In isolated provider environments, run `SECRET_REQUIRE_LIBSECRET=1 bash tests/te
 
 ## M3 operator and metadata tests
 
-M3 passed its hosted CI gate (PR #8) and is implemented in the staged Go CLI,
-not in the retained Bash `compat/secret`.
+These commands exist in the Go CLI only, not in the retained Bash `compat/secret`.
 Use disposable synthetic files and HOME directories; never use an actual store.
 
 ```bash
@@ -82,8 +81,8 @@ done
 
 Use the same Go 1.27.5 toolchain and `GOTOOLCHAIN=local` for fuzzing, builds,
 vet, ordinary tests, race tests and release builds. Do not retry or filter
-fuzz failures. Published releases remain reproducible with Go 1.26.10 from
-their tags; the historical release rehearsal retains that toolchain.
+fuzz failures. An older release rebuilds only with the toolchain its tag pins; see
+[docs/release.md](docs/release.md).
 
 Keep JSON metadata names-only, audit opt-in and MCP explicitly allowlisted. The M2 guard
 still conservatively denies new secret subcommands; do not relax it for tests.

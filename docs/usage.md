@@ -162,8 +162,8 @@ access. They then ask for exact hidden confirmation of every target, key and
 label identity on the controlling terminal. There is no `--yes`, piped
 confirmation or operator JSON.
 
-References must be explicit: `file:ABS_PATH`, `keychain:NAME` or
-`libsecret:NAME`.
+References must be explicit: `file:ABS_PATH`, `age:NAME`, `keychain:NAME`,
+`libsecret:NAME`, `pass:NAME` or `wincred:NAME`.
 
 ### Import and export
 
@@ -174,9 +174,9 @@ secret export --from file:/absolute/team.secret --to libsecret:team --on-conflic
 ```
 
 Import and export are insert-only. `op` and `bw` imports require explicit field
-mappings. Export requires `--on-conflict=fail`, a different implemented
-keystore destination and explicit selectors for labeled records; without
-selectors only unlabeled records qualify. `--dry-run` lists names and conflicts
+mappings. Export requires `--on-conflict=fail`, another keystore or age store as
+destination and explicit selectors for labeled records; without selectors only
+unlabeled records qualify. `--dry-run` lists names and conflicts
 only and still requires real terminals.
 
 ### Rotate, rename and delete
@@ -252,16 +252,15 @@ or mutation. Requests cannot expand the allowlist. Configuring it lets the path
 and account metadata above reach its clients. There is no network listener and
 no ambient store discovery.
 
-The installed hooks deny these newer subcommands from an agent's shell,
-including the names-only ones, and this feature grants no hook exception. No
-installed-host protection is claimed. See [Windows support](windows.md) for
+The guard denies `diff`, `doctor`, `audit`, `completion` and `mcp` in an agent's
+shell, although they print names only. See [Windows support](windows.md) for
 platform and lifecycle limits and [CONTRIBUTING.md](../CONTRIBUTING.md) for
 the test gates.
 
 ## Encrypted age stores
 
 `age:NAME` selects an encrypted file store on Linux and macOS. It uses the
-reviewed `filippo.io/age v1.3.2` library, authenticates the whole store on
+`filippo.io/age` library, authenticates the whole store on
 read and writes ciphertext only, atomically.
 
 ```bash
@@ -282,10 +281,8 @@ Default discovery does not include age stores, so use `list --backend age`.
 The Bash CLI does not support them. Windows age filesystem operations are
 unsupported. See [age setup, migration, recovery and limits](age.md).
 
-## 1Password scaffolding (inactive)
+## 1Password stores (inactive)
 
-The Go implementation includes test-only, read-only 1Password scaffolding.
-Default registration, discovery and reads are disabled pending isolated
-provider evidence and a licensing review. There is no environment switch to
-enable it. See [the contract and limitations](onepassword.md), and do not point
-the Bash CLI at a Go v2 manifest.
+`onepassword:` stores are switched off in every release, and no environment
+variable enables them. `secret import --from op:ID` copies an item instead. See
+[why, and what is planned](onepassword.md).

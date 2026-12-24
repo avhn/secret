@@ -118,7 +118,7 @@ Windows examples use `C:\ABSOLUTE\INSTALL DIR\secret.exe` and
 syntax escaping, not literal doubled separators. Resolve paths without reading
 store contents. Never put a secret value in configuration.
 
-The real server argv is `mcp --store STORE_REFERENCE`. File references must have
+The server arguments are `mcp --store STORE_REFERENCE`. File references must have
 absolute paths; no tilde, shell expansion, glob, inferred default or directory
 scan is performed. Manual registrations can append another `--store` and one
 separately approved exact reference, up to 64 distinct stores. Do not comma-join
@@ -139,9 +139,8 @@ identity; do not use it to authorize value operations.
 ## Clients
 
 The schemas and configuration locations below were checked against current
-first-party documentation on 2026-10-28. This is documentation verification,
-not real-host execution evidence or a claim that every older client version
-supports the same UI. Use an up-to-date client and review startup/trust prompts.
+first-party documentation on 2026-10-28. The clients themselves were not tested.
+Use an up-to-date client and review startup/trust prompts.
 
 ### Claude Code
 
@@ -246,8 +245,7 @@ Current OpenAI documentation explicitly supports local STDIO in the ChatGPT
 desktop app and shares MCP configuration with Codex CLI/IDE for the same Codex
 host. Use the Codex TOML entry above, or Settings > MCP servers > Add server,
 choose STDIO, and enter the same absolute command and three separate arguments.
-Save and restart the desktop app. This is not a claim about older desktop builds
-or a tested Secret host integration.
+Save and restart the desktop app. This setup is not tested with Secret.
 
 Browser ChatGPT and remote custom-app connectors are not local stdio launchers.
 They cannot use these local commands directly. Use a supported local client

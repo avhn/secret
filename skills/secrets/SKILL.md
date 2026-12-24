@@ -88,7 +88,6 @@ its own argv can expose it to the local process list; prefer stdin or header
 files. `exec` is intentionally unfiltered and preserves stdio, status, and
 signals.
 
-The guard hook is heuristic. Missing jq denies nonempty requests; malformed
-input or analysis failure naming no protected file or operation receives no
-decision. Hosted and MCP search tools are not covered. A deliberately malicious
+The guard hook is heuristic. Missing jq, malformed input and failed analysis
+deny. Hosted and MCP search tools are not covered. A deliberately malicious
 agent with a shell is out of scope.

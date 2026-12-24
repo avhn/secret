@@ -18,8 +18,7 @@ releases are built and approved.
 ## Checkout installation and Bash compatibility
 
 Requirements: bash 3.2 or newer (stock macOS bash works), perl, and jq for the
-guard and explicit `compat/secret` rollback. The final CLI is Go; CLI naming
-does not activate Go hooks or change MCP registration.
+guard and explicit `compat/secret` rollback.
 
 The checkout `bin/secret` launcher requires a release checksum commit C with
 its committed checksum manifest. It works at an authenticated release tag that

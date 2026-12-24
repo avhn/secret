@@ -138,11 +138,11 @@ args = ["mcp", "--store", "file:/path/to/STORE.secret"]</code></pre>
   }
 }</code></pre>
 <p>Review the server trust prompt and use MCP: List Servers to restart the server after changes.</p>
-<p>The schemas and configuration locations were checked against first-party client documentation on 2026-10-28. That is documentation verification, not real-host execution evidence.</p></section>
+<p>The schemas and configuration locations were checked against first-party client documentation on 2026-10-28. The clients themselves were not tested.</p></section>
 <section aria-labelledby="desktop-bundle"><h2 id="desktop-bundle">Claude Desktop bundle (MCPB)</h2>
 <p>The release asset is <code>secret-v0.7.0-desktop.mcpb</code>. Obtain it from the exact v0.7.0 release and verify it with the <a href="https://github.com/avhn/secret/blob/main/docs/install.md#verify-the-complete-release-including-desktop-mcpb">trusted-checkout verifier</a>, not an adjacent checksum alone.</p>
 <p>In Settings &gt; Extensions &gt; Advanced settings &gt; Extension Developer, choose Install Extension and select the verified bundle. Enter exactly one approved reference in the required <code>store_reference</code> field, never a value. There is no default or discovery. Fully quit and restart Desktop after configuration changes, and do not also add a manual registration with the same name.</p>
-<p>The bundle contains a macOS universal amd64/arm64 executable and a Windows amd64 executable. There is no Linux Desktop bundle or Windows on Arm Desktop support claim. Locked MCPB CLI validation and native payload smoke tests do not cover actual Desktop installation, configuration interpolation or restart; treat it as an opt-in, unverified host integration.</p></section>
+<p>The bundle contains a macOS universal amd64/arm64 executable and a Windows amd64 executable. There is no Linux Desktop bundle or Windows on Arm Desktop support claim. The bundle format and its executables are tested; installing it in Claude Desktop is not.</p></section>
 <section aria-labelledby="registry"><h2 id="registry">MCP Registry</h2>
 <p>The MCP Registry name is <code>io.github.avhn/secret</code>. Registry discovery is separate from Desktop installation and from your client registration; the store reference is always yours to choose.</p></section>
 <section aria-labelledby="verify"><h2 id="verify">Verify and understand the limits</h2>
