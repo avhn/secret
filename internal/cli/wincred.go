@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/avhn/secret/internal/backend"
+	"github.com/avhn/secret/internal/store"
 )
 
 // wincredDefaults reads only dedicated names-only manifests. The existing *.keys
@@ -15,7 +16,7 @@ func (c command) wincredDefaults() ([]string, error) {
 		return nil, err
 	}
 	var refs []string
-	for _, path := range paths {
+	for _, path := range store.WithoutHidden(paths) {
 		ref := "wincred:" + strings.TrimSuffix(filepath.Base(path), ".wincred-keys")
 		if _, err := backend.ListNames(c.dir, ref); err != nil {
 			return nil, err

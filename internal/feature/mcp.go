@@ -228,14 +228,15 @@ func (server *MCPServer) Serve(input io.Reader, output io.Writer) error {
 
 // decodeMCPParams drops the client-reserved _meta object, then decodes the other
 // fields strictly. Its content is never used or echoed, but it must be an object
-// and stays within the frame's duplicate-key, nesting and size limits.
+// and stays within the frame's duplicate-key, nesting and size limits. Clients
+// that serialize an absent _meta as null are accepted.
 func decodeMCPParams(data []byte, result any) error {
 	var fields map[string]json.RawMessage
 	if decodeNamesJSON(data, &fields) != nil {
 		return ErrMCPProtocol
 	}
 	if meta, ok := fields["_meta"]; ok {
-		if len(meta) == 0 || meta[0] != '{' {
+		if len(meta) == 0 || meta[0] != '{' && string(meta) != "null" {
 			return ErrMCPProtocol
 		}
 		delete(fields, "_meta")

@@ -92,6 +92,9 @@ func requestError(sub string, err error, message string) error {
 
 // refusedRequest covers refusals that only the feature layer can detect.
 func refusedRequest(sub string) string {
+	if sub == "import" {
+		return "import was refused; check the lines and values of the source, the references, key names, labels and limits, and that SECRETS_DIR is absolute"
+	}
 	return sub + " was refused; check the references, key names, labels and limits, and that SECRETS_DIR is absolute"
 }
 
@@ -291,7 +294,7 @@ func (c command) doctor(args []string) int {
 	}
 	report, err := feature.RunDoctor(feature.DoctorOptions{Home: c.loc.Home, Cwd: cwd, SecretsDir: c.dir, Paths: options["--path"], References: refs, RipgrepConfig: option(options, "--ripgrep-config")})
 	if err != nil {
-		return c.failure(requestError("doctor", err, "doctor needs absolute HOME and SECRETS_DIR, and at most 128 REF and 128 --path"))
+		return c.failure(requestError("doctor", err, "doctor needs absolute HOME and SECRETS_DIR, at most 128 REF and 128 --path, and paths without control characters"))
 	}
 	return c.jsonDocument(report)
 }

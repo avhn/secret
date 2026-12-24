@@ -415,7 +415,7 @@ func TestMCPInitializeAcceptsClientExtensions(t *testing.T) {
 		{"missing client name", `{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"version":"1"}}`, false},
 		{"non-string client name", `{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":7}}`, false},
 		{"missing protocol version", `{"capabilities":{},"clientInfo":{"name":"c"}}`, false},
-		{"null meta", `{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"c"},"_meta":null}`, false},
+		{"null meta", `{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"c"},"_meta":null}`, true},
 		{"unknown top-level field", `{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"c"},"unexpected":true}`, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -442,7 +442,7 @@ func TestMCPClientMeta(t *testing.T) {
 		{"progress token", `"_meta":{"progressToken":"synthetic-meta-sentinel"}`, true},
 		{"empty", `"_meta":{}`, true},
 		{"nested", `"_meta": { "a":{"b":[1,null]} }`, true},
-		{"null", `"_meta":null`, false},
+		{"null", `"_meta":null`, true},
 		{"string", `"_meta":"synthetic-meta-sentinel"`, false},
 		{"array", `"_meta":[]`, false},
 		{"number", `"_meta":1`, false},

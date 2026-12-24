@@ -327,7 +327,7 @@ func (c command) defaults() ([]string, error) {
 	if e != nil {
 		return nil, e
 	}
-	keys = append(keys, passKeys...)
+	keys = store.WithoutHidden(append(keys, passKeys...))
 	for _, path := range keys {
 		info, er := os.Lstat(path)
 		if er != nil {
@@ -367,7 +367,7 @@ func (c command) defaults() ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		for _, path := range names {
+		for _, path := range store.WithoutHidden(names) {
 			if _, err := store.ReadManifestV2(path, "onepassword"); err != nil {
 				return nil, err
 			}

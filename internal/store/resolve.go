@@ -4,6 +4,7 @@ import (
 	"errors"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -64,6 +65,12 @@ func (l Locator) Resolve(name string) (string, error) {
 	return hidden, nil
 }
 
+// WithoutHidden drops dot files from the matches of a pattern that starts with *.
+// A shell glob never matches them there, but filepath.Glob does.
+func WithoutHidden(paths []string) []string {
+	return slices.DeleteFunc(paths, func(path string) bool { return strings.HasPrefix(filepath.Base(path), ".") })
+}
+
 // Defaults lists file stores in Bash discovery order. Manifest discovery is
 // deferred to the backend layer.
 func (l Locator) Defaults() ([]string, error) {
@@ -78,6 +85,9 @@ func (l Locator) Defaults() ([]string, error) {
 		names, err := l.Glob(filepath.Join(l.dir(), pattern))
 		if err != nil {
 			return nil, err
+		}
+		if pattern == "*.secret" {
+			names = WithoutHidden(names)
 		}
 		sort.Strings(names)
 		for _, name := range names {

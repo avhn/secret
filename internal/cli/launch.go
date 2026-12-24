@@ -14,6 +14,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unicode"
 
 	"github.com/avhn/secret/internal/backend"
 	"github.com/avhn/secret/internal/feature"
@@ -180,9 +181,22 @@ func (c command) stashHint(o launchOptions) string {
 		}
 	}
 	if c.ageIdentity != "" && ageRef(o.files[len(o.files)-1]) {
-		hint += " --age-identity " + shellQuote(c.ageIdentity, runtime.GOOS == "windows")
+		hint += " --age-identity " + pasteable(c.ageIdentity)
 	}
-	return hint + " " + shellQuote(o.lastFile, runtime.GOOS == "windows")
+	return hint + " " + pasteable(o.lastFile)
+}
+
+// pasteable quotes a path for this platform's shell. Control characters could
+// drive the terminal and PowerShell also ends a string at typographic quotes, so
+// a path with either becomes the placeholder FILE.
+func pasteable(path string) string {
+	unsafe := func(r rune) bool {
+		return unicode.IsControl(r) || r >= '\u2018' && r <= '\u201b' || r == unicode.ReplacementChar
+	}
+	if strings.ContainsFunc(path, unsafe) {
+		return "FILE"
+	}
+	return shellQuote(path, runtime.GOOS == "windows")
 }
 
 // shellQuote quotes for a POSIX shell, or for PowerShell on Windows, where a

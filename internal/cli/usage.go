@@ -101,7 +101,7 @@ Lifetime: run stops its supervised Unix process group, including descendants,
 on completion. Filter draining stops after 2 s when descendants hold output
 open; the rest is dropped, never printed unfiltered. Unrelated or escaped
 processes are not contained. Windows run and exec use native primitives;
-hosted runtime evidence is pending.
+each release is tested on Windows.
 
 Templates: exact {{KEY}} placeholders from selected keys are rendered in
 HOME/.secrets/.rendered/<random>/payload (0700 directories, 0600 file),
@@ -429,7 +429,9 @@ func (p *commandPage) help() string {
 }
 
 // helpRequested reports --help or -h before any -- marker. The value of a known
-// option is skipped, so a completion prefix or a store named -h stays usable.
+// option is skipped, so a completion prefix or a store named -h stays usable. In
+// run and exec the first other word belongs to a child whose -- was forgotten:
+// that stays an error instead of a successful help page.
 func (p *commandPage) helpRequested(args []string) bool {
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
@@ -440,6 +442,8 @@ func (p *commandPage) helpRequested(args []string) bool {
 		}
 		if option := p.option(args[i]); option != nil && option.kind != "?" {
 			i++
+		} else if (p.name == "run" || p.name == "exec") && !strings.HasPrefix(args[i], "-") {
+			return false
 		}
 	}
 	return false

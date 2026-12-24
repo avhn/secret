@@ -96,7 +96,8 @@ func TestResolve(t *testing.T) {
 	loc := Locator{Home: home, IsFile: func(name string) bool { return regular[name] }, Glob: func(pattern string) ([]string, error) {
 		switch pattern {
 		case path("*.secret"):
-			return []string{path("z.secret"), path("spare.secret.bak"), path("visible.secret")}, nil
+			// filepath.Glob also matches the dot file here, unlike a shell.
+			return []string{path(".hidden.secret"), path("z.secret"), path("spare.secret.bak"), path("visible.secret")}, nil
 		case path(".*.secret"):
 			return []string{path(".hidden.secret")}, nil
 		}

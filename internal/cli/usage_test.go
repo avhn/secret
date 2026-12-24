@@ -41,7 +41,8 @@ func TestHelpPages(t *testing.T) {
 		t.Run(page.name, func(t *testing.T) {
 			_, want, _ := runCLI("help", page.name)
 			requests := [][]string{{page.name, "--help"}, {page.name, "-h"}}
-			if page.name != "help" {
+			// TestForgottenMarkerIsNotHelp covers operands of run and exec.
+			if page.name != "help" && page.name != "run" && page.name != "exec" {
 				requests = append(requests, []string{page.name, "synthetic-operand", "--help"})
 			}
 			for _, args := range requests {
@@ -289,6 +290,53 @@ func optionAccepted(t *testing.T, sub, candidate string) bool {
 	return err == nil
 }
 
+// The table is the grammar of the feature commands, so an option added to it is
+// accepted at once. This list keeps an option out until its handler exists.
+func TestOptionTableMatchesHandlers(t *testing.T) {
+	launch := "-f --key --optional-key --env --label --age-identity"
+	record := "--env --label --audit-dir --age-identity"
+	want := map[string]string{
+		"run": launch + " --template-file", "exec": launch,
+		"get": "--env --label --age-identity", "clip": "--env --label --age-identity", "stash": "--env --label --age-identity",
+		"list": "--backend --format", "show": "--format --env --label",
+		"import": "--from --into --map --dry-run " + record, "export": "--from --to --on-conflict --key --dry-run " + record,
+		"rotate": record, "rename": record, "delete": record,
+		"age-init":  "--age-recipients --age-identity --audit-dir",
+		"age-rekey": "--age-recipients --age-identity --age-new-identity --audit-dir",
+		"register":  "--reference --account --auth --label",
+		"diff":      "--format --env --left-label --right-label", "doctor": "--format --path --ripgrep-config",
+		"audit":      "--directory --format --action --target --key --outcome --limit --since --until",
+		"completion": "--command --flag --prefix -f --env --label", "mcp": "--store",
+		"hook": "", "help": "", "version": "",
+	}
+	for _, page := range commandPages {
+		var got []string
+		for _, option := range page.options {
+			got = append(got, option.name())
+		}
+		expected := strings.Fields(want[page.name])
+		slices.Sort(got)
+		slices.Sort(expected)
+		if _, listed := want[page.name]; !listed || !slices.Equal(got, expected) {
+			t.Errorf("%s documents %q, handler takes %q", page.name, got, expected)
+		}
+	}
+}
+
+func TestForgottenMarkerIsNotHelp(t *testing.T) {
+	featureFixture(t)
+	for _, sub := range []string{"run", "exec"} {
+		for _, args := range [][]string{{"-f", "synthetic", "./deploy.sh", "--help"}, {"-f", "synthetic", "psql", "-h", "db"}} {
+			if status, out, _ := runCLI(append([]string{sub}, args...)...); status != 1 || out != "" {
+				t.Errorf("%s %v: status %d, printed help %t", sub, args, status, out != "")
+			}
+		}
+		if status, out, _ := runCLI(sub, "-f", "synthetic", "--help"); status != 0 || out == "" {
+			t.Errorf("%s -f synthetic --help printed no help", sub)
+		}
+	}
+}
+
 func TestCompletionMatchesParsers(t *testing.T) {
 	var universe []string
 	for _, page := range commandPages {
@@ -342,6 +390,24 @@ func TestCompletionMatchesParsers(t *testing.T) {
 		if _, err := feature.Complete(feature.CompletionRequest{Flag: flag}, nil); err != nil {
 			t.Errorf("documented --flag %s rejected", flag)
 		}
+	}
+}
+
+func TestDefaultsTreatDotFilesLikeAShell(t *testing.T) {
+	dir, ref := featureFixture(t)
+	hidden := filepath.Join(dir, ".hidden.secret")
+	for path, content := range map[string]string{
+		hidden: "HIDDEN=synthetic\n",
+		// macOS writes such companions on volumes without extended attributes.
+		filepath.Join(dir, "._team.keys"): "synthetic", filepath.Join(dir, "._team.wincred-keys"): "synthetic",
+	} {
+		if err := testutil.WriteFile(path, []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	status, out, diagnostic := runCLI("list")
+	if want := strings.TrimPrefix(ref, "file:") + "\n" + hidden + "\n"; status != 0 || out != want {
+		t.Errorf("list: status %d stderr %q got %q, want %q", status, diagnostic, out, want)
 	}
 }
 
@@ -399,6 +465,11 @@ func TestMissingKeyHint(t *testing.T) {
 	c := command{ageIdentity: identity}
 	if got, want := c.stashHint(launchOptions{files: []string{"age:team"}, lastFile: "age:team"}), "secret stash --age-identity "+shellQuote(identity, windows)+" age:team"; got != want {
 		t.Errorf("age hint %q, want %q", got, want)
+	}
+	for _, path := range []string{"a\x1bb", "a\nb", "it\u2019s", "\xff"} {
+		if got := pasteable(path); got != "FILE" {
+			t.Errorf("hint repeats an unsafe path as %q", got)
+		}
 	}
 	readOnly := c.stashHint(launchOptions{files: []string{ref, "onepassword:team"}, lastFile: "onepassword:team"})
 	if got := missingKeyError("TOKEN", false, readOnly).Error(); got != "TOKEN is missing or empty; add it at its provider, the last store is read-only" {
