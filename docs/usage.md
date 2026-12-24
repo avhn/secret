@@ -116,7 +116,7 @@ environment, even if your shell had exported it.
 `run` and `exec` return the command's exit status. As in a shell, 127 means that
 the command was not found and 126 that it cannot run: no execute permission, a
 folder, a missing interpreter or an unknown format. Other problems before the
-command starts give 1.
+command starts give 1. See [exit statuses](#exit-statuses).
 
 Pass the value on stdin where the tool allows it. A child that puts a value in
 its own arguments shows it in the process list:
@@ -324,3 +324,39 @@ secret list --backend age
   list of names is not authenticated.
 
 See [age stores](age.md) for key setup, rekeying, recovery and limits.
+
+## Environment variables
+
+| Variable | Read by | Meaning |
+| --- | --- | --- |
+| `HOME` | CLI, MCP server, installers | Base of the default paths. On Windows the user profile is used when it is unset. Age key files and rendered templates always live under `HOME/.secrets`. |
+| `SECRETS_DIR` | CLI, MCP server | Directory of the stores and key lists, by default `~/.secrets`. |
+| `SECRETS_ENV` | CLI | The default store outside that directory, by default `~/.secrets.env`. |
+| `SECRET_KEYCHAIN` | CLI | Absolute path of the Keychain that `keychain:` stores use. |
+| `PASSWORD_STORE_DIR` | CLI, `pass:` stores | Absolute path of the password store, by default `~/.password-store`. |
+| `PASSWORD_STORE_SIGNING_KEY` | CLI, `pass:` stores | Full fingerprints of the keys that sign the store. |
+| `GNUPGHOME`, `TMPDIR` | CLI, `pass:` stores | Absolute paths that `pass` receives when they are set. |
+| `PATH` | CLI | Where the CLI finds `op`, `bw` and the keystore and clipboard programs. `run` and `exec` look for the command in the `PATH` that the command gets, on Windows also with its `PATHEXT`. |
+| `SECRET_VERSION` | installers | The release to install instead of the latest one. |
+| `INSTALL_DIR` | installers | Where to put the binary, by default `~/.local/bin`. |
+| `XDG_CACHE_HOME` | checkout launcher and its installer | Base of the [verified binary cache](install.md), by default `~/.cache`. |
+
+`run` sets `SECRET_TEMPLATE_FILE` for the command when you use
+`--template-file`; it does not read it. See [pass](pass.md) for everything that
+`pass` receives. `secret hook` also reads the variables that move credential
+files, such as `KUBECONFIG`, to protect those files. The installers stop when
+`SECRET_RELEASE_COMMIT`, which older ones used, is still set.
+
+## Exit statuses
+
+| Status | Meaning |
+| --- | --- |
+| 0 | Success. `list` and `show` without stores, `diff` with differences and `doctor` with problems are successes too. |
+| 1 | A usage or store error, or a command that did not finish. |
+| 2 | Only from `secret hook`: the decision could not be written. |
+| 126, 127 | Only from `run` and `exec`: the command cannot run, or was not found. |
+| 128+N | Only from `run` and `exec`: signal N interrupted Secret itself, such as 130 for Ctrl-C. On Linux and macOS also when signal N ended the command of `run`, such as 143 for SIGTERM. |
+
+Any other status of `run` and `exec` is that of the command. A command can also
+exit with 1, 126 or 127 itself, and the status does not tell the two apart. When
+Secret fails, it also prints a line that starts with `secret:` on stderr.
