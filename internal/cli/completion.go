@@ -4,7 +4,6 @@ import (
 	"embed"
 	"encoding/base64"
 	"fmt"
-	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -457,9 +456,7 @@ func (l *completionLine) storeNames(flag, placeholder, prefix string) []string {
 		found, _ := feature.Complete(feature.CompletionRequest{Command: l.page.name, Flag: flag, Prefix: prefix}, []store.Metadata{item})
 		names = append(names, found...)
 	}
-	entries, _ := os.ReadDir(l.dir)
-	for _, entry := range entries {
-		name := entry.Name()
+	for _, name := range store.DirectoryNames(l.dir) {
 		if strings.HasPrefix(name, ".") {
 			continue
 		}
