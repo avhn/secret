@@ -112,10 +112,17 @@ func TestWindowsExecutableChildSearch(t *testing.T) {
 		{`\synthetic.exe`, dir, ".EXE", ""},
 		{filepath.Join(dir, "synthetic"), "", ".EXE", "synthetic.EXE"},
 	} {
+		// A file that exists but is no image differs from a missing command.
+		wantErr := ErrCommandNotFound
+		if test.name == "script.cmd" {
+			wantErr = ErrCommandNotExecutable
+		} else if strings.HasPrefix(test.name, "C:") || strings.HasPrefix(test.name, `\`) {
+			wantErr = ErrWindowsProcess
+		}
 		got, err := WindowsExecutable(test.name, []string{"Path=" + test.path, "PathExt=" + test.ext})
 		if test.want == "" {
-			if err == nil {
-				t.Fatal("unsupported executable resolved")
+			if err != wantErr {
+				t.Fatalf("%q: error %v, want %v", test.name, err, wantErr)
 			}
 		} else if err != nil || !strings.EqualFold(got, filepath.Join(dir, test.want)) {
 			t.Fatal("executable did not use child PATH/PATHEXT")

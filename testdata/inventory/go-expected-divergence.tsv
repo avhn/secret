@@ -16,3 +16,4 @@ secret	partial_stderr_message	deliberate
 secret	child_idle_after_filter_death	deliberate
 secret	idle_filter_message	deliberate
 secret	idle_filter_no_raw	deliberate
+secret	missing_perl	deliberate

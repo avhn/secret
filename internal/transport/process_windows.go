@@ -29,7 +29,7 @@ const procThreadAttributeJobList = 0x0002000d
 // Only .exe/.com images are accepted; .bat/.cmd require an explicit shell command.
 func WindowsExecutable(name string, env []string) (string, error) {
 	if name == "" || !utf8.ValidString(name) || strings.ContainsAny(name, "\x00\"") {
-		return "", ErrWindowsProcess
+		return "", ErrCommandNotFound
 	}
 	path, extensions := "", ".COM;.EXE"
 	for _, entry := range env {
@@ -55,7 +55,8 @@ func WindowsExecutable(name string, env []string) (string, error) {
 		}
 	}
 	directories := filepath.SplitList(path)
-	if strings.ContainsAny(name, `\/:`) {
+	explicit := strings.ContainsAny(name, `\/:`)
+	if explicit {
 		// Drive-relative and volume-less rooted names depend on hidden drive cwd
 		// state. Reject those ambiguities rather than resolve against the parent.
 		if filepath.VolumeName(name) != "" && !filepath.IsAbs(name) || strings.HasPrefix(name, `\`) && !filepath.IsAbs(name) || strings.HasPrefix(name, "/") && !filepath.IsAbs(name) {
@@ -63,8 +64,9 @@ func WindowsExecutable(name string, env []string) (string, error) {
 		}
 		directories = []string{""}
 	}
+	unusable := false // The name exists, but not as an image that can start.
 	for _, dir := range directories {
-		if !strings.ContainsAny(name, `\/:`) && (!WindowsSearchDirectory(dir) || !filepath.IsAbs(dir)) {
+		if !explicit && (!WindowsSearchDirectory(dir) || !filepath.IsAbs(dir)) {
 			continue
 		}
 		for _, suffix := range suffixes {
@@ -81,8 +83,14 @@ func WindowsExecutable(name string, env []string) (string, error) {
 				}
 			}
 		}
+		if info, err := os.Stat(filepath.Join(dir, name)); err == nil && (explicit || info.Mode().IsRegular()) {
+			unusable = true
+		}
 	}
-	return "", ErrWindowsProcess
+	if unusable {
+		return "", ErrCommandNotExecutable
+	}
+	return "", ErrCommandNotFound
 }
 
 // WindowsProcess owns a non-inheritable kill-on-close Job. Every process is
@@ -197,8 +205,15 @@ func startWindowsProcess(args, env []string, stdin, stdout, stderr *os.File, bou
 	err = windows.CreateProcess(application, &commandLine[0], nil, nil, true, flags, &block[0], nil, &startup.StartupInfo, &info)
 	runtime.KeepAlive(handles)
 	runtime.KeepAlive(job)
-	if err != nil {
-		// Includes incompatible enclosing Jobs: no retry outside containment.
+	switch err {
+	case nil:
+	case windows.ERROR_FILE_NOT_FOUND, windows.ERROR_PATH_NOT_FOUND:
+		return nil, ErrCommandNotFound
+	case windows.ERROR_BAD_EXE_FORMAT, windows.ERROR_EXE_MACHINE_TYPE_MISMATCH, windows.ERROR_INVALID_EXE_SIGNATURE, windows.ERROR_ELEVATION_REQUIRED:
+		return nil, ErrCommandNotExecutable
+	default:
+		// Includes incompatible enclosing Jobs: no retry outside containment. They
+		// also report ERROR_ACCESS_DENIED, so that code does not blame the command.
 		return nil, ErrWindowsProcess
 	}
 	if boundary != nil {

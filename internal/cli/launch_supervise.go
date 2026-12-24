@@ -6,6 +6,8 @@ import (
 	"os"
 	"syscall"
 	"time"
+
+	"github.com/avhn/secret/internal/transport"
 )
 
 // timedWriter leaves at most one blocked writer behind and never bypasses filtering.
@@ -35,6 +37,18 @@ func (w timedWriter) Write(p []byte) (int, error) {
 func (c command) runFailure(message string) int {
 	_, _ = (timedWriter{c.errOut}).Write([]byte("secret: " + message + "\n"))
 	return 1
+}
+
+// launchFailure reports a child that did not start with the exit status of a shell.
+func launchFailure(err error, failure func(string) int) int {
+	status := failure(err.Error())
+	switch err {
+	case transport.ErrCommandNotFound:
+		return 127
+	case transport.ErrCommandNotExecutable:
+		return 126
+	}
+	return status
 }
 
 type supervisedProcess struct {

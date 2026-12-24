@@ -15,6 +15,8 @@ import (
 	"github.com/avhn/secret/internal/transport"
 )
 
+var errLaunch = errors.New("child launch failed")
+
 func launchTemplateUnsupported() bool { return false }
 
 // childPath looks up bare names in the constructed environment, not the parent's PATH.
@@ -28,28 +30,48 @@ func childPath(name string, env []string) (string, error) {
 			path = strings.TrimPrefix(entry, "PATH=")
 		}
 	}
+	failure := transport.ErrCommandNotFound
 	for _, dir := range filepath.SplitList(path) {
 		candidate := filepath.Join(dir, name)
 		if dir == "" || dir == "." {
 			candidate = "./" + name
 		}
 		info, err := os.Stat(candidate)
-		if err == nil && !info.IsDir() && info.Mode().Perm()&0111 != 0 {
-			return candidate, nil
+		if err == nil && !info.IsDir() {
+			if info.Mode().Perm()&0111 != 0 {
+				return candidate, nil
+			}
+			failure = transport.ErrCommandNotExecutable
 		}
 	}
-	return "", exec.ErrNotFound
+	return "", failure
+}
+
+// startError tells a missing command from one that cannot run. A shortage, or
+// arguments and variables that are too large, are not the fault of the command.
+func startError(path string, err error) error {
+	var code syscall.Errno
+	if !errors.As(err, &code) {
+		return errLaunch
+	}
+	switch code {
+	case syscall.E2BIG, syscall.EAGAIN, syscall.ENOMEM, syscall.EMFILE, syscall.ENFILE, syscall.EIO:
+		return errLaunch
+	case syscall.ENOENT, syscall.ENOTDIR, syscall.ENAMETOOLONG:
+		// The same codes report a missing interpreter of an existing file.
+		if _, err := os.Stat(path); err != nil {
+			return transport.ErrCommandNotFound
+		}
+	}
+	return transport.ErrCommandNotExecutable
 }
 
 func (c command) execChild(args, env []string) int {
 	path, e := childPath(args[0], env)
 	if e != nil {
-		return c.fail("child launch failed", 1)
+		return launchFailure(e, c.runFailure)
 	}
-	if e = syscall.Exec(path, args, env); e != nil {
-		return c.fail("child launch failed", 1)
-	}
-	return 0
+	return launchFailure(startError(path, syscall.Exec(path, args, env)), c.runFailure)
 }
 
 func childStatus(e error) int {
@@ -80,7 +102,7 @@ func (c command) runTemplateChild(args, env []string, values [][]byte, signals <
 	}
 	path, e := childPath(args[0], env)
 	if e != nil {
-		return c.runFailure("child launch failed")
+		return launchFailure(e, c.runFailure)
 	}
 	cmd := exec.Command(path, args[1:]...)
 	cmd.Args[0] = args[0]
@@ -113,7 +135,7 @@ func (c command) runTemplateChild(args, env []string, values [][]byte, signals <
 		stderr.Close()
 		outWrite.Close()
 		errWrite.Close()
-		return c.runFailure("child launch failed")
+		return launchFailure(startError(path, e), c.runFailure)
 	}
 	outWrite.Close()
 	errWrite.Close()

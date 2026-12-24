@@ -11,6 +11,13 @@ import (
 // ErrWindowsEnvironment reports an environment that cannot be passed to a child unchanged.
 var ErrWindowsEnvironment = errors.New("invalid Windows child environment")
 
+// These two start failures have their own exit status, as in a shell. The text is
+// fixed: the command name may be a pasted value.
+var (
+	ErrCommandNotFound      = errors.New("command not found")
+	ErrCommandNotExecutable = errors.New("command is not executable")
+)
+
 // WindowsEnvironmentKey splits an environment entry, including the native =C:
 // drive-current-directory form. No other name may contain '='.
 func WindowsEnvironmentKey(entry string) (string, bool) {

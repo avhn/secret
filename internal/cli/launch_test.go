@@ -192,7 +192,11 @@ func TestLaunchTemplateFailures(t *testing.T) {
 				output = failingWriter{}
 			}
 			status := Main(append(args, child...), os.Stdin, output, &errOut)
-			if status != 1 || errOut.Len() == 0 {
+			want := 1
+			if kind == "spawn" {
+				want = 127
+			}
+			if status != want || errOut.Len() == 0 {
 				t.Fatalf("status %d stderr %q", status, errOut.String())
 			}
 			if bytes.Contains(errOut.Bytes(), []byte("synthetic-selected")) || bytes.Contains(errOut.Bytes(), []byte("synthetic-other")) {

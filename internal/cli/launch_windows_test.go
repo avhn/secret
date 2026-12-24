@@ -555,13 +555,13 @@ func TestWindowsExecLaunchFailureDiagnostics(t *testing.T) {
 					c.out = io.MultiWriter(out)
 				}
 				args, env := []string{filepath.Join(dir, "missing.exe")}, os.Environ()
-				want := "secret: Windows child supervision failed\n"
+				want, wantStatus := "secret: command not found\n", 127
 				if invalidEnvironment {
 					args = windowsCLIArgs("mark", dir)
 					env = append(env, "SYNTHETIC=\xff")
-					want = "secret: invalid Windows child environment\n"
+					want, wantStatus = "secret: invalid Windows child environment\n", 1
 				}
-				if status := c.execChild(args, env); status != 1 {
+				if status := c.execChild(args, env); status != wantStatus {
 					t.Fatal("launch failure status changed")
 				}
 				data, err := os.ReadFile(diagnostic.Name())
@@ -572,6 +572,38 @@ func TestWindowsExecLaunchFailureDiagnostics(t *testing.T) {
 					t.Fatal("launch failure started a child")
 				}
 			})
+		}
+	}
+}
+
+func TestWindowsLaunchStatus(t *testing.T) {
+	_, ref := featureFixture(t)
+	dir := t.TempDir()
+	for _, name := range []string{"script.cmd", "format.exe"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("synthetic, not an image"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", dir)
+	const missing, unusable = "command not found", "command is not executable"
+	for _, tc := range []struct {
+		command string
+		status  int
+		want    string
+	}{
+		{"synthetic-missing", 127, missing},
+		{filepath.Join(dir, "missing.exe"), 127, missing},
+		{"script.cmd", 126, unusable},
+		{filepath.Join(dir, "script.cmd"), 126, unusable},
+		{dir, 126, unusable},
+		{"format", 126, unusable},
+	} {
+		for _, mode := range []string{"run", "exec"} {
+			var out, diagnostic bytes.Buffer
+			status := Main([]string{mode, "-f", ref, "--", tc.command}, os.Stdin, &out, &diagnostic)
+			if status != tc.status || out.Len() != 0 || diagnostic.String() != "secret: "+tc.want+"\n" {
+				t.Errorf("%s %q: status %d stderr %q, want %d %q", mode, tc.command, status, diagnostic.String(), tc.status, tc.want)
+			}
 		}
 	}
 }

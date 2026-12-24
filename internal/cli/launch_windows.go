@@ -81,7 +81,7 @@ func (c command) windowsExecSignals(args, env []string, signals <-chan os.Signal
 	}
 	process, err := startWindowsProcess(args, env, c.in, stdout, stderr)
 	if err != nil {
-		return failure(err.Error())
+		return launchFailure(err, failure)
 	}
 	defer func() { status = c.closeWindowsExec(process, status, failure) }()
 	return c.waitWindowsExec(process, signals, failure)
@@ -195,7 +195,7 @@ func (c command) windowsRelaySignals(args, env []string, values [][]byte, filter
 	}
 	process, err := startWindowsProcess(args, env, c.in, outWrite, errWrite)
 	if err != nil {
-		return failure(err.Error())
+		return launchFailure(err, failure)
 	}
 	outWrite.Close()
 	errWrite.Close()
