@@ -11,7 +11,8 @@ Register-ArgumentCompleter -Native -CommandName 'secret', 'secret.exe' -ScriptBl
         $length = $cursor - $ast.Extent.StartOffset
         $line = $ast.Extent.Text.PadRight($length).Substring(0, $length)
         $secret = Get-Command -Name secret -CommandType Application | Select-Object -First 1
-        $answer = & $secret completion '--' powershell ([Convert]::ToBase64String($utf8.GetBytes($line))) 2>$null
+        $OutputEncoding = [System.Text.Encoding]::ASCII
+        $answer = [Convert]::ToBase64String($utf8.GetBytes($line)) | & $secret completion '--' powershell 2>$null
         $action, $data = $utf8.GetString([Convert]::FromBase64String("$answer")) -split "`n"
         if ($action -eq 'words') {
             foreach ($text in $data) {

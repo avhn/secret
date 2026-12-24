@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"embed"
 	"encoding/base64"
 	"fmt"
@@ -12,11 +13,13 @@ import (
 
 	"github.com/avhn/secret/internal/backend"
 	"github.com/avhn/secret/internal/feature"
+	"github.com/avhn/secret/internal/secure"
 	"github.com/avhn/secret/internal/store"
 )
 
-// The scripts only pass the typed line to "secret completion -- SHELL LINE" and
-// apply the reply, so all four shells share the decisions in this file.
+// The scripts only pipe the typed line to "secret completion -- SHELL" and apply
+// the reply, so all four shells share the decisions in this file. The line is not an
+// argument, because it may hold a value and arguments show in the process list.
 //
 //go:embed completions
 var completionScripts embed.FS
@@ -187,9 +190,13 @@ type completionLine struct {
 	stores   []string // resolved references whose names may be read
 }
 
-// completeLine answers one key press: args are SHELL, the raw line up to the
-// cursor and, for Bash, the raw part of the last word that readline replaces.
-// The first line of the reply says what to do, the rest are its data:
+// maxCompletionLine bounds a request; longer lines get no completion.
+const maxCompletionLine = 1 << 20
+
+// completeLine answers one key press for the shell in args. Stdin holds the raw line
+// up to the cursor and, for Bash, a NUL and the raw part of the last word that
+// readline replaces. The first line of the reply says what to do, the rest are its
+// data:
 //
 //	words      insert one of the following lines
 //	files      let the shell complete a file name
@@ -201,26 +208,25 @@ type completionLine struct {
 // quotes native arguments nor decodes native output reliably. Nothing on the line
 // is evaluated, and unreadable stores are skipped without a message.
 func (c command) completeLine(args []string) int {
-	if len(args) < 2 || len(args) > 3 || completionShells[args[0]] == "" {
+	if len(args) != 1 || completionShells[args[0]] == "" || c.in == nil {
 		return c.fail("invalid completion request", 1)
 	}
-	shell, line := args[0], args[1]
-	if shell == "powershell" {
-		decoded, err := base64.StdEncoding.DecodeString(line)
-		if err != nil {
-			return c.fail("invalid completion request", 1)
-		}
-		line = string(decoded)
+	shell := args[0]
+	request, err := secure.ReadLimited(c.in, maxCompletionLine)
+	if err == nil && shell == "powershell" {
+		// Windows PowerShell 5.1 may put a byte order mark in front.
+		request = bytes.TrimSpace(bytes.TrimPrefix(request, []byte("\xef\xbb\xbf")))
+		request, err = base64.StdEncoding.AppendDecode(nil, request)
 	}
+	if err != nil {
+		return c.fail("invalid completion request", 1)
+	}
+	line, region, _ := strings.Cut(string(request), "\x00")
 	action, words := c.lineCandidates(shell, line)
 	if action == "words" {
 		for i, word := range words {
 			switch shell {
 			case "bash":
-				region := ""
-				if len(args) == 3 {
-					region = args[2]
-				}
 				words[i] = bashInsertion(line, region, word)
 			case "powershell":
 				words[i] = powershellInsertion(word)
@@ -308,7 +314,11 @@ func (c command) lineCandidates(shell, line string) (string, []string) {
 	if !marker && strings.HasPrefix(current.text, "-") {
 		return completionReply(append(l.optionNames(), "--help"), current.text, false)
 	}
-	if operand := l.page.operand(l.operands); operand != "" {
+	operand := l.page.operand(l.operands)
+	if l.page.name == "completion" && len(l.options) != 0 {
+		operand = "" // SHELL stands alone.
+	}
+	if operand != "" {
 		values, files := l.values("reference", operand, current.text)
 		return completionReply(values, current.text, files)
 	}
@@ -344,6 +354,10 @@ func (l *completionLine) optionNames() []string {
 	case "get", "clip", "stash", "show":
 		if l.operands != 0 {
 			return nil // These take options only before FILE.
+		}
+	case "completion":
+		if l.operands != 0 {
+			return nil
 		}
 	}
 	var names []string
@@ -384,7 +398,16 @@ func (l *completionLine) addStore(placeholder string, word lineWord) {
 func (l *completionLine) values(name, placeholder, prefix string) (values []string, files bool) {
 	switch placeholder {
 	case "FILE", "REF", "SOURCE":
-		return l.storeNames(name, placeholder, prefix), true
+		files = true
+		if l.explicit(placeholder) {
+			// A path counts only behind its prefix, and export never writes a file.
+			kind := "file:"
+			if placeholder == "SOURCE" {
+				kind = "dotenv:"
+			}
+			files = name != "--to" && strings.HasPrefix(prefix, kind)
+		}
+		return l.storeNames(name, placeholder, prefix), files
 	case "age:NAME":
 		if l.page.name == "age-init" {
 			return nil, false // It only creates new stores.
@@ -442,6 +465,11 @@ func (l *completionLine) names(flag, prefix string) []string {
 	return names
 }
 
+// explicit reports a placeholder that takes full references, not names or paths.
+func (l *completionLine) explicit(placeholder string) bool {
+	return placeholder == "SOURCE" || placeholder == "REF" && (l.page.group == groupOperate || l.page.name == "mcp" || l.page.name == "audit")
+}
+
 // storeNames lists the default directory. Commands that need an explicit
 // reference get file:ABS_PATH, the others the short name where it leads back to
 // the same file. Age stores stay explicit: they appear once age: is typed.
@@ -481,7 +509,7 @@ func (l *completionLine) storeNames(flag, placeholder, prefix string) []string {
 	if placeholder == "age:NAME" {
 		return names
 	}
-	explicit := placeholder == "SOURCE" || placeholder == "REF" && (l.page.group == groupOperate || l.page.name == "mcp" || l.page.name == "audit")
+	explicit := l.explicit(placeholder)
 	files, _ := l.loc.Defaults()
 	for _, path := range files {
 		if explicit {

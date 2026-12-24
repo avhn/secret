@@ -15,12 +15,13 @@ bad() { FAIL=$((FAIL + 1)); printf 'FAIL %s\n' "$1"; }
 skip() { SKIP=$((SKIP + 1)); printf 'skip %s\n' "$1"; }
 
 mkdir -p "$TMP/bin" "$TMP/home/.secrets" "$TMP/work"
-ln -s "$BINARY" "$TMP/bin/secret"
+# The wrapper records what the process list would show.
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >>"%s"\nexec "%s" "$@"\n' "$TMP/arguments" "$BINARY" >"$TMP/bin/secret"
 for tool in security secret-tool pass gpg op; do
     printf '#!/bin/sh\n: >"%s"\n' "$TMP/provider-ran" >"$TMP/bin/$tool"
 done
 printf '#!/bin/sh\n' >"$TMP/bin/synthetic-child"
-chmod 700 "$TMP/bin/"*[!t] "$TMP/bin/secret-tool"
+chmod 700 "$TMP/bin/"*
 stores="$TMP/home/.secrets"
 printf 'TOKEN=synthetic-value\nTOTAL=synthetic-value\n[env=prod]\nPROD=synthetic-value\n' >"$stores/demo.secret"
 printf 'secret-manifest-v1\nbackend=keychain\nPASSWORD\t\t0123456789abcdef0123456789abcdef\n' >"$stores/team.keys"
@@ -309,6 +310,11 @@ fi
 
 listing >"$TMP/after"
 run_check "nothing was created or evaluated" diff "$TMP/before" "$TMP/after"
+if grep -Evq '^completion (-- )?(bash|zsh|fish|powershell)$' "$TMP/arguments"; then
+    bad "the typed line became an argument"
+else
+    ok "the typed line never becomes an argument"
+fi
 if [[ -e "$TMP/provider-ran" ]]; then bad "a provider tool ran"; else ok "no provider tool ran"; fi
 printf '%d passed, %d failed, %d skipped\n' "$PASS" "$FAIL" "$SKIP"
 [[ $FAIL -eq 0 ]]

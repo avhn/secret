@@ -74,7 +74,7 @@ func completionFixture(t *testing.T) string {
 
 func completeTyped(t *testing.T, line string) (string, []string) {
 	t.Helper()
-	status, out, diagnostic := runCLI("completion", "--", "zsh", line)
+	status, out, diagnostic := passCLI(t, []string{"completion", "--", "zsh"}, []byte(line))
 	if status != 0 || diagnostic != "" || strings.Contains(out, "synthetic-private") {
 		t.Fatalf("%q: status %d stderr %q", line, status, diagnostic)
 	}
@@ -108,6 +108,8 @@ func TestCompleteLine(t *testing.T) {
 		{"secret audit --outcome d", "words", "declined"},
 		{"secret completion ", "words", "bash|fish|powershell|zsh"},
 		{"secret completion --command au", "words", "audit"},
+		{"secret completion --command show ", "words", "--env|--flag|--label|--prefix|-f"},
+		{"secret completion bash ", "none", ""},
 		{"secret completion --flag --o", "words", "--optional-key"},
 		{"secret help sta", "words", "stash"},
 		{"secret hook c", "words", "claude|codex"},
@@ -125,8 +127,14 @@ func TestCompleteLine(t *testing.T) {
 		{"secret diff synthetic synthetic ", "words", "--env|--format|--left-label|--right-label"},
 		{"secret mcp --store file:", "words", strings.Join([]string{file("-dash.secret"), file(".hidden.secret"), file("synthetic.secret"), file("with space.secret")}, "|")},
 		{"secret rotate k", "words", "keychain:team"},
-		{"secret rotate syn", "files", ""},
+		{"secret rotate syn", "none", ""}, // a reference, never a plain path
+		{"secret rotate file:/x", "files", ""},
+		{"secret mcp --store /x", "none", ""},
+		{"secret diff ./x", "files", ""},
+		{"secret import --from /x", "none", ""},
+		{"secret import --from dotenv:/x", "files", ""},
 		{"secret export --to ", "words", "keychain:team"},
+		{"secret export --to file:/x", "none", ""},
 		{"secret export --from " + file("syn"), "words", file("synthetic.secret")},
 		{"secret import --from dotenv:" + filepath.Join(dir, "syn"), "words", "dotenv:" + filepath.Join(dir, "synthetic.secret")},
 		{"secret age-rekey ", "words", "age:vault"},
@@ -185,10 +193,19 @@ func TestCompleteLineWithoutStores(t *testing.T) {
 	if _, err := os.Lstat(os.Getenv("SECRETS_DIR")); err == nil {
 		t.Error("completion created the directory")
 	}
-	for _, args := range [][]string{nil, {"zsh"}, {"tcsh", "secret "}, {"powershell", "not base64"}} {
-		if status, out, _ := runCLI(append([]string{"completion", "--"}, args...)...); status != 1 || out != "" {
-			t.Errorf("%q accepted", args)
+	for _, tc := range []struct {
+		args  []string
+		input string
+	}{
+		{nil, "secret "}, {[]string{"tcsh"}, "secret "}, {[]string{"zsh", "secret "}, "secret "},
+		{[]string{"powershell"}, "not base64"}, {[]string{"zsh"}, strings.Repeat("x", maxCompletionLine+1)},
+	} {
+		if status, out, _ := passCLI(t, append([]string{"completion", "--"}, tc.args...), []byte(tc.input)); status != 1 || out != "" {
+			t.Errorf("%q accepted", tc.args)
 		}
+	}
+	if status, _, _ := runCLI("completion", "--", "zsh"); status != 1 {
+		t.Error("completion without an input accepted")
 	}
 }
 
@@ -280,12 +297,23 @@ func TestInsertionQuoting(t *testing.T) {
 	}
 }
 
+// Readline replaces only the part of the word after the last colon or equals sign.
+func TestBashTransport(t *testing.T) {
+	completionFixture(t)
+	status, out, _ := passCLI(t, []string{"completion", "--", "bash"}, []byte("secret run -f keychain:te\x00te"))
+	if status != 0 || out != "words\nteam\n" {
+		t.Errorf("status %d reply %q", status, out)
+	}
+}
+
 func TestPowerShellTransport(t *testing.T) {
 	completionFixture(t)
 	line := base64.StdEncoding.EncodeToString([]byte(`secret get "with sp`))
-	status, out, _ := runCLI("completion", "--", "powershell", line)
-	reply, err := base64.StdEncoding.DecodeString(strings.TrimSpace(out))
-	if status != 0 || err != nil || string(reply) != "words\n'with space'" {
-		t.Errorf("status %d reply %q", status, reply)
+	for _, input := range []string{line, line + "\r\n", "\ufeff" + line + "\n"} {
+		status, out, _ := passCLI(t, []string{"completion", "--", "powershell"}, []byte(input))
+		reply, err := base64.StdEncoding.DecodeString(strings.TrimSpace(out))
+		if status != 0 || err != nil || string(reply) != "words\n'with space'" {
+			t.Errorf("%q: status %d reply %q", input, status, reply)
+		}
 	}
 }

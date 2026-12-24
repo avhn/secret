@@ -2,7 +2,7 @@
 _secret() {
     local line="${(j: :)words[1,CURRENT-1]} $QIPREFIX$PREFIX"
     local -a answer
-    answer=("${(@f)$(command secret completion -- zsh "$line" 2>/dev/null)}")
+    answer=("${(@f)$(print -rn -- "$line" 2>/dev/null | command secret completion -- zsh 2>/dev/null)}")
     case $answer[1] in
         words)
             shift answer
