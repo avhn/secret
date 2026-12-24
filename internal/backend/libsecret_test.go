@@ -66,6 +66,34 @@ func TestLibsecretCommands(t *testing.T) {
 	}
 }
 
+// TestLibsecretClearsCopies checks that no copy of a value outlives the provider call.
+func TestLibsecretClearsCopies(t *testing.T) {
+	for _, failure := range []error{nil, errors.New("synthetic")} {
+		sent, received := []byte(nil), []byte("synthetic")
+		p := libsecret{run: func(_ string, _ []string, input []byte) ([]byte, []byte, error) {
+			if input != nil {
+				sent = input
+				return nil, nil, failure
+			}
+			return received, nil, failure
+		}}
+		value := []byte("synthetic")
+		if err := p.Put("secret/demo", testAccount, "secret demo TOKEN", value); (err != nil) != (failure != nil) {
+			t.Fatal("put:", err)
+		}
+		if _, err := p.Get("secret/demo", testAccount); (err != nil) != (failure != nil) {
+			t.Fatal("get:", err)
+		}
+		zeros := make([]byte, len("synthetic"))
+		if !bytes.Equal(sent, zeros) || !bytes.Equal(received, zeros) {
+			t.Errorf("failure %v: a provider copy was not cleared", failure)
+		}
+		if string(value) != "synthetic" {
+			t.Error("put cleared the caller's value")
+		}
+	}
+}
+
 // TestLibsecretIntegration runs only with an isolated disposable D-Bus/keyring.
 func TestLibsecretIntegration(t *testing.T) {
 	if os.Getenv("SECRET_REQUIRE_LIBSECRET") != "1" {

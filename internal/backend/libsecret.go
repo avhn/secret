@@ -23,10 +23,10 @@ func (p libsecret) Get(service, account string) ([]byte, error) {
 		return nil, errors.New("backend lookup failed")
 	}
 	out, _, err := p.run("secret-tool", []string{"lookup", "service", service, "account", account}, nil)
+	defer secure.Clear(out)
 	if err != nil {
 		return nil, errors.New("backend lookup failed")
 	}
-	defer secure.Clear(out)
 	value, err := store.NormalizeValue(out)
 	if err != nil || !bytes.Equal(out, value) {
 		secure.Clear(value)
@@ -41,6 +41,7 @@ func (p libsecret) Put(service, account, label string, value []byte) error {
 		return errors.New("backend put failed")
 	}
 	value, err := store.NormalizeValue(value)
+	defer secure.Clear(value)
 	if err != nil {
 		return errors.New("backend put failed")
 	}
