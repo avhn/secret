@@ -1948,7 +1948,7 @@ synthetic alias/listing mismatch runs on every OS; it does not replace native
 Windows CI or installed-host checks.
 
 U2/U3 have the Go-side follow-up below, pending applicable CI. U8 and U11
-retain named M2.1 review entries in ROADMAP.md; their remaining malformed-input
+retain named M2.1 review entries in milestones.md; their remaining malformed-input
 differences are not claimed fixed by these synthetic tests. Go-side U15-U17 and
 timing follow-ups are described below, pending applicable CI. Installed-host
 failure evidence remains a separate gate.

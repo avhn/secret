@@ -241,4 +241,4 @@ Source implementation is staged; new integrated/public native release evidence
 and all owner publication checkpoints remain open. M4.1, M5c, M5e steps 5 and 6,
 and M6 remain waiting sponsorship. M5a and M5d's prior completed staged CLI gates
 do not certify Windows arm64/public release assets, Desktop installation or
-fail-closed host protection. See [the tracker](../../ROADMAP.md) for separate gates.
+fail-closed host protection. See [the tracker](milestones.md) for separate gates.
