@@ -10,10 +10,12 @@ import (
 	"regexp"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/avhn/secret/internal/backend"
 	"github.com/avhn/secret/internal/feature"
@@ -181,17 +183,50 @@ func (c command) stashHint(o launchOptions) string {
 	return hint + " " + pasteable(o.lastFile)
 }
 
-// pasteable quotes a path for this platform's shell. Control and invisible
-// formatting characters could drive or mislead the terminal, and PowerShell also
-// ends a string at typographic quotes. A path with any becomes the placeholder FILE.
+// invisible reports control and formatting characters, which could drive or
+// mislead the terminal.
+func invisible(r rune) bool { return unicode.In(r, unicode.Cc, unicode.Cf, unicode.Zl, unicode.Zp) }
+
+// visible returns text for a person, with an escape such as \n or \u202e in place
+// of each invisible character. File names may contain any of them.
+func visible(text string) string {
+	if !strings.ContainsFunc(text, func(r rune) bool { return invisible(r) || r == utf8.RuneError }) {
+		return text
+	}
+	var b strings.Builder
+	for len(text) != 0 {
+		r, size := utf8.DecodeRuneInString(text)
+		switch {
+		case r == utf8.RuneError && size == 1:
+			fmt.Fprintf(&b, `\x%02x`, text[0])
+		case invisible(r):
+			b.WriteString(strings.Trim(strconv.QuoteRuneToASCII(r), "'"))
+		default:
+			b.WriteString(text[:size])
+		}
+		text = text[size:]
+	}
+	return b.String()
+}
+
+// pasteable quotes a path for this platform's shell. A path that cannot be shown
+// exactly becomes the placeholder FILE.
 func pasteable(path string) string {
+	if quoted, exact := quotePath(path); exact {
+		return quoted
+	}
+	return "FILE"
+}
+
+// quotePath also refuses typographic quotes, where PowerShell ends a string.
+func quotePath(path string) (quoted string, exact bool) {
 	unsafe := func(r rune) bool {
-		return unicode.In(r, unicode.Cc, unicode.Cf, unicode.Zl, unicode.Zp) || r >= '\u2018' && r <= '\u201b' || r == unicode.ReplacementChar
+		return invisible(r) || r >= '\u2018' && r <= '\u201b' || r == unicode.ReplacementChar
 	}
 	if strings.ContainsFunc(path, unsafe) {
-		return "FILE"
+		return "", false
 	}
-	return shellQuote(path, runtime.GOOS == "windows")
+	return shellQuote(path, runtime.GOOS == "windows"), true
 }
 
 // shellQuote quotes for a POSIX shell, or for PowerShell on Windows, where a
@@ -289,7 +324,7 @@ func (c command) prepareLaunchWith(o launchOptions, dispatch func(string) (backe
 			path := strings.TrimPrefix(ref, "file:")
 			info, e := os.Stat(path)
 			if e != nil || !info.Mode().IsRegular() {
-				return nil, nil, nil, fmt.Errorf("%s is missing or not a regular file", path)
+				return nil, nil, nil, fmt.Errorf("%s is missing or not a regular file", visible(path))
 			}
 			data, e := store.ReadFile(path)
 			if e != nil {

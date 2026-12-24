@@ -328,3 +328,46 @@ func TestLockedAuditLog(t *testing.T) {
 		t.Errorf("record: %v", err)
 	}
 }
+
+func TestTextOutputShowsInvisibleCharacters(t *testing.T) {
+	for text, want := range map[string]string{
+		"/a/plain name.secret": "/a/plain name.secret",
+		`C:\new\team.secret`:   `C:\new\team.secret`,
+		"/a/\u00fc'\u2019":     "/a/\u00fc'\u2019",
+		"a\nb\tc\x1b[31m\x7f":  `a\nb\tc\x1b[31m\x7f`,
+		"a\u202eb\u2028\u009b": `a\u202eb\u2028\u009b`,
+		"a\xffb\ufffd":         "a\\xffb\ufffd",
+	} {
+		if got := visible(text); got != want {
+			t.Errorf("%q: %q, want %q", text, got, want)
+		}
+	}
+	if runtime.GOOS == "windows" {
+		return // Such names cannot exist there.
+	}
+	dir, _ := featureFixture(t)
+	path := filepath.Join(dir, "two\nlines\u202e.secret")
+	if err := testutil.WriteFile(path, []byte("TOKEN=synthetic\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(path, filepath.Join(dir, "link.secret")); err != nil {
+		t.Fatal(err)
+	}
+	shown := filepath.Join(dir, `two\nlines\u202e.secret`)
+	for _, args := range [][]string{{"list"}, {"show"}, {"show", path}, {"diff", path, "synthetic"}, {"doctor"}, {"show", path + "x"}, {"run", "-f", path + "x", "--", "never-started"}} {
+		_, out, diagnostic := runCLI(args...)
+		out += diagnostic
+		if strings.Contains(out, "two\n") || strings.Contains(out, "\u202e") {
+			t.Errorf("%q prints the raw name: %q", args, out)
+		}
+		if args[0] != "doctor" && !strings.Contains(out, shown) {
+			t.Errorf("%q does not name the store: %q", args, out)
+		}
+	}
+	// JSON keeps the exact name.
+	_, out, _ := runCLI("show", "--format=json", path)
+	var document feature.Inventory
+	if err := json.Unmarshal([]byte(out), &document); err != nil || document.Stores[0].Reference != "file:"+path {
+		t.Errorf("JSON reference: %q, %v", out, err)
+	}
+}

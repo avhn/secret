@@ -92,7 +92,7 @@ func (c command) knownReference(ref string) string {
 	if err == nil {
 		_, err = os.Lstat(path)
 	}
-	if shown := pasteable(ref); err == nil && shown != "FILE" {
+	if shown, exact := quotePath(ref); err == nil && exact {
 		return shown
 	}
 	return unknown
@@ -214,7 +214,7 @@ func Main(args []string, in *os.File, out, errOut io.Writer) int {
 			fmt.Fprintln(errOut, firstStoreHint)
 		}
 		for _, r := range refs {
-			fmt.Fprintln(out, r)
+			fmt.Fprintln(out, visible(r))
 		}
 		return 0
 	}
@@ -247,7 +247,7 @@ func Main(args []string, in *os.File, out, errOut io.Writer) int {
 			if er != nil {
 				return c.failure(c.storeError(er, ref))
 			}
-			fmt.Fprintln(out, ref)
+			fmt.Fprintln(out, visible(ref))
 			for _, line := range lines {
 				fmt.Fprint(out, line)
 			}
@@ -295,7 +295,7 @@ func Main(args []string, in *os.File, out, errOut io.Writer) int {
 		if er != nil {
 			return c.failure(requestError(sub, c.storeError(er, ref), "pass stores need an absolute SECRETS_DIR"))
 		}
-		fmt.Fprintf(out, "stored %s in %s\n", rest[1], strings.TrimPrefix(ref, "file:"))
+		fmt.Fprintf(out, "stored %s in %s\n", rest[1], visible(strings.TrimPrefix(ref, "file:")))
 	case "get", "clip":
 		if sub == "get" && len(rest) != 2 {
 			return c.fail("get needs FILE KEY", 1)
@@ -547,7 +547,7 @@ func (c command) show(ref string, sel store.Selectors) ([]string, error) {
 	path := strings.TrimPrefix(ref, "file:")
 	info, e := os.Stat(path)
 	if e != nil || !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("%s is missing or not a regular file", path)
+		return nil, fmt.Errorf("%s is missing or not a regular file", visible(path))
 	}
 	data, e := store.ReadFile(path)
 	if e != nil {
@@ -610,7 +610,7 @@ func (c command) lookup(ref, key string, sel store.Selectors) ([]byte, error) {
 	path := strings.TrimPrefix(ref, "file:")
 	info, e := os.Stat(path)
 	if e != nil || !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("%s is missing or not a regular file", path)
+		return nil, fmt.Errorf("%s is missing or not a regular file", visible(path))
 	}
 	data, e := store.ReadFile(path)
 	if e != nil {

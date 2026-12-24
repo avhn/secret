@@ -102,8 +102,9 @@ func reportReferences(refs []string) ([]string, error) {
 // becomes a check with its path, because list does not say which one it was.
 func (c command) doctorStores() (refs []string, found []feature.DoctorCheck) {
 	add := func(ref string, err error, path string) {
+		_, exact := quotePath(path)
 		switch {
-		case pasteable(path) == "FILE":
+		case !exact:
 			found = append(found, feature.DoctorCheck{Kind: "discovery", Target: c.dir, Status: "skipped", Detail: "a store whose name has control or formatting characters was not checked"})
 		case err != nil:
 			found = append(found, feature.DoctorCheck{Kind: "manifest", Target: path, Status: "invalid", Detail: err.Error()})
@@ -187,7 +188,7 @@ func doctorLink(path, secretsDir string) (status, note string) {
 	case info.Mode().Perm()&0077 != 0:
 		return doctorNotes(feature.DoctorCheck{Kind: "mode", Target: target, Status: "insecure"}, secretsDir)
 	}
-	return "ok", "Linked to " + pasteable(target)
+	return "ok", "Linked to " + visible(target)
 }
 
 // doctorText is the report for a person: each store with its problem and what to
@@ -222,7 +223,7 @@ func doctorText(report feature.DoctorReport, secretsDir string) string {
 		if check.Kind == "config_certification" {
 			section = sections["ripgrep"]
 		}
-		fmt.Fprintf(section, "  %-5s %s\n", status, check.Target)
+		fmt.Fprintf(section, "  %-5s %s\n", status, visible(check.Target))
 		if note != "" {
 			fmt.Fprintf(section, "        %s\n", note)
 		}
@@ -270,7 +271,7 @@ func table(lines string) string {
 // diffText says for each key which side has it, and under which labels.
 func diffText(document feature.MetadataDiff) string {
 	side := func(scope feature.MetadataScope) string {
-		return keyWithLabels(scope.Reference, scope.Selectors)
+		return keyWithLabels(visible(scope.Reference), scope.Selectors)
 	}
 	var lines strings.Builder
 	for _, record := range document.Records {
