@@ -77,7 +77,12 @@ func (l Locator) Resolve(name string) (string, error) {
 // names, as for a shell glob without matches. It cleans dir first because
 // filepath.Join does, so "link/.." names the same directory in both places.
 func DirectoryNames(dir string) []string {
-	handle, err := os.Open(filepath.Clean(dir))
+	dir = filepath.Clean(dir)
+	// Opening a FIFO would wait for a writer.
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		return nil
+	}
+	handle, err := os.Open(dir)
 	if err != nil {
 		return nil
 	}
