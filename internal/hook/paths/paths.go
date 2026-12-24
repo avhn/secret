@@ -1,4 +1,10 @@
-// Package paths classifies protected path roles by name and filesystem metadata only.
+// Package paths decides whether a path names a protected store, credential or configuration file,
+// from names and filesystem metadata. The hook packages and doctor call it.
+//
+// The rule to keep: protected contents are never read (Git pointer files are the exception to
+// "metadata only"), and a lookup failure other than a missing name (or, on Windows, an invalid one)
+// counts as protected. Do not clean paths before the physical walk: that would collapse link/..
+// before the link is followed.
 package paths
 
 import (
@@ -33,8 +39,8 @@ func unresolved(name, cwd, workdir, home string) string {
 	return name
 }
 
-// File tools share the retained guard's literal XDG prefix normalization. This
-// is path-policy parity, not a claim that host tools expand environment values.
+// File tools normalize a literal XDG prefix the same way the Bash guard does. This matches policy;
+// it does not mean that host tools expand environment variables.
 func expandXDG(name, home, xdg string) string {
 	for _, prefix := range []string{"$XDG_CONFIG_HOME/", "${XDG_CONFIG_HOME}/"} {
 		if strings.HasPrefix(name, prefix) {

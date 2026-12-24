@@ -5,8 +5,8 @@ import (
 	"time"
 )
 
-// ReadTimeout matches the retained Bash guard's envelope read alarm. The read
-// must finish, including EOF, before analysis can certify an envelope.
+// ReadTimeout matches the Bash guard's limit for reading the envelope. The read must finish,
+// including EOF, before the envelope can be analysed.
 const ReadTimeout = 2 * time.Second
 
 // Read bounds both bytes and elapsed time for the initial host-envelope read.

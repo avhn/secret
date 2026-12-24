@@ -16,7 +16,8 @@ import (
 var accountID = regexp.MustCompile(`^[0-9a-f]{32}$`)
 var errManifest = errors.New("invalid or mismatched manifest")
 
-// ManifestRecord contains only names and an opaque, stable provider account ID.
+// ManifestRecord is one line of a provider manifest. Account is the random 32-digit hex ID under
+// which the provider holds the value; the record itself holds names only.
 type ManifestRecord struct {
 	Key     string            `json:"key"`
 	Labels  map[string]string `json:"labels"`
@@ -41,7 +42,7 @@ func ProviderReference(reference string) bool {
 }
 
 // ManifestPath is the single reference-to-inventory mapping, including recovery.
-// New v1 providers use isolated suffixes invisible to legacy Bash discovery.
+// The pass and wincred manifests have suffixes that the Bash CLI does not discover.
 func ManifestPath(directory, reference string) (string, error) {
 	kind, name, ok := strings.Cut(reference, ":")
 	if !ok || !providerManifestBackend(kind) || !backendName.MatchString(name) {
@@ -167,8 +168,9 @@ func readManifestRoot(root *os.Root, name, backend string) ([]ManifestRecord, er
 	return ParseManifest(data, backend)
 }
 
-// UpdateManifest locks, rereads, and atomically publishes one record. It
-// returns the account for an existing identity, preserving stable references.
+// UpdateManifest takes the write lock, rereads the manifest and atomically publishes one record. An
+// existing identity must keep its account: a different account, or an account already used by
+// another record, is an error.
 func UpdateManifest(path, backend, key string, labels map[string]string, account string) error {
 	if !manifestBackend(backend) || !validRecord(ManifestRecord{key, labels, account}) {
 		return errManifest
@@ -259,11 +261,11 @@ func PublishManifestLocked(path, backend string, records []ManifestRecord) error
 	return nil
 }
 
-// RecoveryIntent records exact candidates, not an instruction to delete them.
-// Compare accounts with the current manifest and verify the provider manually:
-// publication and provider changes are not jointly atomic. No value backup,
-// digest, equality, length or provider-wide enumeration is part of recovery.
-// Version is MetadataVersion. The sibling MANIFEST.recovery is private JSON.
+// RecoveryIntent records the accounts a transaction was about to create or delete. It is not an
+// instruction to delete them: publication and provider changes are not atomic together, so compare
+// the accounts with the current manifest and check the provider by hand. It holds no values. It is
+// stored as private JSON next to the manifest (MANIFEST.recovery), with Version set to
+// MetadataVersion.
 type RecoveryIntent struct {
 	Version  int              `json:"version"`
 	Backend  string           `json:"backend"`

@@ -1,4 +1,8 @@
-// Package search certifies search scope with metadata only.
+// Package search decides whether a recursive search (rg, grep, git grep, the Grep and Glob tools)
+// could print protected file contents. The hook, policy and doctor code call it.
+//
+// The rule to keep: it works from names and metadata, and the only file it reads is a ripgrep
+// config. A scope it cannot check is denied.
 package search
 
 import (
@@ -11,12 +15,17 @@ import (
 	"github.com/avhn/secret/internal/hook/paths"
 )
 
+// ScopeReason denies a search that would reach protected names or could not be walked completely.
 const ScopeReason = "search content/count scope contains protected names or is incomplete; narrow the path or use -l; install examples/ripgreprc for rg"
+
+// UncertainReason denies a search whose scope cannot be determined.
 const UncertainReason = "search scope is uncertain; narrow the path or use -l; install examples/ripgreprc for rg"
 
 var required = []string{".env", ".envrc", ".env.*", "*.env", "*.secret", ".secrets/", ".netrc", ".git-credentials", ".npmrc", ".pypirc", "**/.aws/credentials", "**/.aws/config", "**/.docker/config.json", "**/gh/hosts.yml", "**/.ssh/id_*", "**/.kube/config", "application_default_credentials.json", "**/gcloud/credentials.db", "**/gcloud/access_tokens.db", "**/gcloud/legacy_credentials/", ".vault-token", "**/.terraform.d/credentials.tfrc.json", "**/.cargo/credentials.toml", "**/.cargo/credentials", ".pgpass", ".yarnrc.yml"}
 
-// Config returns 0 for certified, 1 for absent or partial, 2 for unsafe.
+// Config checks a ripgrep config file. It returns 0 if the file excludes every protected name, 1 if
+// it is absent or incomplete and 2 if it cannot be trusted. The bool reports whether the file sets
+// --hidden and is false with 2.
 func Config(file, cwd, home string) (int, bool) {
 	if file == "" {
 		return 1, false
@@ -205,8 +214,8 @@ func ToolGrep(root, glob, typ, mode, cwd, home string) string {
 		info, err := os.Lstat(p)
 		allowAlias := names && !paths.FileLexicalProtected(root, cwd, home) && err == nil && info.Mode()&os.ModeSymlink != 0
 		if allowAlias && native {
-			// Native opaque directory roots and unresolved reparses still deny.
-			// Only an existing file alias receives the retained names exception.
+			// Native opaque directory roots and unresolved reparse points still deny. Only an alias
+			// of an existing regular file gets the names-only exception.
 			target, err := os.Stat(p)
 			allowAlias = err == nil && target.Mode().IsRegular()
 		}

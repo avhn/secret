@@ -1,4 +1,6 @@
-// Package patch validates bounded Codex patch grammar without applying patches.
+// Package patch checks the file headers of a Codex apply_patch request against protected paths,
+// without applying it. The hook and policy packages call it. The rule to keep: framing it cannot
+// parse is denied, and patch text is never echoed.
 package patch
 
 import (

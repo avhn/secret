@@ -44,8 +44,8 @@ func OpenRead(ctx context.Context, directory, reference string) ([]store.Manifes
 	return records, provider, service, err
 }
 
-// Only tests call this scaffolding with an explicitly built fake executable and
-// synthetic environment. No environment or build-tag switch enables dispatch.
+// openOnePasswordRead takes the op executable and environment as parameters so that tests can pass
+// a fake. In production only OpenRead calls it, and only when OnePasswordEnabled is true.
 func openOnePasswordRead(ctx context.Context, directory, reference, executable string, environment []string) ([]store.ManifestRecord, Provider, string, error) {
 	if _, err := (store.Locator{}).Resolve(reference); err != nil {
 		return nil, nil, "", err

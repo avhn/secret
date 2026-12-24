@@ -119,6 +119,9 @@ type FileTransaction struct {
 
 var _ Transaction = FileTransaction{}
 
+// Apply rewrites the file store once with the whole batch, under the write lock. It returns only
+// the fixed errors of package secure: ErrInvalidRequest, ErrConflict, ErrNotFound, ErrRecovery,
+// ErrUnsupported or ErrTransaction.
 func (transaction FileTransaction) Apply(mutations []Mutation) error {
 	if !filepath.IsAbs(transaction.Path) || !filepath.IsAbs(transaction.SecretsDir) || secure.ValidateStorePath(transaction.Path) != nil || secure.ValidateStorePath(transaction.SecretsDir) != nil || (transaction.FailOnConflict && transaction.RequireExisting) {
 		return secure.ErrInvalidRequest

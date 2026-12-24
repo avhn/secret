@@ -12,6 +12,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
+// TempDir returns a new owner-only temporary directory for synthetic fixtures.
 func TempDir(t testing.TB) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "private")
@@ -21,6 +22,7 @@ func TempDir(t testing.TB) string {
 	return path
 }
 
+// Mkdir creates an owner-only directory when mode is 0700 and a plain one otherwise.
 func Mkdir(path string, mode os.FileMode) error {
 	if mode != 0700 {
 		return os.Mkdir(path, mode)
@@ -67,6 +69,8 @@ func MkdirAll(path string, mode os.FileMode) error {
 	return secure.CheckPrivate(file)
 }
 
+// WriteFile creates or rewrites an owner-only file when mode is 0600. Any other mode asks for a
+// deliberately insecure fixture that grants Everyone access.
 func WriteFile(path string, data []byte, mode os.FileMode) error {
 	if mode != 0600 {
 		// Deliberately insecure fixture. Mode bits mean nothing on Windows and a

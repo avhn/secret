@@ -21,7 +21,9 @@ var ErrTooLarge = errors.New("store is larger than 16 MiB")
 
 var errInvalidValue = errors.New("invalid value (empty, whitespace, quotes, newline, NUL, or CR)")
 
-// NormalizeValue removes at most one terminal LF. Errors never include value bytes.
+// NormalizeValue returns a copy of value without at most one terminal LF. It refuses an empty
+// value, surrounding whitespace or matching quotes, and NUL, CR or LF bytes. The caller clears the
+// copy. Errors never include value bytes.
 func NormalizeValue(value []byte) ([]byte, error) {
 	if len(value) > 0 && value[len(value)-1] == '\n' {
 		value = value[:len(value)-1]
@@ -42,8 +44,10 @@ func newToken() (string, error) {
 	return hex.EncodeToString(b[:]), nil
 }
 
-// withLock serializes read-modify-write operations across processes. Stale locks
-// are deliberately never stolen: the operator must verify the owner and remove them.
+// WithWriteLock runs work while holding the .write-lock directory in dir, which serializes
+// read-modify-write operations across processes. It creates dir if needed and waits a few seconds
+// for another writer. A stale lock is never taken over: the operator verifies its owner and removes
+// it.
 func WithWriteLock(dir string, work func() error) error {
 	return withLock(dir, lockWait, work)
 }

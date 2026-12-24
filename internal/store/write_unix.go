@@ -25,6 +25,7 @@ func ValidateDirectory(dir string) error {
 	return nil
 }
 
+// withLock implements WithWriteLock on Unix and sets dir to mode 0700.
 func withLock(dir string, wait time.Duration, work func() error) error {
 	if err := ValidateDirectory(dir); err != nil {
 		return err

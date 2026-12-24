@@ -1,4 +1,9 @@
-// Package feature implements opt-in workflows and names-only interfaces.
+// Package feature implements the workflows behind the CLI: inventory, diff, completion, audit,
+// doctor and the MCP server (all names only), plus export, import, rotate, rename, delete,
+// registration and template rendering.
+//
+// The rule to keep: names-only results never carry values, and a change to a store runs only after
+// the caller's confirmation. The CLI is responsible for requiring a real terminal.
 package feature
 
 import (
@@ -11,8 +16,9 @@ import (
 	"github.com/avhn/secret/internal/store"
 )
 
-// Inventory is the versioned names-only document shared by list, show and MCP.
-// Stores and records retain input order, including unselected duplicate records.
+// Inventory is the versioned names-only document shared by list, show and MCP. Stores and records
+// keep input order. Without selectors every record appears, duplicates included; with selectors
+// there is one record per key.
 type Inventory struct {
 	Version int              `json:"version"`
 	Stores  []InventoryStore `json:"stores"`
@@ -72,6 +78,8 @@ type MetadataDiff struct {
 	Records []MetadataDifference `json:"records"`
 }
 
+// ErrMetadataRead means a store or manifest could not be read, ErrMetadata that a reference or its
+// content is invalid, and ErrMetadataAmbiguous that selectors match tied records.
 var (
 	ErrMetadataRead      = errors.New("cannot read store metadata")
 	ErrMetadata          = errors.New("invalid store metadata")
@@ -86,11 +94,10 @@ func metadataReadError(err error) error {
 	return ErrMetadataRead
 }
 
-// ReadMetadata accepts a resolved file path, file:PATH, keychain:NAME,
-// libsecret:NAME, pass:NAME or wincred:NAME. Directory is the explicit manifest directory, never discovered
-// from ambient provider configuration. Provider records come only from manifests;
-// these reads never invoke a value provider. File bytes are cleared after parsing.
-// Parser warnings are names-only and omitted here; legacy text show remains separate.
+// ReadMetadata returns the names in one store: a resolved file path, file:PATH, a provider
+// reference or age:NAME (onepassword: only when that backend is enabled). directory holds the
+// manifests. No value provider is called; file bytes are cleared after parsing. Age metadata is
+// unauthenticated. Parser warnings are dropped.
 func ReadMetadata(reference, directory string) (store.Metadata, error) {
 	if strings.HasPrefix(reference, "onepassword:") {
 		if !backend.OnePasswordEnabled() {

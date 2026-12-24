@@ -14,8 +14,9 @@ import (
 	"github.com/avhn/secret/internal/store"
 )
 
+// MaxOperatorBytes bounds the files that operator commands read, including importer
+// sources, not other store reads. MaxOperatorValueBytes bounds each value they write.
 const (
-	// MaxOperatorBytes bounds new operator file and importer inputs, not legacy reads.
 	MaxOperatorBytes      = 16 << 20
 	MaxOperatorValueBytes = 64 << 10
 	maxOperatorRecords    = 1024
@@ -23,9 +24,11 @@ const (
 
 // Operator performs synchronous operations after the CLI's terminal and exact
 // consent boundary. Preflight methods are names-only but still require the CLI
-// to gate stdin and stdout before access. There is no consent bypass or JSON
+// to check stdin and stdout before access. There is no consent bypass or JSON
 // operator mode. Providers permits explicit isolated test injection; nil uses
 // normal dispatch. Never format this object or a value-bearing mutation.
+// Age holds the identity for age: references; its SecretsDir is replaced by the
+// Operator's own.
 type Operator struct {
 	SecretsDir string
 	Age        backend.AgeConfig

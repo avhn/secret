@@ -2,7 +2,7 @@ package store
 
 import "time"
 
-// MetadataVersion is the schema version for M3 names-only documents and events.
+// MetadataVersion is the schema version of the names-only documents and audit events.
 const MetadataVersion = 1
 
 // MetadataRecord is a names-only record. It deliberately has no value, length,
@@ -17,9 +17,9 @@ type MetadataRecord struct {
 	Account      string            `json:"account,omitempty"`
 }
 
-// Metadata describes one store without fetching provider values. Reference is an
-// explicit store reference; Backend is file, keychain or libsecret. Records retain
-// source order and duplicates until the consuming interface applies selection.
+// Metadata describes one store without fetching provider values. Reference is an explicit store
+// reference; Backend names its kind, such as file, keychain, pass or age. Records keep source order
+// and duplicates until the consumer applies a selection.
 type Metadata struct {
 	Version   int              `json:"version"`
 	Reference string           `json:"reference"`
@@ -81,12 +81,15 @@ type Mutation struct {
 // unsupported permission-dependent platforms before side effects. Consent is the
 // CLI caller's prerequisite, not a bypass flag accepted by this interface.
 type Transaction interface {
+	// Apply performs the whole batch as described above.
 	Apply(mutations []Mutation) error
 }
 
-// OperatorAction is an allowlisted operator name, never arbitrary command text.
+// OperatorAction names an operation that needs the operator's confirmation. It is one of the
+// constants below, never arbitrary command text.
 type OperatorAction string
 
+// Operator actions recorded in audit events.
 const (
 	ActionRegister OperatorAction = "register"
 	ActionAgeInit  OperatorAction = "age-init"
@@ -98,7 +101,7 @@ const (
 	ActionDelete   OperatorAction = "delete"
 )
 
-// Valid reports whether the action is an allowlisted consent-gated action.
+// Valid reports whether the action is one of the defined operator actions.
 func (action OperatorAction) Valid() bool {
 	switch action {
 	case ActionRegister, ActionAgeInit, ActionAgeRekey, ActionImport, ActionExport, ActionRotate, ActionRename, ActionDelete:
@@ -110,6 +113,7 @@ func (action OperatorAction) Valid() bool {
 // AuditOutcome classifies results without error text or provider diagnostics.
 type AuditOutcome string
 
+// Audit outcomes. AuditRecovery means the operation needs manual verification.
 const (
 	AuditSuccess  AuditOutcome = "success"
 	AuditFailure  AuditOutcome = "failure"
@@ -136,5 +140,6 @@ type AuditEvent struct {
 // must copy any borrowed Keys/Labels they retain and return only fixed errors.
 // A nil sink means disabled; callers must never enable persistence implicitly.
 type AuditSink interface {
+	// Record stores one event before returning.
 	Record(event AuditEvent) error
 }

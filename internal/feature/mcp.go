@@ -12,6 +12,7 @@ import (
 	"github.com/avhn/secret/internal/store"
 )
 
+// MaxMCPInputBytes bounds one request frame and MaxMCPOutputBytes one response.
 const (
 	MaxMCPInputBytes  = 64 << 10
 	MaxMCPOutputBytes = 4 << 20
@@ -42,6 +43,7 @@ const (
 	mcpUnreadable = " cannot be read. Ask the user to run `secret doctor REFERENCE` in their own terminal, with the reference you passed."
 )
 
+// Errors returned by NewMCPServer and Serve. None carries input or store details.
 var (
 	ErrMCPDisabled = errors.New("metadata MCP is not configured")
 	ErrMCPConfig   = errors.New("invalid metadata MCP configuration")

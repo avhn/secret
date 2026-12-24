@@ -8,12 +8,10 @@ import (
 	"unicode/utf8"
 )
 
-// Projection is test-only structural evidence. Unlike Decision it contains
-// synthetic source text and must never be used as hook diagnostics or audit.
-// Spans use native PowerShell UTF-16 offsets. Native metadata is deliberately
-// independent: the oracle reports all real sets, Go reports its modeled set.
-// Step 4 must compare syntax and binding independently, and validate the modeled
-// metadata against each native set, not equate the two metadata arrays.
+// Projection is test-only structural data for comparing this parser with native PowerShell. Unlike
+// Decision it contains source text, so it must never reach hook output or audit. Spans are UTF-16
+// offsets, as PowerShell reports them. Metadata lists only the parameters that this package models,
+// so compare it as a subset of the native metadata, not for equality.
 type Projection struct {
 	Tokens             []Token             `json:"tokens"`
 	ParseErrors        []ProjectionError   `json:"parseErrors"`
@@ -23,22 +21,32 @@ type Projection struct {
 	Metadata           []CommandMetadata   `json:"metadata"`
 	Unsupported        []string            `json:"unsupported"`
 }
+
+// Requirements mirrors the script requirements field of the native result.
 type Requirements struct {
 	Present bool `json:"present"`
 }
+
+// ProjectionError mirrors a native parse error.
 type ProjectionError struct {
 	ID   string `json:"id"`
 	Span Span   `json:"span"`
 }
+
+// ProjectedPipeline is a pipeline with its commands and pipe edges.
 type ProjectedPipeline struct {
 	Span     Span               `json:"span"`
 	Commands []ProjectedCommand `json:"commands"`
 	Edges    []Edge             `json:"edges"`
 }
+
+// Edge connects two command indexes of a pipeline.
 type Edge struct {
 	From int `json:"from"`
 	To   int `json:"to"`
 }
+
+// ProjectedCommand is a command as the native parser would describe it.
 type ProjectedCommand struct {
 	Name               string              `json:"name"`
 	InvocationOperator string              `json:"invocationOperator"`
@@ -46,6 +54,8 @@ type ProjectedCommand struct {
 	Elements           []Element           `json:"elements"`
 	Redirects          []ProjectedRedirect `json:"redirects"`
 }
+
+// Element is a word or block of a command. Kind is literal, parameter or block.
 type Element struct {
 	Kind       string              `json:"kind"`
 	Value      string              `json:"value"`
@@ -54,6 +64,8 @@ type Element struct {
 	Span       Span                `json:"span"`
 	Statements []ProjectedPipeline `json:"statements"`
 }
+
+// ProjectedRedirect mirrors Redirect with a projected target.
 type ProjectedRedirect struct {
 	Stream int      `json:"stream"`
 	Append bool     `json:"append"`
@@ -61,25 +73,35 @@ type ProjectedRedirect struct {
 	Target *Element `json:"target"`
 	Span   Span     `json:"span"`
 }
+
+// ProjectedBinding is the parameter binding of one command, or the reason it failed.
 type ProjectedBinding struct {
 	Span       Span             `json:"span"`
 	Parameters []BoundParameter `json:"parameters"`
 	Exceptions []string         `json:"exceptions"`
 }
+
+// BoundParameter is one bound argument.
 type BoundParameter struct {
 	Name       string `json:"name"`
 	Positional bool   `json:"positional"`
 	Span       Span   `json:"span"`
 }
+
+// CommandMetadata lists the parameter sets of one command.
 type CommandMetadata struct {
 	Name string                 `json:"name"`
 	Sets []ParameterSetMetadata `json:"sets"`
 }
+
+// ParameterSetMetadata is one parameter set.
 type ParameterSetMetadata struct {
 	Name       string              `json:"name"`
 	Default    bool                `json:"default"`
 	Parameters []ParameterMetadata `json:"parameters"`
 }
+
+// ParameterMetadata describes one parameter. Position is -1 for named-only parameters.
 type ParameterMetadata struct {
 	Name         string `json:"name"`
 	Position     int    `json:"position"`

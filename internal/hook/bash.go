@@ -32,8 +32,8 @@ func bashDecision(e input.Envelope, cwd string, _ func(string) bool) string {
 		if json.Unmarshal(raw, &argv) != nil {
 			return "command too complex to analyse for secret access; split it or use secret run"
 		}
-		// Match the retained guard's decoded argv preparation budget. Explicit
-		// shell source keeps its separate multiline/heredoc allowance.
+		// Use the same argv limits as the Bash guard. Explicit shell source (bash -c) gets a larger
+		// allowance for multiline scripts and heredocs.
 		limit := 8192
 		if len(argv) >= 3 && (path.Base(argv[0]) == "bash" || path.Base(argv[0]) == "sh") && (argv[1] == "-c" || argv[1] == "-lc") {
 			limit = (1 << 20) + 256

@@ -23,10 +23,12 @@ type keychain struct {
 	valid bool
 }
 
-// newKeychain validates the optional path at the boundary before any provider call.
-// ErrValueTooLarge is user-facing: Bash reports the same keychain size limit.
+// ErrValueTooLarge reports a value over the Keychain size limit, with the same message as the Bash
+// CLI.
 var ErrValueTooLarge = errors.New("keychain values are limited to about 1800 bytes")
 
+// newKeychain reads SECRET_KEYCHAIN and marks the provider invalid if the path is unusable, so that
+// no provider call is made with it.
 func newKeychain(run commandRunner) keychain {
 	path := os.Getenv("SECRET_KEYCHAIN")
 	return keychain{run: run, path: path, valid: path == "" || keychainPath.MatchString(path)}

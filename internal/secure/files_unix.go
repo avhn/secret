@@ -4,7 +4,8 @@ package secure
 
 import "os"
 
-// CheckPrivate checks the opened object rather than a second path lookup.
+// CheckPrivate requires an opened regular file or directory with no group or other permission bits.
+// It checks the handle, not a path, and does not check ownership.
 func CheckPrivate(file *os.File) error {
 	if file == nil {
 		return ErrPrivateFile

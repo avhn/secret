@@ -7,6 +7,7 @@ import "strings"
 // These roles do not certify non-success streams, including those merged into 1.
 type Source string
 
+// Values of Source.
 const (
 	None          Source = "none"
 	Literal       Source = "literal"

@@ -15,6 +15,7 @@ import (
 	"github.com/avhn/secret/internal/store"
 )
 
+// MaxImporterOutputBytes bounds what is read from the op or bw command on each output stream.
 const MaxImporterOutputBytes = 1 << 20
 
 // FieldMapping names an exact input field and destination key. op uses field IDs;

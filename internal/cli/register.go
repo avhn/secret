@@ -106,8 +106,8 @@ func (c command) register(args []string) int {
 	return 0
 }
 
-// preflightOnePasswordOperator rejects both export directions. Read-only export
-// is deferred as a workflow, even though explicit get/run reads are scaffolded.
+// preflightOnePasswordOperator rejects any argument, or value after "=", that is a onepassword:
+// reference. Operator commands never accept one, neither as source nor as target.
 func preflightOnePasswordOperator(args []string) error {
 	for _, arg := range args {
 		_, value, ok := strings.Cut(arg, "=")

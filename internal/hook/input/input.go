@@ -1,4 +1,6 @@
-// Package input validates bounded PreToolUse envelopes without interpreting command text.
+// Package input reads and validates PreToolUse envelopes without interpreting command text. Package
+// hook calls it. The rule to keep: reading is bounded in time and size, and errors never echo the
+// envelope.
 package input
 
 import (
@@ -14,9 +16,11 @@ import (
 	"github.com/avhn/secret/internal/hook/paths"
 )
 
+// ErrInvalid is the only error for a request that is empty, malformed or over a limit.
 var ErrInvalid = errors.New("invalid hook envelope")
 
-// Envelope contains only fields required to classify a supported tool call.
+// Envelope contains only fields required to classify a supported tool call. Fields is
+// the raw tool_input object; read strings from it with String.
 type Envelope struct {
 	Tool   string
 	CWD    string
@@ -189,9 +193,8 @@ func validSurrogates(data []byte) bool {
 	return true
 }
 
-// validationBudget counts keys globally and includes JSON punctuation in the
-// token count, matching the retained Bash envelope scanner rather than only
-// the scalar/container tokens exposed by encoding/json.
+// validationBudget counts keys globally and counts punctuation as tokens, as the Bash guard's
+// envelope scanner does, not only the tokens that encoding/json reports.
 type validationBudget struct {
 	keys, tokens int
 }
@@ -260,7 +263,8 @@ func (b *validationBudget) validate(d *json.Decoder, depth int) error {
 	}
 }
 
-// Deny renders the existing Bash guard's host-compatible, value-free denial.
+// Deny renders the hook's JSON denial, in the same shape as the Bash guard's. With guidance set it
+// appends what to run instead. reason must not contain input text.
 func Deny(reason string, guidance bool) []byte {
 	if guidance {
 		reason += "; use secret show FILE for masked names, or secret run -f FILE -- CMD; never disguise a denied command"

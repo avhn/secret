@@ -16,6 +16,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
+// ErrWindowsProcess covers every failure to start, wait for or stop a Windows child.
 var ErrWindowsProcess = errors.New("Windows child supervision failed")
 
 // PROC_THREAD_ATTRIBUTE_JOB_LIST is ProcThreadAttributeValue(13, false, true, false).
@@ -102,6 +103,9 @@ type WindowsProcess struct {
 	err       error
 }
 
+// StartWindowsProcess starts args[0] with exactly env and the three given files inside a new
+// kill-on-close Job. It does not close the files. The caller must Wait and then Close the returned
+// process.
 func StartWindowsProcess(args, env []string, stdin, stdout, stderr *os.File) (*WindowsProcess, error) {
 	return startWindowsProcess(args, env, stdin, stdout, stderr, nil)
 }
@@ -216,6 +220,8 @@ func startWindowsProcess(args, env []string, stdin, stdout, stderr *os.File, bou
 	return process, nil
 }
 
+// Wait blocks until the direct child exits and returns its exit code. Descendants may still be
+// running until Close. It is safe to call more than once.
 func (process *WindowsProcess) Wait() (int, error) {
 	<-process.done
 	return process.status, process.err
@@ -266,6 +272,7 @@ func (process *WindowsProcess) retainMembers(deadline time.Time) {
 	}
 }
 
+// Kill terminates everything in the Job without waiting. It is safe after Close.
 func (process *WindowsProcess) Kill() {
 	process.mu.Lock()
 	defer process.mu.Unlock()
@@ -286,6 +293,8 @@ func (process *WindowsProcess) ForwardInterrupt() {
 	}
 }
 
+// Close terminates the Job and waits up to about two seconds for its processes to end. An error
+// means termination could not be confirmed. Calling it again does nothing.
 func (process *WindowsProcess) Close() error {
 	process.mu.Lock()
 	defer process.mu.Unlock()

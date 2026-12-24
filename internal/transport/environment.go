@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 )
 
+// ErrWindowsEnvironment reports an environment that cannot be passed to a child unchanged.
 var ErrWindowsEnvironment = errors.New("invalid Windows child environment")
 
 // WindowsEnvironmentKey splits an environment entry, including the native =C:

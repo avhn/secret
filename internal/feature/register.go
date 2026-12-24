@@ -20,6 +20,8 @@ type RegisterRequest struct {
 	Provider store.OnePasswordReference
 }
 
+// ValidateRegisterRequest checks the target, key, labels and 1Password coordinates without touching
+// the filesystem. It returns secure.ErrInvalidRequest.
 func ValidateRegisterRequest(request RegisterRequest) error {
 	kind, name, ok := strings.Cut(request.Target, ":")
 	if !ok || kind != "onepassword" || name == "" || len(request.Key) > 256 || len(request.Labels) > 128 || store.ValidateIdentity(request.Key, request.Labels) != nil || store.ValidateOnePasswordReference(request.Provider) != nil {
@@ -39,6 +41,9 @@ type Registrar struct {
 	Audit      store.AuditSink
 }
 
+// Register records a 1Password reference under a new key after Confirm. It returns
+// backend.ErrUnsupported while that backend is disabled, and secure.ErrAudit if the registration
+// succeeded but its audit event could not be written.
 func (registrar Registrar) Register(request RegisterRequest) error {
 	if !backend.OnePasswordEnabled() {
 		return backend.ErrUnsupported

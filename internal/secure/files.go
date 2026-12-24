@@ -5,6 +5,9 @@ import (
 	"path/filepath"
 )
 
+// ErrPrivateBusy marks a temporary Windows sharing or delete-pending conflict that a caller may
+// retry. ErrPrivateFile covers refused and failed private file operations; existence conflicts are
+// reported as os.ErrExist or os.ErrNotExist.
 var (
 	ErrPrivateFile = errors.New("private filesystem operation failed")
 	ErrPrivateBusy = errors.New("private filesystem object temporarily busy")

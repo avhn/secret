@@ -25,6 +25,7 @@ type AgeSnapshot struct {
 	Records  []store.Record
 }
 
+// Close clears the decrypted dotenv and record values. It is safe to call twice.
 func (snapshot *AgeSnapshot) Close() {
 	secure.Clear(snapshot.Dotenv)
 	snapshot.Dotenv = nil
@@ -166,6 +167,8 @@ func decryptAge(data []byte, identities []age.Identity) (*AgeSnapshot, error) {
 	return &AgeSnapshot{Envelope: envelope, Dotenv: dotenv, Records: records}, nil
 }
 
+// Read decrypts and verifies an age:NAME store with config.IdentityFile. The caller must Close the
+// snapshot. Failures are store.ErrAge, or secure.ErrUnsupported on Windows.
 func (config AgeConfig) Read(reference string) (*AgeSnapshot, error) {
 	if runtime.GOOS == "windows" {
 		return nil, secure.ErrUnsupported
@@ -266,6 +269,9 @@ func (config AgeConfig) Init(reference, recipientsFile string) error {
 		return editor.Publish(candidate)
 	})
 }
+
+// Rekey re-encrypts the store for the recipients in recipientsFile. The current identity decrypts
+// it; the new identity file must be able to decrypt the result before it is published.
 func (config AgeConfig) Rekey(reference, recipientsFile, newIdentityFile string) error {
 	return config.rekey(reference, recipientsFile, newIdentityFile, ageSteps{})
 }
@@ -313,6 +319,8 @@ type AgeTransaction struct {
 
 var _ store.Transaction = AgeTransaction{}
 
+// Apply decrypts the store under the lock, applies the batch and publishes a new ciphertext for the
+// same recipients. Mutation values are borrowed.
 func (transaction AgeTransaction) Apply(mutations []store.Mutation) error {
 	return transaction.apply(mutations, ageSteps{})
 }

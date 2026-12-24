@@ -15,6 +15,7 @@ import (
 const MaxTemplateBytes = 1 << 20
 const maxRenderedBytes = 16 << 20
 
+// Template errors. None includes template text, values or paths.
 var (
 	ErrTemplate        = errors.New("invalid template or unselected template key")
 	ErrTemplatePath    = errors.New("unsafe private template namespace")

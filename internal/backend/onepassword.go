@@ -16,12 +16,15 @@ import (
 	"github.com/avhn/secret/internal/store"
 )
 
-// This is a source gate, not an environment variable or a build tag. Enabling it
-// requires licensing review and isolated real-provider evidence, including whoami.
+// onePasswordEnabled is a source constant on purpose: no environment variable or build tag can turn
+// the backend on. Enabling it requires licensing review and tests against a real, isolated
+// 1Password account, including whoami.
 const onePasswordEnabled = false
 
+// OnePasswordEnabled reports whether this build allows 1Password references. It is false.
 func OnePasswordEnabled() bool { return onePasswordEnabled }
 
+// ErrReadOnly refuses writes to the read-only 1Password backend.
 var ErrReadOnly = errors.New("onepassword backend is read-only")
 var errOnePassword = errors.New("onepassword read failed")
 
@@ -90,9 +93,10 @@ func onePasswordEnvironment(environment []string) ([]string, error) {
 	return append(result, "OP_BIOMETRIC_UNLOCK_ENABLED=false", "OP_DEBUG=false", "OP_CACHE=false"), nil
 }
 
-// The candidate whoami contract is synthetic-only until a sanitized fixture from
-// an owner-pinned CLI v2 (2.18.0 or later) proves it. The dispatch gate stays closed.
-// Reject missing, unknown and duplicate identity fields rather than guessing.
+// onePasswordIdentity accepts whoami output that is exactly one object with the expected
+// account_uuid. Missing, unknown and duplicate fields are rejected. The expected shape has only
+// been tested against a fake CLI, not against real output of op 2.18.0 or later, which is one
+// reason the backend stays disabled.
 func onePasswordIdentity(data []byte, account string) bool {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	token, err := decoder.Token()

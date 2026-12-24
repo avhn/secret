@@ -11,6 +11,7 @@ import (
 // for a Copy-Item source or a names-only enumeration.
 type FileKind string
 
+// File kinds that CertifyPath can be asked to confirm.
 const (
 	RegularFile  FileKind = "regular-file"
 	Directory    FileKind = "directory"
@@ -35,6 +36,8 @@ type Context struct {
 	Now func() time.Time
 }
 
+// Decision is the result of Classify. Reason is one of the Reason constants when Allow is false and
+// empty otherwise.
 type Decision struct {
 	Allow  bool   `json:"allow"`
 	Reason string `json:"reason"`

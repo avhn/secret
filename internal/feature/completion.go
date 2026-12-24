@@ -11,6 +11,7 @@ import (
 	"github.com/avhn/secret/internal/store"
 )
 
+// ErrCompletion reports an invalid completion request or invalid supplied metadata.
 var ErrCompletion = errors.New("invalid completion request or metadata")
 
 // CompletionRequest selects names from caller-supplied metadata. Flag is reference,

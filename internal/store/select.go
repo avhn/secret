@@ -7,6 +7,7 @@ import (
 	"strings"
 )
 
+// ErrInvalidSelector reports a label name or value outside the allowed grammar.
 var ErrInvalidSelector = errors.New("invalid label selector")
 var keyName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 var labelValue = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]*$`)
@@ -30,8 +31,9 @@ func (s Selectors) AddSelector(option, pair string) error {
 	return nil
 }
 
-// Selection keeps all parsed keys and values for ambient unsetting and
-// redaction, including records not selected for export.
+// Selection is the result of Select or Merge. Keys holds every parsed key and AllValues every
+// parsed value, including records not selected, so that callers can unset ambient variables and
+// redact. The value slices are borrowed from the records: clearing the records clears them.
 type Selection struct {
 	Keys      []string
 	Matched   map[string]Record

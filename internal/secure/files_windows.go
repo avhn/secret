@@ -20,8 +20,9 @@ func CheckPrivate(file *os.File) error {
 	return checkFileDescriptor(file, false, checkPrivateDescriptor)
 }
 
-// CheckStoreDirectory accepts an owned store parent with only user, SYSTEM and
-// Administrators allow ACEs. It never repairs permissions. Files remain private.
+// CheckStoreDirectory accepts a directory that may hold stores: owned by the current user, SYSTEM
+// or Administrators, with allow entries only. Other principals may hold at most traverse rights. It
+// never repairs permissions.
 func CheckStoreDirectory(file *os.File) error {
 	return checkFileDescriptor(file, true, checkStoreDescriptor)
 }
@@ -159,7 +160,8 @@ func OpenPrivateFile(root *os.Root, name string) (*os.File, error) {
 	return privateChild(root, name, false, false)
 }
 
-// OpenStoreFile reads an owner-only file beneath a trusted store parent.
+// OpenStoreFile opens a store file for reading: the parent must pass CheckStoreDirectory and the
+// file CheckStoreFile.
 func OpenStoreFile(root *os.Root, name string) (*os.File, error) {
 	return checkedChild(root, name, false, false, CheckStoreDirectory, CheckStoreFile)
 }

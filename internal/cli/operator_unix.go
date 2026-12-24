@@ -42,6 +42,11 @@ func (console controllingConsole) readPassword(prompt string, limit int) (value 
 // mutating anything. There are no bypass flags, piped confirmations or JSON mode.
 // Native console handles are opened only after both checks succeed.
 
+// RequireOperatorTerminal checks that stdin and stdout are terminals and only then opens the
+// controlling terminal. Call it before resolving, listing or opening any store or calling a
+// provider. Afterwards callers may read names to build a request, but must Confirm before moving
+// values or changing anything. There is no bypass flag, piped confirmation or JSON mode. The caller
+// must Close the result.
 func RequireOperatorTerminal(in *os.File, out io.Writer) (*OperatorTerminal, error) {
 	return requireOperatorTerminal(in, out, operatorTerminalOps{
 		isTerminal: func(file *os.File) bool { return term.IsTerminal(int(file.Fd())) },

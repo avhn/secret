@@ -1,7 +1,6 @@
 package input
 
-// PowerShell has separate request budgets. Do not shrink the shared Bash, file
-// or patch envelope bounds when applying the pending PowerShell contract.
+// PowerShell has smaller request limits. They leave the Bash, file and patch limits unchanged.
 const (
 	MaxPowerShellEnvelopeBytes = 64 << 10
 	MaxPowerShellSourceBytes   = 40 << 10

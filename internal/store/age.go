@@ -15,6 +15,8 @@ import (
 	"github.com/avhn/secret/internal/secure"
 )
 
+// AgeMagic starts an age store file. The Max constants bound the public metadata, the whole file,
+// the decrypted dotenv and the record count.
 const (
 	AgeMagic        = "secret-age-store-v1\n"
 	agePayloadMagic = "secret-age-payload-v1\n"
@@ -24,13 +26,16 @@ const (
 	MaxAgeRecords   = 1024
 )
 
+// ErrAge deliberately does not say which check failed. ErrAgeDurability means the new file is
+// already in place but syncing its directory failed.
 var (
 	ErrAge           = errors.New("invalid or unauthenticated age store")
 	ErrAgeDurability = errors.New("age store published; durability uncertain, verify manually")
 )
 
-// AgeEnvelope contains public, unauthenticated metadata and borrowed ciphertext.
-// Metadata must never authorize a value read or mutation.
+// AgeEnvelope is a parsed age store file. Recipients and Records are public, unauthenticated
+// metadata and must never authorize a value read or a change. Prefix (everything before the
+// ciphertext) and Ciphertext are slices of the parsed input.
 type AgeEnvelope struct {
 	Recipients []string
 	Records    []ManifestRecord
@@ -75,6 +80,8 @@ func CanonicalAgeRecipients(recipients []string) ([]string, error) {
 	return result, nil
 }
 
+// EncodeAgePrefix builds the public header that precedes the ciphertext: the magic, the canonical
+// recipients and the names-only manifest.
 func EncodeAgePrefix(recipients []string, records []ManifestRecord) ([]byte, error) {
 	recipients, err := CanonicalAgeRecipients(recipients)
 	if err != nil || len(records) > MaxAgeRecords {
@@ -203,8 +210,9 @@ func AgePath(directory, reference string) (string, error) {
 	return filepath.Join(directory, name+".secret.age"), nil
 }
 
-// OpenPrivateDirectory rejects aliases on every component, anchoring each walk.
-// Ancestors may be shared; the requested directory must be private and owned.
+// OpenPrivateDirectory opens an absolute, clean path one component at a time and refuses symlinks
+// on every component. Ancestors may be shared; the directory itself must be private and owned by
+// the current user. The caller closes the root. Unsupported on Windows.
 func OpenPrivateDirectory(path string) (*os.Root, error) { return openPrivateAgeDirectory(path, false) }
 
 func openPrivateAgeDirectory(path string, create bool) (*os.Root, error) {
@@ -277,7 +285,9 @@ func readAgePrivate(root *os.Root, name string, limit int) ([]byte, error) {
 	return data, nil
 }
 
-// ReadPrivateAgeFile is shared by encrypted envelopes and protected key files.
+// ReadPrivateAgeFile reads an owner-only file of at most limit bytes in a private directory. It
+// serves both age store files and key files. A missing file in an existing directory is
+// os.ErrNotExist. The caller owns the bytes. Unsupported on Windows.
 func ReadPrivateAgeFile(path string, limit int) ([]byte, error) {
 	if runtime.GOOS == "windows" {
 		return nil, secure.ErrUnsupported
@@ -293,6 +303,8 @@ func ReadPrivateAgeFile(path string, limit int) ([]byte, error) {
 	return readAgePrivate(root, filepath.Base(path), limit)
 }
 
+// ReadAgeEnvelope reads and parses an age store without decrypting it, so the result is
+// unauthenticated. Every failure, a missing file included, is ErrAge.
 func ReadAgeEnvelope(path string) (AgeEnvelope, error) {
 	data, err := ReadPrivateAgeFile(path, MaxAgeFile)
 	if err != nil {
@@ -311,7 +323,11 @@ type AgeEditor struct {
 	checkpoint func(string) error
 }
 
+// Existing returns the file as read under the lock, or nil when creating.
 func (editor *AgeEditor) Existing() []byte { return editor.existing }
+
+// Publish atomically replaces the store with a complete envelope. It refuses anything that does not
+// parse as one and returns ErrAgeDurability if only the directory sync failed.
 func (editor *AgeEditor) Publish(ciphertext []byte) error {
 	if editor.root == nil {
 		return ErrAge
@@ -322,6 +338,9 @@ func (editor *AgeEditor) Publish(ciphertext []byte) error {
 	return atomicReplaceChecked(editor.root, editor.name, ciphertext, true, editor.checkpoint)
 }
 
+// WithAgeLock runs work under the write lock of the store's private directory. With create set the
+// store must not exist (secure.ErrConflict otherwise); without it the store must exist. Unsupported
+// on Windows.
 func WithAgeLock(path string, create bool, work func(*AgeEditor) error) error {
 	return withAgeLock(path, create, work, nil)
 }

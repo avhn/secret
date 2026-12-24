@@ -11,6 +11,7 @@ import (
 	"github.com/avhn/secret/internal/secure"
 )
 
+// ErrInvalidKeystoreName reports a store name or reference that is refused.
 var ErrInvalidKeystoreName = errors.New("invalid keystore name")
 var backendName = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]*$`)
 
@@ -105,8 +106,9 @@ func VisiblePaths(dir, suffix string) []string {
 	return paths
 }
 
-// Defaults lists file stores in Bash discovery order. Manifest discovery is
-// deferred to the backend layer.
+// Defaults lists the default file stores in the Bash CLI's order: the env file, then visible and
+// hidden *.secret files in the secrets directory. It does not list provider manifests; the CLI adds
+// those.
 func (l Locator) Defaults() ([]string, error) {
 	if secure.ValidateStorePath(l.envFile()) != nil || secure.ValidateStorePath(l.dir()) != nil {
 		return nil, ErrInvalidKeystoreName

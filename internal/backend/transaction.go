@@ -40,6 +40,10 @@ func (steps transactionSteps) check(phase string, index int) error {
 	return nil
 }
 
+// Apply writes the whole batch to fresh accounts, publishes the manifest once and then deletes the
+// replaced accounts. It returns ErrReadOnly or the fixed errors of package secure. ErrRecovery
+// means a recovery record was left and the provider and manifest need manual verification. Mutation
+// values are borrowed.
 func (transaction Transaction) Apply(mutations []store.Mutation) error {
 	return transaction.apply(mutations, transactionSteps{account: store.NewAccount})
 }

@@ -12,9 +12,8 @@ import (
 	"github.com/avhn/secret/internal/transport"
 )
 
-// Importer values stay in bounded byte buffers. Native children share the same
-// atomic Job enrollment as run/exec, even while operator entry points remain
-// gated on the separate console and private-workflow prerequisites.
+// runImporter runs op or bw and returns its stdout, which the caller clears. The child is contained
+// in the same Job as run and exec children.
 func runImporter(ctx context.Context, name string, args []string) (data []byte, err error) {
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()

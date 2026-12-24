@@ -38,12 +38,15 @@ type DoctorOptions struct {
 type DoctorCheck struct {
 	Kind   string `json:"kind"`
 	Target string `json:"target"`
+	// Status is a fixed word such as private, unsafe or unavailable.
 	Status string `json:"status"`
 	Detail string `json:"detail"`
 }
 
 // DoctorCandidate is a tracked recovery account requiring manual verification,
 // not a proven orphan. No provider enumeration or value fetch is performed.
+// Phase is "prepared" for an account the transaction created and "obsolete" for one
+// it meant to delete.
 type DoctorCandidate struct {
 	Reference string            `json:"reference"`
 	Phase     string            `json:"phase"`
@@ -52,6 +55,8 @@ type DoctorCandidate struct {
 	Account   string            `json:"account"`
 }
 
+// DoctorReport is the versioned names-only result of RunDoctor: the checks and the accounts left in
+// recovery records.
 type DoctorReport struct {
 	Version    int               `json:"version"`
 	Checks     []DoctorCheck     `json:"checks"`

@@ -1,4 +1,9 @@
-// Package hook connects validated host envelopes to shell, file and patch roles.
+// Package hook is the Go version of the agent guard: it reads one PreToolUse envelope and denies
+// tool calls that would read or damage secrets. The CLI's "secret hook" command calls it; the
+// installed plugin hook is still the Bash script hooks/guard-secrets.
+//
+// The rule to keep: what cannot be analysed within the limits is denied, and denials never echo
+// input. It prevents accidents and is not a sandbox.
 package hook
 
 import (
@@ -19,8 +24,9 @@ import (
 // Process startup and a blocked host output writer are outside this bound.
 const DecisionTimeout = 4 * time.Second
 
-// Decide writes one supported denial or no decision after bounded analysis.
-// The installed Bash guard is unchanged; this entry point is the Go hook.
+// Decide reads the envelope for host ("claude" or "codex") from in and writes either one denial or
+// nothing to out. Analysis errors and timeouts produce a denial; the returned error reports a
+// failed write.
 func Decide(host string, in io.Reader, out io.Writer) error {
 	return decideWithin(out, DecisionTimeout, func(buffer io.Writer) error {
 		return decide(host, in, buffer)
@@ -126,7 +132,7 @@ func decide(host string, in io.Reader, out io.Writer) (err error) {
 			mode = "files_with_matches"
 		}
 		// ToolGrep applies native protection with its names-only symlink rule.
-		// A separate identity precheck would deny that retained exception.
+		// A separate identity precheck would deny that names-only exception.
 		if !paths.ValidPath(e.String("path")) {
 			reason = "file access targets a protected store"
 		} else {

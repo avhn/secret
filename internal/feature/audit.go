@@ -16,6 +16,7 @@ import (
 	"github.com/avhn/secret/internal/store"
 )
 
+// MaxAuditEventBytes bounds one encoded audit event, newline included.
 const (
 	MaxAuditEventBytes = 16 << 10
 	maxAuditFileBytes  = 16 << 20
@@ -34,9 +35,9 @@ type AuditConfig struct {
 	MaxFiles  int
 }
 
-// AuditLog implements store.AuditSink. Disabled and nil logs are no-ops. Enabled
-// persistence uses native private ACLs on Windows and private modes on Unix.
-// A separate private lock serializes processes; stale locks are never stolen.
+// AuditLog implements store.AuditSink and answers queries. A disabled or nil log does nothing.
+// Files are private (ACLs on Windows, modes on Unix). A separate lock directory serializes
+// processes; a stale lock is never taken over, so Record and Query fail until it is removed.
 type AuditLog struct {
 	config AuditConfig
 	mu     sync.Mutex

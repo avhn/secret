@@ -1,3 +1,9 @@
+// Package backend stores and fetches values in external keystores (macOS Keychain, libsecret, pass,
+// Windows Credential Manager, 1Password) and in encrypted age files. The CLI and package feature
+// call it.
+//
+// The rule to keep: value bytes never appear in argv or errors, and a keystore is addressed only by
+// an exact service and account, never by enumerating it.
 package backend
 
 import (
@@ -16,14 +22,18 @@ import (
 	"github.com/avhn/secret/internal/store"
 )
 
-// Provider accesses an exact service/account pair. Name listing is exclusively
-// a manifest operation and must not enumerate a provider.
+// Provider accesses one value by an exact service and account pair. Names come from manifests,
+// never from the provider.
 type Provider interface {
+	// Get returns bytes that the caller owns and must clear.
 	Get(service, account string) ([]byte, error)
+	// Put borrows value for the duration of the call. label is a names-only display name.
 	Put(service, account, label string, value []byte) error
+	// Delete removes exactly one pair.
 	Delete(service, account string) error
 }
 
+// ErrUnsupported reports a backend that this platform or build does not provide.
 var ErrUnsupported = errors.New("backend not yet supported in the Go build")
 
 var providerPair = regexp.MustCompile(`^secret/[A-Za-z0-9_][A-Za-z0-9_.-]*$`)
@@ -155,7 +165,9 @@ func DispatchWith(ref string, provider Provider) (Provider, string, string, erro
 	return provider, backend, "secret/" + name, nil
 }
 
-// ListNames validates the inventory without consulting the provider.
+// ListNames reads the names-only manifest of a provider reference without contacting the provider.
+// A missing manifest is os.ErrNotExist. onepassword: references are refused with ErrUnsupported
+// while that backend is disabled.
 func ListNames(dir, ref string) ([]store.ManifestRecord, error) {
 	if strings.HasPrefix(ref, "onepassword:") {
 		if !OnePasswordEnabled() {
@@ -176,8 +188,10 @@ func ListNames(dir, ref string) ([]store.ManifestRecord, error) {
 	return store.ReadManifest(path, kind)
 }
 
-// Stash puts and verifies the bytes before publishing the names-only record.
-// A failed publish leaves an orphan; it never publishes an invalid link.
+// Stash writes one value: it puts the bytes, reads them back and only then records the names in the
+// manifest. A failed publish can leave an unlisted item in the provider, never a manifest entry
+// without a value. pass: references go through Transaction instead. A nil provider selects the real
+// one; value stays the caller's to clear.
 func Stash(dir, ref, key string, labels map[string]string, value []byte, provider Provider) error {
 	if strings.HasPrefix(ref, "pass:") {
 		return (Transaction{SecretsDir: dir, Reference: ref, Provider: provider}).Apply([]store.Mutation{{Kind: store.MutationPut, Key: key, Labels: labels, Value: value}})

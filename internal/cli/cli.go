@@ -1,4 +1,8 @@
-// Package cli implements inventory and human-only commands.
+// Package cli implements the secret command line: argument parsing, help, completion, launching
+// child processes and the terminal prompts for operator commands. cmd/secret calls Main.
+//
+// The rule to keep: the CLI's own messages carry names, never values or unrecognized argument text.
+// get prints a value and therefore requires a terminal as stdout.
 package cli
 
 import (
@@ -21,6 +25,7 @@ import (
 	"golang.org/x/term"
 )
 
+// Version is the release reported by the version command and the MCP server. main sets it.
 var Version = "dev"
 
 type command struct {

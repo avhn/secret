@@ -1,5 +1,8 @@
-// Package roles classifies shell commands by their file and output roles.
-// Callers must supply already bounded, non-executed shell words.
+// Package roles knows which arguments of common commands are input files, outputs or plain data,
+// and which commands print credentials. Package policy calls it.
+//
+// The rule to keep: callers pass bounded, unexecuted shell words, and an option that is not
+// understood must not turn a file operand or printer action into harmless data.
 package roles
 
 import (
@@ -7,6 +10,7 @@ import (
 	"strings"
 )
 
+// Denial reasons returned by this package. The hook prints them as they are.
 const (
 	FileInput     = "file input targets a protected store"
 	Reader        = "reader targets a protected store"

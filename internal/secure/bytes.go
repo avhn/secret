@@ -1,6 +1,9 @@
-// Package secure defines best-effort byte cleanup and fixed operator errors.
-// Values stay in owned []byte buffers, never errors, logs, argv or JSON. Cleanup
-// cannot erase runtime copies, swapped pages or crash leftovers.
+// Package secure holds the low-level safety helpers shared by the store, backend, feature, CLI and
+// hook path packages: clearing byte buffers, fixed errors, bounded reads, path checks and
+// owner-only files and directories.
+//
+// The rule to keep: values stay in owned []byte buffers and never enter errors, logs, argv or JSON.
+// Clearing is best effort: it cannot erase runtime copies, swapped pages or crash leftovers.
 package secure
 
 import (

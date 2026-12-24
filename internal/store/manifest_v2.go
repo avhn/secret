@@ -13,7 +13,8 @@ import (
 	"github.com/avhn/secret/internal/secure"
 )
 
-// V2 limits are part of the names-only container contract, not value limits.
+// Limits of a v2 manifest: total bytes, bytes per record line and record count. They bound the
+// names-only file, not values.
 const (
 	ManifestV2Limit       = 1 << 20
 	ManifestV2RecordLimit = 16 << 10
@@ -102,6 +103,8 @@ func ParseManifestV2(data []byte, backend string) ([]ManifestV2Record, error) {
 	return result, nil
 }
 
+// EncodeManifestV2 renders records as a v2 manifest and validates the result by parsing it, so it
+// refuses whatever ParseManifestV2 would.
 func EncodeManifestV2(records []ManifestV2Record, backend string) ([]byte, error) {
 	data := []byte(manifestV2Header)
 	for _, r := range records {

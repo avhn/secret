@@ -1,4 +1,9 @@
-// Package transport filters child output without buffering complete streams.
+// Package transport handles what passes between the CLI and its child processes: redacting known
+// values from output streams and, for Windows, building the environment block, resolving the
+// executable and containing the process in a Job. The CLI and package feature call it.
+//
+// The rule to keep: redaction replaces only literal matches of the given bytes (plus UTF-16 forms
+// from NewWindowsMatcher); transformed values pass through.
 package transport
 
 import (
@@ -32,12 +37,15 @@ func (n *node) step(b byte) *node {
 	return nil
 }
 
-// Matcher holds a bounded Aho-Corasick automaton of every nonempty literal.
+// Matcher holds a bounded Aho-Corasick automaton of every nonempty literal. Max is the
+// length of the longest one; 0 means there is nothing to redact.
 type Matcher struct {
 	root *node
 	Max  int
 }
 
+// NewMatcher builds a matcher for every nonempty value, at most 4 MiB of patterns in total. The
+// matcher keeps its own copy of the pattern bytes, which cannot be cleared.
 func NewMatcher(values [][]byte) (*Matcher, error) {
 	m := &Matcher{root: &node{}}
 	total := 0

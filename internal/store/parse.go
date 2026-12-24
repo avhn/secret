@@ -1,3 +1,9 @@
+// Package store reads and writes secret stores on disk: the dotenv file format, the names-only
+// provider manifests, the write lock and the encrypted age envelope. The CLI and the backend and
+// feature packages call it.
+//
+// The rule to keep: errors and warnings carry names and line numbers, never values. Writers hold
+// the .write-lock directory, publish by atomic rename and never take over a stale lock.
 package store
 
 import (
@@ -11,9 +17,9 @@ import (
 var assignment = regexp.MustCompile(`^[ \t\r\n\v\f]*(?:export[ \t\r\n\v\f]+)?([A-Za-z_][A-Za-z0-9_]*)=(.*)$`)
 var header = regexp.MustCompile(`^\[((?:[A-Za-z_][A-Za-z0-9_]*=[A-Za-z0-9_][A-Za-z0-9_.-]*(?:,[A-Za-z_][A-Za-z0-9_]*=[A-Za-z0-9_][A-Za-z0-9_.-]*)*)?)\]$`)
 
-// Record retains byte values, labels and source line, including repeated identities.
-// Parse gives the caller independently owned Value bytes and Labels maps. The
-// caller must clear Value when finished; selection helpers borrow these bytes.
+// Record is one assignment from a store file; repeated keys and labels stay separate records. Parse
+// gives the caller its own Value bytes and Labels map. The caller must clear Value when finished;
+// Select and Merge borrow these bytes.
 type Record struct {
 	Key          string
 	Value        []byte
@@ -22,6 +28,8 @@ type Record struct {
 	LabeledStore bool // A nonempty valid header occurs anywhere in this file.
 }
 
+// Warning describes a line that Parse ignored or a duplicate assignment. Key is set only for
+// duplicates. Text is a complete message, newline included, with no value bytes.
 type Warning struct {
 	Line int
 	Key  string
@@ -125,6 +133,8 @@ func parse(data []byte, retainValues bool) ([]Record, []Warning) {
 	return records, warnings
 }
 
+// CanonicalLabels joins the labels as name=value pairs sorted by name and separated by commas.
+// Together with the key it identifies a record. It does not validate.
 func CanonicalLabels(labels map[string]string) string {
 	names := make([]string, 0, len(labels))
 	for name := range labels {

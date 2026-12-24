@@ -28,10 +28,10 @@ type OperatorRequest struct {
 	Labels map[string]string
 }
 
-// OperatorTerminal owns a controlling-terminal handle and a consent state. Its
-// zero value cannot confirm or read values. It is synchronous, not goroutine-safe,
-// and must be Closed on every path. A TTY is a UX check, not proof of identity;
-// the unchanged hook denial remains the agent-side boundary.
+// OperatorTerminal owns a controlling-terminal handle and the state of the last confirmation. Its
+// zero value cannot confirm or read values. It is not safe for concurrent use and must be closed on
+// every path. A terminal does not prove that a human is present; the guard hook's denial remains
+// the boundary against agents, and it only prevents accidents.
 type OperatorTerminal struct {
 	console   operatorConsole
 	confirmed bool
@@ -117,11 +117,10 @@ func requireOperatorTerminal(in *os.File, out io.Writer, ops operatorTerminalOps
 	return &OperatorTerminal{console: console}, nil
 }
 
-// WithOperatorConsent is the simple boundary for requests whose names are already
-// known without store access. It gates terminals and exact confirmation before
-// calling work, and closes the terminal on every return. work may call ReadValue
-// for rotation; it must return names-only errors and clear its owned value bytes.
-// Requests requiring metadata discovery use RequireOperatorTerminal, then Confirm.
+// WithOperatorConsent is for requests whose names are known without reading any store. It checks
+// the terminals, asks for exact confirmation, calls work and closes the terminal. work may call
+// ReadValue; it must return names-only errors and clear its value bytes. Requests that need
+// metadata first use RequireOperatorTerminal and Confirm.
 func WithOperatorConsent(in *os.File, out io.Writer, request OperatorRequest, work func(*OperatorTerminal) error) error {
 	terminal, err := RequireOperatorTerminal(in, out)
 	if err != nil {

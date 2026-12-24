@@ -68,6 +68,8 @@ func privateStoreRootWithOpener(dir string, create bool, openRoot func(string) (
 
 func openWriteRoot(dir string) (*os.Root, error) { return privateStoreRoot(dir, true) }
 
+// ValidateDirectory accepts a missing directory or a trusted one (see secure.CheckStoreDirectory)
+// that is not a reparse point.
 func ValidateDirectory(dir string) error {
 	root, err := privateStoreRoot(dir, false)
 	if os.IsNotExist(err) {

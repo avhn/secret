@@ -3,7 +3,7 @@ package input
 // MaxBytes caps the hook envelope before decoding.
 const MaxBytes = (1 << 20) + (64 << 10)
 
-// Structural bounds match the retained Bash envelope validator.
+// Structural limits, the same as in the Bash guard.
 const (
 	MaxKeys   = 4096
 	MaxTokens = 32768

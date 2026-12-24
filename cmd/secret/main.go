@@ -1,3 +1,6 @@
+// Command secret runs commands with secrets in their environment and manages the stores that hold
+// them. Users and agents run it; all behaviour lives in internal/cli. The rule to keep: main only
+// wires the process streams and the version into cli.Main.
 package main
 
 import (

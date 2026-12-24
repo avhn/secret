@@ -1,5 +1,7 @@
-// Package ps recognizes a bounded, non-executing PowerShell subset. It is not a
-// general PowerShell parser, and is not enabled by the production hook.
+// Package ps analyses a small, bounded subset of PowerShell without running it. It is not a general
+// parser. Only tests call it: the hook does not use it and denies PowerShell requests.
+//
+// The rule to keep: anything outside the modeled subset is denied, with a fixed reason.
 package ps
 
 import (
@@ -10,6 +12,7 @@ import (
 	"unicode/utf8"
 )
 
+// Limits on source bytes, tokens, syntax nodes, words per command and block nesting.
 const (
 	MaxSource = 40 * 1024
 	MaxTokens = 4096
@@ -21,8 +24,10 @@ const (
 // Denial contains only a fixed category, never input, a path or a native error.
 type Denial struct{ Reason string }
 
+// Error returns the fixed reason.
 func (d *Denial) Error() string { return d.Reason }
 
+// Denial reasons. They are the only text a decision can carry.
 const (
 	ReasonSyntax      = "powershell malformed syntax"
 	ReasonUnsupported = "powershell unsupported syntax"
@@ -53,6 +58,8 @@ type Span struct {
 	End   int `json:"end"`
 }
 
+// Token is one lexical token. Text is the source spelling; Value and Quote hold the unquoted form
+// and are left out of JSON.
 type Token struct {
 	Kind  string `json:"kind"`
 	Text  string `json:"text"`
@@ -61,17 +68,24 @@ type Token struct {
 	Quote string `json:"-"`
 }
 
+// Word is a literal word. Quote is the quote character, "parameter" for a -Name argument, or empty
+// for a bare word. Colon marks the -Name: form.
 type Word struct {
 	Value string
 	Quote string
 	Span  Span
 	Colon bool
 }
+
+// Argument is either a Word or a script Block, never both.
 type Argument struct {
 	Word  *Word
 	Block *Script
 	Span  Span
 }
+
+// Redirect is one redirection. Stream is the source stream, -1 for *. Merge is 1 for >&1, in which
+// case Target is nil.
 type Redirect struct {
 	Stream int
 	Append bool
@@ -79,20 +93,28 @@ type Redirect struct {
 	Target *Word
 	Span   Span
 }
+
+// Command is a command name with its arguments and redirections.
 type Command struct {
 	Name      Word
 	Arguments []Argument
 	Redirects []Redirect
 	Span      Span
 }
+
+// Pipeline is a list of commands connected by pipes.
 type Pipeline struct {
 	Commands []Command
 	Span     Span
 }
+
+// Script is a sequence of pipelines: the whole source or the body of a block.
 type Script struct {
 	Pipelines []Pipeline
 	Span      Span
 }
+
+// Tree is the parser result: all tokens and the top-level script.
 type Tree struct {
 	Tokens []Token
 	Script Script

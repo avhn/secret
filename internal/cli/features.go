@@ -386,7 +386,7 @@ func (c command) operate(sub string, args []string) int {
 	if err := preflightOnePasswordOperator(args); err != nil {
 		return c.failure(err)
 	}
-	// This gate precedes parsing, path resolution, metadata reads and audit setup.
+	// The terminal check comes before parsing, path resolution, metadata reads and audit setup.
 	terminal, err := RequireOperatorTerminal(c.in, c.out)
 	if err != nil {
 		return c.failure(err)
