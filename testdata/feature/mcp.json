@@ -11,7 +11,7 @@
         "name": "secret-metadata",
         "version": "1.2.3"
       },
-      "instructions": "Secret lists the key names and labels in stores the user approved. Values are never available here; never ask for one in chat. To use a key, run `secret run -f STORE --key KEY -- CMD`; CMD finds it in its environment. STORE is a reference exactly as a tool returned it, such as `file:/abs/path/team.secret`, quoted for the shell. For a labeled record add `--label NAME=VALUE`. When a key is missing, ask the user to run `secret stash STORE KEY` in their own terminal."
+      "instructions": "Secret lists the key names and labels in stores the user approved. Values are never available here; never ask for one in chat. To use a key, run `secret run -f STORE --key KEY -- CMD`; CMD finds it in its environment. STORE is a reference exactly as a tool returned it, such as `file:/abs/path/team.secret`, quoted for the shell. For a labeled record add `--label NAME=VALUE`. For an `age:` store ask the user which identity file to use and add `--age-identity PATH`; never open that file. When a key is missing, ask the user to run `secret stash STORE KEY` in their own terminal."
     }
   },
   {
@@ -21,7 +21,7 @@
       "tools": [
         {
           "name": "list",
-          "description": "Call this first to find which approved store holds a key. Returns stores, each with its reference, backend and records (key, labels, present), and unavailable: references that could not be read. Never returns values.",
+          "description": "Call this first to find which approved store holds a key. Returns stores, each with its reference, backend and records (key, labels, present), and unavailable: references left out; show says why. Never returns values.",
           "inputSchema": {
             "type": "object",
             "properties": {},

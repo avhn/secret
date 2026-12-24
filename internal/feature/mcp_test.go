@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -245,8 +246,8 @@ func TestMCPProtocolBoundsAndFraming(t *testing.T) {
 		`{"jsonrpc":"2.0","jsonrpc":"2.0","id":1,"method":"ping"}`,
 		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"show","arguments":{"reference":"libsecret:synthetic","reference":"libsecret:outside"}}}`,
 		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"show","arguments":{"selectors":{"env":"prod","env":"dev"}}}}`,
-		`{"jsonrpc":"2.0","id":-1,"method":"ping"}`, `{"jsonrpc":"2.0","id":9007199254740992,"method":"ping"}`,
-		`{"jsonrpc":"2.0","id":"unsafe/id/synthetic-sentinel","method":"ping"}`,
+		`{"jsonrpc":"2.0","id":1.5,"method":"ping"}`, `{"jsonrpc":"2.0","id":null,"method":"ping"}`,
+		`{"jsonrpc":"2.0","id":{"synthetic-sentinel":1},"method":"ping"}`,
 		`{"jsonrpc":"2.0","id":1,"method":"ping","params":null}`,
 		`{"jsonrpc":"2.0","id":1,"method":"ping","extra":"synthetic-sentinel"}`,
 		"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"\xff\"}",
@@ -279,7 +280,7 @@ func TestMCPProtocolBoundsAndFraming(t *testing.T) {
 	}
 	responses, _, err = mcpTestServe(t, server, `{"jsonrpc":"2.0","id":"opaque_1","method":"ping"}`)
 	if err != nil || len(responses) != 1 || responses[0].Error != nil {
-		t.Fatal("final EOF frame or string ID rejected")
+		t.Fatal("final EOF frame rejected")
 	}
 	// Metadata tools are unavailable until the handshake completes.
 	responses, _, err = mcpTestServe(t, server, mcpTestCall(1, "health", map[string]any{}))
@@ -314,11 +315,86 @@ func TestMCPTransportAndResponseBounds(t *testing.T) {
 		t.Fatal("nil MCP enabled")
 	}
 	var output bytes.Buffer
-	if err := server.writeResponse(&output, mcpResponse{JSONRPC: "2.0", ID: json.RawMessage("1"), Result: strings.Repeat("x", MaxMCPOutputBytes)}); err != nil {
-		t.Fatal(err)
+	for _, batch := range []bool{false, true} {
+		output.Reset()
+		replies := []mcpResponse{mcpSuccess(json.RawMessage("1"), strings.Repeat("x", MaxMCPOutputBytes))}
+		if err := writeMCP(&output, replies, batch); err != nil {
+			t.Fatal(err)
+		}
+		if output.Len() > MaxMCPOutputBytes || !bytes.Contains(output.Bytes(), []byte("Metadata response exceeds limit")) || !bytes.Contains(output.Bytes(), []byte(`"id":1`)) {
+			t.Fatal("output ceiling not enforced")
+		}
 	}
-	if output.Len() > MaxMCPOutputBytes || !bytes.Contains(output.Bytes(), []byte("Metadata response exceeds limit")) {
-		t.Fatal("output ceiling not enforced")
+}
+
+// TestMCPRequestIDs checks that every ID the specification allows comes back
+// unchanged, and that a rejected request is still named when its ID is readable.
+func TestMCPRequestIDs(t *testing.T) {
+	ping := func(id string) string { return `{"jsonrpc":"2.0","id":` + id + `,"method":"ping"}` }
+	for _, tt := range []struct {
+		name, input, id string
+		code            int
+	}{
+		{"zero", ping("0"), "0", 0},
+		{"negative", ping("-1"), "-1", 0},
+		{"large", ping("9007199254740993"), "9007199254740993", 0},
+		{"empty string", ping(`""`), `""`, 0},
+		{"punctuation", ping(`"ordinary.id/1"`), `"ordinary.id/1"`, 0},
+		{"fraction", ping("1.5"), "", -32600},
+		{"null", ping("null"), "", -32600},
+		{"unknown field", `{"jsonrpc":"2.0","id":7,"method":"ping","extra":1}`, "7", -32600},
+		{"duplicate argument", `{"jsonrpc":"2.0","id":"a","method":"tools/call","params":{"name":"show","name":"show"}}`, `"a"`, -32600},
+		{"no method", `{"jsonrpc":"2.0","id":7}`, "7", -32600},
+		{"batch before 2025-03-26", `[` + ping("7") + `]`, "", -32600},
+		{"truncated", `{"jsonrpc":"2.0","id":7`, "", -32700},
+		{"two values", ping("7") + ping("8"), "", -32700},
+		{"invalid UTF-8", ping("\"\xff\""), "", -32700},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			responses, output, err := mcpTestServe(t, mcpTestServer(t), tt.input+"\n")
+			if err != nil || len(responses) != 1 {
+				t.Fatalf("%d replies, %v", len(responses), err)
+			}
+			code := 0
+			if responses[0].Error != nil {
+				code = responses[0].Error.Code
+			}
+			if string(responses[0].ID) != tt.id || code != tt.code {
+				t.Errorf("id %s, code %d, want %s and %d", responses[0].ID, code, tt.id, tt.code)
+			}
+			if bytes.Contains(output, []byte(`"id":null`)) {
+				t.Error("null is not an MCP request ID")
+			}
+		})
+	}
+}
+
+// TestMCPBatches covers revision 2025-03-26, the only one that defines batches.
+func TestMCPBatches(t *testing.T) {
+	ping := func(id string) string { return `{"jsonrpc":"2.0","id":` + id + `,"method":"ping"}` }
+	const note = `{"jsonrpc":"2.0","method":"notifications/progress","params":{}}`
+	many := strings.TrimSuffix(strings.Repeat(ping("1")+",", mcpBatchLimit+1), ",")
+	for _, tt := range []struct{ name, version, input, want string }{
+		{"mixed", mcpBatchVersion, `[` + ping("1") + `,` + note + `,` + ping(`"b"`) + `]`, `[{"jsonrpc":"2.0","id":1,"result":{}},{"jsonrpc":"2.0","id":"b","result":{}}]`},
+		{"notifications only", mcpBatchVersion, `[` + note + `]`, ``},
+		{"one bad message", mcpBatchVersion, ` [1,` + ping("2") + `]`, `[{"jsonrpc":"2.0","error":{"code":-32600,"message":"Invalid metadata protocol request"}},{"jsonrpc":"2.0","id":2,"result":{}}]`},
+		{"initialize again", mcpBatchVersion, `[` + strings.TrimSpace(mcpTestInitialize[:strings.Index(mcpTestInitialize, "\n")]) + `]`, `[{"jsonrpc":"2.0","id":0,"error":{"code":-32602,"message":"Invalid metadata protocol parameters"}}]`},
+		{"empty", mcpBatchVersion, `[]`, `{"jsonrpc":"2.0","error":{"code":-32600,"message":"Invalid metadata protocol request"}}`},
+		{"too many", mcpBatchVersion, `[` + many + `]`, `{"jsonrpc":"2.0","error":{"code":-32600,"message":"Invalid metadata protocol request"}}`},
+		{"truncated", mcpBatchVersion, `[` + ping("1"), `{"jsonrpc":"2.0","error":{"code":-32700,"message":"Invalid metadata protocol input"}}`},
+		{"later revision", "2025-06-18", `[` + ping("1") + `]`, `{"jsonrpc":"2.0","error":{"code":-32600,"message":"Invalid metadata protocol request"}}`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			initialize := strings.Replace(mcpTestInitialize, "2025-06-18", tt.version, 1)
+			var output bytes.Buffer
+			if err := mcpTestServer(t).Serve(strings.NewReader(initialize+tt.input+"\n"), &output); err != nil {
+				t.Fatal(err)
+			}
+			_, got, _ := strings.Cut(output.String(), "\n")
+			if strings.TrimSuffix(got, "\n") != tt.want {
+				t.Errorf("got  %s\nwant %s", got, tt.want)
+			}
+		})
 	}
 }
 
@@ -560,10 +636,10 @@ func TestMCPInitializeResult(t *testing.T) {
 
 // Clients load these texts into the model's context, so their size is a contract.
 func TestMCPContextBudget(t *testing.T) {
-	if words := len(strings.Fields(mcpInstructions)); words > 90 {
-		t.Errorf("instructions have %d words, want at most 90", words)
+	if words := len(strings.Fields(mcpInstructions)); words > 110 {
+		t.Errorf("instructions have %d words, want at most 110", words)
 	}
-	for _, want := range []string{"secret run -f STORE --key KEY -- CMD", "secret stash STORE KEY", "file:/abs/path/", "never ask for one in chat"} {
+	for _, want := range []string{"secret run -f STORE --key KEY -- CMD", "secret stash STORE KEY", "file:/abs/path/", "never ask for one in chat", "--age-identity PATH"} {
 		if !strings.Contains(mcpInstructions, want) {
 			t.Errorf("instructions lack %q", want)
 		}
@@ -737,12 +813,48 @@ func TestMCPResultTooLarge(t *testing.T) {
 		}
 		return store.Metadata{Version: 1, Reference: reference, Backend: "libsecret", Records: records}, nil
 	}
-	responses, _, err := mcpTestServe(t, server, mcpTestInitialize+mcpTestCall(1, "list", map[string]any{}))
+	reference := server.references[0]
+	responses, _, err := mcpTestServe(t, server, mcpTestInitialize+mcpTestCall(1, "list", map[string]any{})+mcpTestCall(2, "show", map[string]any{"reference": reference}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if text, failed := mcpTestText(t, responses[1]); !failed || text != mcpTooLarge {
+	var got mcpInventory
+	if text, failed := mcpTestText(t, responses[1]); failed || json.Unmarshal([]byte(text), &got) != nil || len(got.Stores) != 0 || !reflect.DeepEqual(got.Unavailable, server.references) {
+		t.Errorf("list does not name the oversized store: %.80s", text)
+	}
+	if text, failed := mcpTestText(t, responses[2]); !failed || text != mcpTooLarge {
 		t.Error("oversized result is not a tool error")
+	}
+}
+
+// TestMCPLargeStoreKeepsOthers fills the result with one store and checks that the
+// stores around it are still listed.
+func TestMCPLargeStoreKeepsOthers(t *testing.T) {
+	names := []string{"libsecret:before", "libsecret:large", "libsecret:after"}
+	server, err := NewMCPServer(MCPConfig{Enabled: true, Stores: names, Directory: testutil.TempDir(t)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.read = func(reference, _ string) (store.Metadata, error) {
+		records := []store.MetadataRecord{{Key: "TOKEN", Account: strings.Repeat("0", 32)}}
+		if reference == "libsecret:large" {
+			for index := 0; index < 45000; index++ {
+				records = append(records, store.MetadataRecord{Key: fmt.Sprintf("K%d", index), Account: strings.Repeat("0", 32)})
+			}
+		}
+		return store.Metadata{Version: 1, Reference: reference, Backend: "libsecret", Records: records}, nil
+	}
+	responses, output, err := mcpTestServe(t, server, mcpTestInitialize+mcpTestCall(1, "list", map[string]any{}))
+	if err != nil || len(output) > MaxMCPOutputBytes {
+		t.Fatalf("%d bytes, %v", len(output), err)
+	}
+	text, failed := mcpTestText(t, responses[1])
+	var got mcpInventory
+	if failed || json.Unmarshal([]byte(text), &got) != nil {
+		t.Fatalf("list failed: %.80s", text)
+	}
+	if len(got.Stores) != 2 || got.Stores[0].Reference != names[0] || got.Stores[1].Reference != names[2] || !reflect.DeepEqual(got.Unavailable, names[1:2]) {
+		t.Errorf("%d stores listed, unavailable %v", len(got.Stores), got.Unavailable)
 	}
 }
 

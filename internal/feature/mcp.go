@@ -15,7 +15,12 @@ import (
 const (
 	MaxMCPInputBytes  = 64 << 10
 	MaxMCPOutputBytes = 4 << 20
-	mcpVersion        = "2025-11-25"
+	// maxMCPResult leaves room for quoting the JSON result as a JSON string.
+	maxMCPResult = MaxMCPOutputBytes / 2
+	mcpVersion   = "2025-11-25"
+	// mcpBatchVersion is the only revision in which clients may send batches.
+	mcpBatchVersion = "2025-03-26"
+	mcpBatchLimit   = 32
 )
 
 // Every client loads these texts into the model's context: keep them short. They
@@ -26,12 +31,13 @@ const (
 		"To use a key, run `secret run -f STORE --key KEY -- CMD`; CMD finds it in its environment. " +
 		"STORE is a reference exactly as a tool returned it, such as `file:/abs/path/team.secret`, quoted for the shell. " +
 		"For a labeled record add `--label NAME=VALUE`. " +
+		"For an `age:` store ask the user which identity file to use and add `--age-identity PATH`; never open that file. " +
 		"When a key is missing, ask the user to run `secret stash STORE KEY` in their own terminal."
 
 	mcpNotAllowed = "This server may not read that reference. Call list and copy a reference from its result exactly; only the user can add a store."
 	mcpSelectors  = `Selectors must map label names to values, for example {"env":"prod"}. Call show without selectors to see the labels in use.`
 	mcpAmbiguous  = "The selectors match several records of one key equally well. Call show without selectors to see their labels, then add one that tells them apart."
-	mcpTooLarge   = "The result is too large. Call show for one store, with selectors to narrow it."
+	mcpTooLarge   = "The result is too large. Add selectors to narrow it, or ask the user which key to use."
 	mcpNoneRead   = "No approved store can be read. Ask the user to run `secret doctor REFERENCE` in their own terminal for each store this server was given."
 	mcpUnreadable = " cannot be read. Ask the user to run `secret doctor REFERENCE` in their own terminal, with the reference you passed."
 )
@@ -87,7 +93,7 @@ type mcpError struct {
 
 type mcpResponse struct {
 	JSONRPC string          `json:"jsonrpc"`
-	ID      json.RawMessage `json:"id"`
+	ID      json.RawMessage `json:"id,omitempty"`
 	Result  any             `json:"result,omitempty"`
 	Error   *mcpError       `json:"error,omitempty"`
 }
@@ -158,18 +164,17 @@ func NewMCPServer(config MCPConfig) (*MCPServer, error) {
 }
 
 // Serve implements newline-delimited MCP JSON-RPC over caller-owned stdio. Frames
-// are bounded to 64 KiB (excluding LF); responses to 4 MiB. Batches and duplicate
-// JSON keys are rejected. IDs are nonnegative safe JSON integers or short ASCII
-// opaque strings, never arbitrary request text. Failures a model can correct are
-// tool results with isError; the rest are protocol errors. Neither ever echoes
-// input, parser diagnostics, store errors, argv or stderr. EOF ends the session;
-// the caller owns transport cancellation and must close a blocked input to stop it.
+// are bounded to 64 KiB (excluding LF), replies to 4 MiB. Failures a model can
+// correct are tool results with isError; the rest are protocol errors. Neither ever
+// echoes input, parser diagnostics, store errors, argv or stderr; only the request
+// ID comes back, as the protocol requires. EOF ends the session; the caller owns
+// transport cancellation and must close a blocked input to stop it.
 func (server *MCPServer) Serve(input io.Reader, output io.Writer) error {
 	if server == nil || len(server.allowed) == 0 {
 		return ErrMCPDisabled
 	}
 	reader := bufio.NewReaderSize(input, MaxMCPInputBytes+2)
-	initialized, ready := false, false
+	session := mcpSession{server: server}
 	for {
 		frame, err := reader.ReadSlice('\n')
 		if err == io.EOF && len(frame) == 0 {
@@ -180,95 +185,130 @@ func (server *MCPServer) Serve(input io.Reader, output io.Writer) error {
 		}
 		frame = bytes.TrimSuffix(frame, []byte{'\n'})
 		if err == bufio.ErrBufferFull || len(frame) > MaxMCPInputBytes {
-			if server.writeResponse(output, mcpFailure(nil, -32700, "Invalid metadata protocol input")) != nil {
+			if writeMCP(output, []mcpResponse{mcpFailure(nil, -32700, "Invalid metadata protocol input")}, false) != nil {
 				return ErrMCPIO
 			}
 			return ErrMCPProtocol
 		}
-		var request mcpRequest
-		if decodeNamesJSON(frame, &request) != nil || request.JSONRPC != "2.0" || request.Method == "" || (len(request.ID) != 0 && !validMCPID(request.ID)) {
-			if server.writeResponse(output, mcpFailure(nil, -32600, "Invalid metadata protocol request")) != nil {
-				return ErrMCPIO
-			}
-			continue
-		}
-		// Notifications never produce responses. Only initialization changes state.
-		if len(request.ID) == 0 {
-			if request.Method == "notifications/initialized" && initialized && emptyMCPParams(request.Params) {
-				ready = true
-			}
-			continue
-		}
-		response := mcpResponse{JSONRPC: "2.0", ID: request.ID}
-		switch request.Method {
-		case "initialize":
-			// Clients may add newer clientInfo keys; only the fields used here are
-			// validated.
-			var params struct {
-				ProtocolVersion string                     `json:"protocolVersion"`
-				Capabilities    json.RawMessage            `json:"capabilities"`
-				ClientInfo      map[string]json.RawMessage `json:"clientInfo"`
-			}
-			var clientName string
-			validParams := decodeMCPParams(request.Params, &params) == nil
-			if validParams {
-				if raw, ok := params.ClientInfo["name"]; !ok || json.Unmarshal(raw, &clientName) != nil {
-					clientName = ""
-				}
-			}
-			if initialized || !validParams || params.ProtocolVersion == "" || clientName == "" {
-				response = mcpFailure(request.ID, -32602, "Invalid metadata protocol parameters")
-			} else {
-				initialized = true
-				version := mcpVersion
-				switch params.ProtocolVersion {
-				case "2024-11-05", "2025-03-26", "2025-06-18":
-					version = params.ProtocolVersion
-				}
-				response.Result = struct {
-					ProtocolVersion string `json:"protocolVersion"`
-					Capabilities    struct {
-						Tools struct{} `json:"tools"`
-					} `json:"capabilities"`
-					ServerInfo struct {
-						Name    string `json:"name"`
-						Version string `json:"version"`
-					} `json:"serverInfo"`
-					Instructions string `json:"instructions"`
-				}{ProtocolVersion: version, Instructions: mcpInstructions, ServerInfo: struct {
-					Name    string `json:"name"`
-					Version string `json:"version"`
-				}{"secret-metadata", server.version}}
-			}
-		case "ping":
-			if !emptyMCPParams(request.Params) {
-				response = mcpFailure(request.ID, -32602, "Invalid metadata protocol parameters")
-			} else {
-				response.Result = struct{}{}
-			}
-		case "tools/list":
-			if !ready {
-				response = mcpFailure(request.ID, -32600, "Metadata protocol is not initialized")
-			} else if !emptyMCPParams(request.Params) {
-				response = mcpFailure(request.ID, -32602, "Invalid metadata protocol parameters")
-			} else {
-				response.Result = struct {
-					Tools []mcpTool `json:"tools"`
-				}{metadataTools()}
-			}
-		case "tools/call":
-			if !ready {
-				response = mcpFailure(request.ID, -32600, "Metadata protocol is not initialized")
-			} else {
-				response = server.call(request)
-			}
-		default:
-			response = mcpFailure(request.ID, -32601, "Metadata method is not available")
-		}
-		if server.writeResponse(output, response) != nil {
+		if replies, batch := session.answer(frame); len(replies) != 0 && writeMCP(output, replies, batch) != nil {
 			return ErrMCPIO
 		}
 	}
+}
+
+// mcpSession is the handshake state of one Serve call.
+type mcpSession struct {
+	server *MCPServer
+	// version is the negotiated revision, empty until initialize succeeds.
+	version string
+	ready   bool
+}
+
+// answer handles one frame. Notifications have no reply, also inside a batch, and a
+// batch of notifications has none at all.
+func (session *mcpSession) answer(frame []byte) (replies []mcpResponse, batch bool) {
+	if session.version != mcpBatchVersion || !bytes.HasPrefix(bytes.TrimLeft(frame, " \t\r"), []byte{'['}) {
+		if reply, ok := session.message(frame); ok {
+			replies = append(replies, reply)
+		}
+		return replies, false
+	}
+	var messages []json.RawMessage
+	if !json.Valid(frame) {
+		return []mcpResponse{mcpFailure(nil, -32700, "Invalid metadata protocol input")}, false
+	}
+	if decodeNamesJSON(frame, &messages) != nil || len(messages) == 0 || len(messages) > mcpBatchLimit {
+		return []mcpResponse{mcpFailure(nil, -32600, "Invalid metadata protocol request")}, false
+	}
+	for _, message := range messages {
+		if reply, ok := session.message(message); ok {
+			replies = append(replies, reply)
+		}
+	}
+	return replies, true
+}
+
+// message handles one JSON-RPC message; ok is false when it gets no reply.
+func (session *mcpSession) message(data []byte) (reply mcpResponse, ok bool) {
+	if !utf8.Valid(data) || !json.Valid(data) {
+		return mcpFailure(nil, -32700, "Invalid metadata protocol input"), true
+	}
+	var request mcpRequest
+	if decodeNamesJSON(data, &request) != nil || request.JSONRPC != "2.0" || request.Method == "" || (len(request.ID) != 0 && !validMCPID(request.ID)) {
+		// Name the request if possible, or its sender waits until a timeout.
+		var fields map[string]json.RawMessage
+		_ = json.Unmarshal(data, &fields)
+		id := fields["id"]
+		if !validMCPID(id) {
+			id = nil
+		}
+		return mcpFailure(id, -32600, "Invalid metadata protocol request"), true
+	}
+	// Notifications never produce responses. Only initialization changes state.
+	if len(request.ID) == 0 {
+		if request.Method == "notifications/initialized" && session.version != "" && emptyMCPParams(request.Params) {
+			session.ready = true
+		}
+		return mcpResponse{}, false
+	}
+	invalid := mcpFailure(request.ID, -32602, "Invalid metadata protocol parameters")
+	switch request.Method {
+	case "initialize":
+		return session.initialize(request), true
+	case "ping":
+		if !emptyMCPParams(request.Params) {
+			return invalid, true
+		}
+		return mcpSuccess(request.ID, struct{}{}), true
+	case "tools/list", "tools/call":
+		if !session.ready {
+			return mcpFailure(request.ID, -32600, "Metadata protocol is not initialized"), true
+		}
+		if request.Method == "tools/call" {
+			return session.server.call(request), true
+		}
+		if !emptyMCPParams(request.Params) {
+			return invalid, true
+		}
+		return mcpSuccess(request.ID, struct {
+			Tools []mcpTool `json:"tools"`
+		}{metadataTools()}), true
+	}
+	return mcpFailure(request.ID, -32601, "Metadata method is not available"), true
+}
+
+// initialize negotiates the revision once. Clients may add newer clientInfo keys;
+// only the fields used here are validated.
+func (session *mcpSession) initialize(request mcpRequest) mcpResponse {
+	var params struct {
+		ProtocolVersion string                     `json:"protocolVersion"`
+		Capabilities    json.RawMessage            `json:"capabilities"`
+		ClientInfo      map[string]json.RawMessage `json:"clientInfo"`
+	}
+	var clientName string
+	if decodeMCPParams(request.Params, &params) == nil {
+		_ = json.Unmarshal(params.ClientInfo["name"], &clientName)
+	}
+	if session.version != "" || params.ProtocolVersion == "" || clientName == "" {
+		return mcpFailure(request.ID, -32602, "Invalid metadata protocol parameters")
+	}
+	session.version = mcpVersion
+	switch params.ProtocolVersion {
+	case "2024-11-05", mcpBatchVersion, "2025-06-18":
+		session.version = params.ProtocolVersion
+	}
+	type serverInfo struct {
+		Name    string `json:"name"`
+		Version string `json:"version"`
+	}
+	return mcpSuccess(request.ID, struct {
+		ProtocolVersion string `json:"protocolVersion"`
+		Capabilities    struct {
+			Tools struct{} `json:"tools"`
+		} `json:"capabilities"`
+		ServerInfo   serverInfo `json:"serverInfo"`
+		Instructions string     `json:"instructions"`
+	}{ProtocolVersion: session.version, ServerInfo: serverInfo{"secret-metadata", session.server.version}, Instructions: mcpInstructions})
 }
 
 // decodeMCPParams drops the client-reserved _meta object, then decodes the other
@@ -344,11 +384,10 @@ func (server *MCPServer) call(request mcpRequest) mcpResponse {
 	case "health":
 		result = MCPHealth{Version: store.MetadataVersion, Status: "ready", Stores: len(server.references)}
 	case "list":
-		inventory := server.list()
-		if len(inventory.Stores) == 0 {
+		result, err = server.list()
+		if err != nil {
 			return mcpToolError(request.ID, mcpNoneRead)
 		}
-		result = inventory
 	case "show":
 		if arguments.Reference == "" {
 			return mcpToolError(request.ID, usage)
@@ -387,10 +426,10 @@ func (server *MCPServer) call(request mcpRequest) mcpResponse {
 	if err != nil {
 		return mcpFailure(request.ID, -32603, "Store metadata is unavailable")
 	}
-	if len(data) > MaxMCPOutputBytes/2 {
+	if len(data) > maxMCPResult {
 		return mcpToolError(request.ID, mcpTooLarge)
 	}
-	return mcpResponse{JSONRPC: "2.0", ID: request.ID, Result: mcpContent{Content: []mcpText{{"text", string(data)}}}}
+	return mcpSuccess(request.ID, mcpContent{Content: []mcpText{{"text", string(data)}}})
 }
 
 // mcpUsage names a tool's valid arguments, or is empty for an unknown tool.
@@ -429,18 +468,33 @@ func (server *MCPServer) inventory(references []string, selectors store.Selector
 	return BuildInventory(metadata, selectors)
 }
 
-// list keeps configuration order. One unreadable store never hides the others.
-func (server *MCPServer) list() mcpInventory {
+// list keeps configuration order. A store that cannot be read, or that would push the
+// result over its limit, is named in Unavailable and never hides the others. An error
+// means that no store could be read.
+func (server *MCPServer) list() (mcpInventory, error) {
 	result := mcpInventory{Inventory: Inventory{Version: store.MetadataVersion, Stores: make([]InventoryStore, 0, len(server.references))}, Unavailable: make([]string, 0)}
+	empty, _ := json.Marshal(result)
+	names, _ := json.Marshal(server.references)
+	size, readable := len(empty)+len(names), 0
 	for _, reference := range server.references {
 		item, err := server.inventory([]string{reference}, nil)
 		if err != nil {
 			result.Unavailable = append(result.Unavailable, reference)
 			continue
 		}
+		readable++
+		data, err := json.Marshal(item.Stores)
+		if err != nil || size+len(data) > maxMCPResult {
+			result.Unavailable = append(result.Unavailable, reference)
+			continue
+		}
+		size += len(data)
 		result.Stores = append(result.Stores, item.Stores...)
 	}
-	return result
+	if readable == 0 {
+		return mcpInventory{}, ErrMetadataRead
+	}
+	return result, nil
 }
 
 func metadataTools() []mcpTool {
@@ -452,7 +506,7 @@ func metadataTools() []mcpTool {
 	}
 	none := `{"type":"object","properties":{},"additionalProperties":false}`
 	specs := []struct{ name, description, schema string }{
-		{"list", "Call this first to find which approved store holds a key. Returns stores, each with its reference, backend and records (key, labels, present), and unavailable: references that could not be read. Never returns values.", none},
+		{"list", "Call this first to find which approved store holds a key. Returns stores, each with its reference, backend and records (key, labels, present), and unavailable: references left out; show says why. Never returns values.", none},
 		{"show", "Use this to look at one store, or to check which keys exist for given labels. Returns stores as list does, with one entry. With selectors each key appears once, and present is false if no record matches.", `{"type":"object","properties":{"reference":` + text("Reference exactly as list returned it, for example file:/abs/path/team.secret or keychain:team") + `,"selectors":` + labels(`Labels to select, for example {\"env\":\"prod\"}. Omit to see every record.`) + `},"required":["reference"],"additionalProperties":false}`},
 		{"diff", "Use this to find keys missing from one of two stores, or from one of two label sets in the same store. Returns records: each key with present and labels for left and right. It cannot tell whether values differ.", `{"type":"object","properties":{"left":` + text("First reference, as list returned it, for example file:/abs/path/team.secret") + `,"right":` + text("Second reference, for example keychain:team; may equal left") + `,"left_selectors":` + labels(`Labels for left, for example {\"env\":\"dev\"}. If omitted, only unlabeled records count.`) + `,"right_selectors":` + labels(`Labels for right, for example {\"env\":\"prod\"}. If omitted, only unlabeled records count.`) + `},"required":["left","right"],"additionalProperties":false}`},
 		{"health", "Check that the server runs. Returns status and the number of approved stores without opening them; call list to see which can be read.", none},
@@ -466,24 +520,38 @@ func metadataTools() []mcpTool {
 	return tools
 }
 
-func mcpToolError(id json.RawMessage, text string) mcpResponse {
-	return mcpResponse{JSONRPC: "2.0", ID: id, Result: mcpContent{Content: []mcpText{{"text", text}}, IsError: true}}
+func mcpSuccess(id json.RawMessage, result any) mcpResponse {
+	return mcpResponse{JSONRPC: "2.0", ID: id, Result: result}
 }
 
+func mcpToolError(id json.RawMessage, text string) mcpResponse {
+	return mcpSuccess(id, mcpContent{Content: []mcpText{{"text", text}}, IsError: true})
+}
+
+// mcpFailure is a protocol error. MCP leaves the ID out when the request's own ID
+// could not be read; null is not a valid ID there.
 func mcpFailure(id json.RawMessage, code int, message string) mcpResponse {
-	if len(id) == 0 {
-		id = json.RawMessage("null")
-	}
 	return mcpResponse{JSONRPC: "2.0", ID: id, Error: &mcpError{Code: code, Message: message}}
 }
 
-func (server *MCPServer) writeResponse(output io.Writer, response mcpResponse) error {
-	data, err := json.Marshal(response)
+// writeMCP writes one reply, or the replies to a batch as an array, as one line of
+// at most 4 MiB.
+func writeMCP(output io.Writer, replies []mcpResponse, batch bool) error {
+	encode := func() ([]byte, error) {
+		if batch {
+			return json.Marshal(replies)
+		}
+		return json.Marshal(replies[0])
+	}
+	data, err := encode()
 	if err != nil {
 		return ErrMCPIO
 	}
 	if len(data)+1 > MaxMCPOutputBytes {
-		data, _ = json.Marshal(mcpFailure(response.ID, -32603, "Metadata response exceeds limit"))
+		for index := range replies {
+			replies[index] = mcpFailure(replies[index].ID, -32603, "Metadata response exceeds limit")
+		}
+		data, _ = encode()
 	}
 	data = append(data, '\n')
 	if n, err := output.Write(data); err != nil || n != len(data) {
@@ -492,24 +560,13 @@ func (server *MCPServer) writeResponse(output io.Writer, response mcpResponse) e
 	return nil
 }
 
+// validMCPID accepts what MCP allows: any string or integer that fits the frame.
 func validMCPID(data []byte) bool {
-	if len(data) > 66 {
-		return false
-	}
 	if len(data) > 0 && data[0] == '"' {
-		var id string
-		if json.Unmarshal(data, &id) != nil || id == "" || len(id) > 64 {
-			return false
-		}
-		for _, r := range id {
-			if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_' || r == '-') {
-				return false
-			}
-		}
 		return true
 	}
-	id, err := strconv.ParseUint(string(data), 10, 53)
-	return err == nil && id <= 1<<53-1 && strconv.FormatUint(id, 10) == string(data)
+	_, err := strconv.ParseInt(string(data), 10, 64)
+	return err == nil
 }
 
 // decodeNamesJSON rejects duplicate keys, excessive nesting, invalid UTF-8,
