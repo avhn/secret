@@ -130,13 +130,13 @@ def render_scanlines():
 
     rect(0, 0, WIDTH, 12, brand)
     mark(82, 66, 62, accent)
-    text('GO CLI + NAMES-ONLY MCP + GUARD HOOK', 166, 86, 3, accent)
+    text('CLI, MCP SERVER AND GUARD HOOK', 166, 86, 3, accent)
     text('Secret', 82, 177, 12, ink)
-    text('CREDENTIALS FOR CODING AGENTS.', 82, 300, 4, ink)
-    text('NAMES-ONLY MCP. LITERAL REDACTION.', 82, 346, 4, ink)
+    text('LET CODING AGENTS USE YOUR', 82, 300, 4, ink)
+    text('CREDENTIALS WITHOUT READING THEM.', 82, 346, 4, ink)
     text('ACCIDENT PREVENTION, NOT A SANDBOX', 82, 414, 3, muted)
     rect(82, 486, 1036, 2, (63, 58, 90))
-    text('LINUX + MACOS + WINDOWS', 82, 525, 4, accent)
+    text('LINUX, MACOS, WINDOWS', 82, 525, 4, accent)
     text('AVHN.GITHUB.IO/SECRET', 82, 581, 2, muted)
 
     stride = WIDTH * 3
