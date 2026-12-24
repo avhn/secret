@@ -126,7 +126,7 @@ func readOperatorFile(path string, missing bool) ([]byte, error) {
 	if missing && os.IsNotExist(err) {
 		return nil, nil
 	}
-	if err != nil || !info.Mode().IsRegular() || info.Size() > MaxOperatorBytes {
+	if err != nil || !info.Mode().IsRegular() {
 		return nil, secure.ErrTransaction
 	}
 	file, err := openOperatorFile(root, name)
@@ -139,6 +139,9 @@ func readOperatorFile(path string, missing bool) ([]byte, error) {
 		return nil, secure.ErrTransaction
 	}
 	data, err := secure.ReadLimited(file, MaxOperatorBytes)
+	if errors.Is(err, secure.ErrTooLarge) {
+		return nil, store.ErrTooLarge
+	}
 	if err != nil {
 		return nil, secure.ErrTransaction
 	}
@@ -249,7 +252,7 @@ func (operator Operator) confirm(result OperatorResult) error {
 
 func operatorError(err error) error {
 	switch err {
-	case nil, backend.ErrReadOnly, store.ErrAgeDurability, secure.ErrInvalidRequest, secure.ErrUnsupported, secure.ErrConflict, secure.ErrNotFound, secure.ErrRecovery, secure.ErrConsent, secure.ErrInput:
+	case nil, backend.ErrReadOnly, store.ErrAgeDurability, store.ErrTooLarge, secure.ErrInvalidRequest, secure.ErrUnsupported, secure.ErrConflict, secure.ErrNotFound, secure.ErrRecovery, secure.ErrConsent, secure.ErrInput:
 		return err
 	default:
 		return secure.ErrTransaction

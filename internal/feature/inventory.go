@@ -78,6 +78,14 @@ var (
 	ErrMetadataAmbiguous = errors.New("ambiguous metadata selection")
 )
 
+// metadataReadError keeps the one read error that tells the user what to change.
+func metadataReadError(err error) error {
+	if errors.Is(err, store.ErrTooLarge) {
+		return store.ErrTooLarge
+	}
+	return ErrMetadataRead
+}
+
 // ReadMetadata accepts a resolved file path, file:PATH, keychain:NAME,
 // libsecret:NAME, pass:NAME or wincred:NAME. Directory is the explicit manifest directory, never discovered
 // from ambient provider configuration. Provider records come only from manifests;
@@ -105,7 +113,7 @@ func ReadMetadata(reference, directory string) (store.Metadata, error) {
 		}
 		records, err := store.ReadManifest(path, backend)
 		if err != nil {
-			return store.Metadata{}, ErrMetadataRead
+			return store.Metadata{}, metadataReadError(err)
 		}
 		result.Backend = backend
 		for _, record := range records {
@@ -140,7 +148,7 @@ func ReadMetadata(reference, directory string) (store.Metadata, error) {
 	data, err := store.ReadFile(path)
 	defer secure.Clear(data)
 	if err != nil {
-		return store.Metadata{}, ErrMetadataRead
+		return store.Metadata{}, metadataReadError(err)
 	}
 	if store.IsAgeStoreBytes(data) {
 		return store.Metadata{}, ErrMetadata

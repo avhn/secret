@@ -2,7 +2,6 @@ package backend
 
 import (
 	"bytes"
-	"io"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -145,17 +144,11 @@ func decryptAge(data []byte, identities []age.Identity) (*AgeSnapshot, error) {
 	if err != nil {
 		return nil, store.ErrAge
 	}
-	// A bounded read is followed by a successful authenticated EOF, not a prefix
-	// selection. Over-limit plaintext never reaches the dotenv parser.
-	payload, err := io.ReadAll(io.LimitReader(reader, store.MaxAgePlaintext+128))
+	// The read succeeds only at the authenticated end of the stream, so neither a
+	// prefix nor over-limit plaintext reaches the dotenv parser.
+	payload, err := secure.ReadLimited(reader, store.MaxAgePlaintext+len("secret-age-payload-v1\n")+36)
 	defer secure.Clear(payload)
-	if err != nil || len(payload) > store.MaxAgePlaintext+len("secret-age-payload-v1\n")+36 {
-		return nil, store.ErrAge
-	}
-	var extra [1]byte
-	n, end := reader.Read(extra[:])
-	secure.Clear(extra[:])
-	if n != 0 || end != io.EOF {
+	if err != nil {
 		return nil, store.ErrAge
 	}
 	dotenv, err := store.DecodeAgePayload(envelope, payload)

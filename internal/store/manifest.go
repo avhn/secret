@@ -158,6 +158,9 @@ func readManifestRoot(root *os.Root, name, backend string) ([]ManifestRecord, er
 		return nil, errManifest
 	}
 	data, err := secure.ReadLimited(file, MaxStoreBytes)
+	if errors.Is(err, secure.ErrTooLarge) {
+		return nil, ErrTooLarge
+	}
 	if err != nil {
 		return nil, errors.New("cannot read manifest")
 	}

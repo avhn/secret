@@ -34,11 +34,25 @@ func TestSizeLimitsAreExplained(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer null.Close()
-	for _, args := range [][]string{{"show", "large"}, {"run", "-f", "large", "--", "true"}} {
+	for _, args := range [][]string{{"show", "large"}, {"show", "--format=json", "large"}, {"diff", "large", "large"}, {"run", "-f", "large", "--", "true"}} {
 		var out, errOut bytes.Buffer
 		if status := Main(args, null, &out, &errOut); status != 1 || errOut.String() != "secret: store is larger than 16 MiB\n" {
 			t.Errorf("%q: status %d, %q", args, status, errOut.String())
 		}
+	}
+	// A manifest is found by its name and read before its first line is checked.
+	manifest := filepath.Join(dir, "large.keys")
+	if err := os.Rename(path, manifest); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"list"}, {"show"}} {
+		var out, errOut bytes.Buffer
+		if status := Main(args, null, &out, &errOut); status != 1 || errOut.String() != "secret: store is larger than 16 MiB\n" {
+			t.Errorf("manifest, %q: status %d, %q", args, status, errOut.String())
+		}
+	}
+	if err := os.Remove(manifest); err != nil {
+		t.Fatal(err)
 	}
 	piped := filepath.Join(home, "input")
 	if err := os.WriteFile(piped, bytes.Repeat([]byte("v"), store.MaxStoreBytes+1), 0600); err != nil {

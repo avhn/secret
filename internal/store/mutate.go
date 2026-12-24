@@ -136,6 +136,9 @@ func (transaction FileTransaction) Apply(mutations []Mutation) error {
 		name := filepath.Base(transaction.Path)
 		source, err := readRegular(root, name)
 		defer secure.Clear(source)
+		if err == ErrTooLarge {
+			return err
+		}
 		if err != nil && !os.IsNotExist(err) {
 			return secure.ErrTransaction
 		}
@@ -161,7 +164,7 @@ func (transaction FileTransaction) Apply(mutations []Mutation) error {
 
 func mutationError(err error) error {
 	switch err {
-	case nil, secure.ErrConflict, secure.ErrNotFound, secure.ErrInvalidRequest, secure.ErrRecovery, secure.ErrUnsupported:
+	case nil, ErrTooLarge, secure.ErrConflict, secure.ErrNotFound, secure.ErrInvalidRequest, secure.ErrRecovery, secure.ErrUnsupported:
 		return err
 	default:
 		return secure.ErrTransaction

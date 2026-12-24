@@ -90,4 +90,11 @@ func TestStoreSizeLimit(t *testing.T) {
 	if err := StashWithSecretsDir(dir, path, "KEY", nil, []byte("v")); !errors.Is(err, ErrTooLarge) {
 		t.Errorf("stash into an oversized store: %v", err)
 	}
+	change := []Mutation{{Kind: MutationPut, Key: "KEY", Value: []byte("v")}}
+	if err := (FileTransaction{SecretsDir: dir, Path: path}).Apply(change); err != ErrTooLarge {
+		t.Errorf("change of an oversized store: %v", err)
+	}
+	if _, err := ReadManifest(path, "keychain"); err != ErrTooLarge {
+		t.Errorf("oversized manifest: %v", err)
+	}
 }

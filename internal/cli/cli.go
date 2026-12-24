@@ -336,6 +336,9 @@ func (c command) defaults() ([]string, error) {
 			return nil, errors.New("invalid or mismatched manifest")
 		}
 		data, er := store.ReadFile(path)
+		if errors.Is(er, store.ErrTooLarge) {
+			return nil, er
+		}
 		if er != nil {
 			return nil, errors.New("cannot read manifest")
 		}
