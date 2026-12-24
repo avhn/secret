@@ -77,3 +77,76 @@ func TestLaunchStatus(t *testing.T) {
 		}
 	}
 }
+
+func TestChildPath(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(testutil.TempDir(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"bin", "deep", "deep/bin", "folder", "folder/tool", "work", "ambient"} {
+		if err := testutil.Mkdir(filepath.Join(dir, name), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, code := range map[string]string{"tool": "3", "bin/tool": "4", "deep/tool": "5", "ambient/tool": "9"} {
+		if err := testutil.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\nexit "+code+"\n"), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	locked := filepath.Join(dir, "work", "tool")
+	if err := testutil.WriteFile(locked, []byte("#!/bin/sh\nexit 8\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("deep/bin", filepath.Join(dir, "link")); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	t.Setenv("PATH", filepath.Join(dir, "ambient"))
+	ref := filepath.Join(dir, "path.store")
+	for _, tc := range []struct {
+		path   string
+		mode   os.FileMode // of work/tool
+		status int
+	}{
+		{"bin/..", 0600, 3},
+		{"link/..", 0600, 5}, // the directory above deep/bin
+		{"bin", 0600, 4},
+		{".", 0600, 3},
+		{"", 0600, 3},
+		{"folder:", 0600, 3},
+		{":bin", 0600, 3},
+		{"folder::bin", 0600, 3},
+		{"work:" + filepath.Join(dir, "bin"), 0600, 4},
+		{"work:bin", 0010, 4}, // for the group, not for the owner
+		{"work", 0010, 126},
+		{"folder", 0600, 127},
+	} {
+		if tc.mode == 0010 && os.Geteuid() == 0 {
+			continue
+		}
+		if err := os.Chmod(locked, tc.mode); err != nil {
+			t.Fatal(err)
+		}
+		path, err := childPath("tool", []string{"PATH=" + tc.path})
+		if (err != nil) != (tc.status > 100) || err == nil && !filepath.IsAbs(path) {
+			t.Errorf("PATH=%s: resolved to %q, %v", tc.path, path, err)
+		}
+		if tc.path == "" {
+			continue // A store holds no empty value.
+		}
+		// The store sets the PATH of the command, not the one of this process.
+		if err := testutil.WriteFile(ref, []byte("PATH="+tc.path+"\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if status, _, diagnostic := runCLI("run", "-f", ref, "--", "tool"); status != tc.status {
+			t.Errorf("PATH=%s: status %d, want %d, stderr %q", tc.path, status, tc.status, diagnostic)
+		}
+	}
+	// The command still sees the name that was typed.
+	if err := testutil.WriteFile(ref, []byte("PATH=/bin\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if status, out, _ := runCLI("run", "-f", ref, "--", "sh", "-c", "echo $0"); status != 0 || out != "sh\n" {
+		t.Errorf("argv[0]: status %d stdout %q", status, out)
+	}
+}

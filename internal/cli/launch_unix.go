@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/avhn/secret/internal/transport"
+	"golang.org/x/sys/unix"
 )
 
 var errLaunch = errors.New("child launch failed")
@@ -20,6 +21,8 @@ var errLaunch = errors.New("child launch failed")
 func launchTemplateUnsupported() bool { return false }
 
 // childPath looks up bare names in the constructed environment, not the parent's PATH.
+// Its result always contains a slash, so that nothing searches a PATH again, and
+// keeps ".." as written, which may follow a symbolic link.
 func childPath(name string, env []string) (string, error) {
 	if strings.ContainsRune(name, '/') {
 		return name, nil
@@ -30,15 +33,25 @@ func childPath(name string, env []string) (string, error) {
 			path = strings.TrimPrefix(entry, "PATH=")
 		}
 	}
+	if name == "" {
+		return "", transport.ErrCommandNotFound
+	}
 	failure := transport.ErrCommandNotFound
-	for _, dir := range filepath.SplitList(path) {
-		candidate := filepath.Join(dir, name)
-		if dir == "" || dir == "." {
-			candidate = "./" + name
+	// An empty component, also the only one, is the current directory.
+	for _, dir := range strings.Split(path, ":") {
+		if dir == "" {
+			dir = "."
 		}
+		if !filepath.IsAbs(dir) {
+			if cwd, err := os.Getwd(); err == nil {
+				dir = cwd + "/" + dir
+			}
+		}
+		candidate := dir + "/" + name
 		info, err := os.Stat(candidate)
 		if err == nil && !info.IsDir() {
-			if info.Mode().Perm()&0111 != 0 {
+			// Root needs an execute bit too, whatever the access check says.
+			if info.Mode().Perm()&0111 != 0 && unix.Faccessat(unix.AT_FDCWD, candidate, unix.X_OK, unix.AT_EACCESS) == nil {
 				return candidate, nil
 			}
 			failure = transport.ErrCommandNotExecutable
