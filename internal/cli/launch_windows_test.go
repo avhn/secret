@@ -687,11 +687,18 @@ func TestWindowsRunBlockedOutput(t *testing.T) {
 	}
 }
 
-func TestWindowsRunDeadline(t *testing.T) {
-	c := command{in: os.Stdin, out: io.Discard, errOut: io.Discard}
+// TestWindowsRunHasNoTimeLimit outlasts the 15 seconds after which run used to kill
+// its child, and checks that late output and the exit status still arrive.
+func TestWindowsRunHasNoTimeLimit(t *testing.T) {
+	var output, diagnostic bytes.Buffer
+	c := command{in: os.Stdin, out: &output, errOut: &diagnostic}
 	start := time.Now()
-	if status := c.runChild(windowsCLIArgs("emit wait", t.TempDir()), os.Environ(), nil); status != 1 || time.Since(start) < 15*time.Second || time.Since(start) > 22*time.Second {
-		t.Fatal("Windows child runtime deadline was not enforced")
+	status := c.runChild(windowsCLIArgs("emit late", t.TempDir()), os.Environ(), [][]byte{[]byte("synthetic-late")})
+	if status != 37 || time.Since(start) < 16*time.Second {
+		t.Fatalf("status %d after %s", status, time.Since(start))
+	}
+	if output.String() != "<redacted>" || diagnostic.Len() != 0 {
+		t.Fatalf("late output %q, diagnostic %q", output.String(), diagnostic.String())
 	}
 }
 
@@ -827,6 +834,10 @@ func TestWindowsCLIChild(t *testing.T) {
 		if mode == "emit" {
 			os.Exit(37)
 		}
+	case "emit late":
+		time.Sleep(16 * time.Second)
+		os.Stdout.WriteString("synthetic-late")
+		os.Exit(37)
 	case "mark":
 		os.WriteFile(filepath.Join(dir, "started"), []byte("started"), 0600)
 		os.Exit(0)

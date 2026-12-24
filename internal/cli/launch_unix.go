@@ -144,5 +144,5 @@ func (c command) runTemplateChild(args, env []string, values [][]byte, signals <
 		kill:    func() { _ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) },
 		forward: func(s os.Signal) { _ = syscall.Kill(-cmd.Process.Pid, s.(syscall.Signal)) },
 	}
-	return c.superviseChild(process, stdout, stderr, matcher.Filter, signals, 0, 2*time.Second)
+	return c.superviseChild(process, stdout, stderr, matcher.Filter, signals, 2*time.Second)
 }

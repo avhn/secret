@@ -97,9 +97,6 @@ program through the child's `PATH` and `PATHEXT` and never search the current
 directory implicitly. The child and its descendants run in a Windows Job that
 ends with `secret`. If the Job cannot be set up, the child does not start.
 
-- **`run` stops the child after 15 seconds.** Use it for short commands. For a
-  longer one in your own terminal, use `exec`, which has no time limit and no
-  redaction.
 - `run` redacts a value as UTF-8, UTF-16LE and UTF-16BE text. Output in
   another code page is not redacted.
 - A `.cmd` or `.bat` file cannot be started directly (status 126). Start it

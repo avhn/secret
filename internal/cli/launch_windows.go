@@ -217,16 +217,12 @@ func (c command) windowsRelaySignals(args, env []string, values [][]byte, filter
 			}
 			return code
 		},
-		kill:    process.Kill,
-		forward: func(os.Signal) { process.ForwardInterrupt() },
+		kill:         process.Kill,
+		forward:      func(os.Signal) { process.ForwardInterrupt() },
+		shutdownWait: 2 * time.Second,
+		failure:      failure,
 	}
-	maxRun := 15 * time.Second
-	if !filtered {
-		maxRun = 0
-		child.shutdownWait = 2 * time.Second
-		child.failure = failure
-	}
-	status = c.superviseChild(child, stdout, stderr, copyStream, signals, maxRun, 250*time.Millisecond)
+	status = c.superviseChild(child, stdout, stderr, copyStream, signals, 250*time.Millisecond)
 	if !filtered {
 		// A native wait failure takes precedence over an observed cancellation.
 		// The channel also avoids racing a waiter after bounded shutdown returns.

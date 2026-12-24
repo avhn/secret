@@ -55,16 +55,16 @@ type supervisedProcess struct {
 	wait    func() int
 	kill    func()
 	forward func(os.Signal)
-	// Windows relay exec alone bounds shutdown independently of normal lifetime.
+	// shutdownWait, set on Windows, bounds the wait for a child that was killed.
 	shutdownWait time.Duration
 	// Windows exec shares one diagnostic reporter across relay and native cleanup.
 	failure func(string) int
 }
 
 // superviseChild relays both streams, never using a raw-output fallback.
-// Callers select runtime and inherited-pipe bounds; zero maxRun is unlimited.
-// Unix and filtered Windows run retain their existing supervision policies.
-func (c command) superviseChild(process supervisedProcess, stdout, stderr *os.File, copyStream func(io.Reader, io.Writer) error, signals <-chan os.Signal, maxRun, pipeWait time.Duration) int {
+// The child may run as long as it wants. pipeWait bounds how long descendants may
+// hold the output open after the direct child has ended.
+func (c command) superviseChild(process supervisedProcess, stdout, stderr *os.File, copyStream func(io.Reader, io.Writer) error, signals <-chan os.Signal, pipeWait time.Duration) int {
 	failure := c.runFailure
 	if process.failure != nil {
 		failure = process.failure
@@ -78,20 +78,16 @@ func (c command) superviseChild(process supervisedProcess, stdout, stderr *os.Fi
 	go func() { filters <- copyStream(stderr, timedWriter{c.errOut}) }()
 	waited := make(chan int, 1)
 	go func() { waited <- process.wait() }()
-	var drain, terminate, deadline, shutdown <-chan time.Time
-	var timeout, signalTimeout, runtimeTimeout, shutdownTimeout *time.Timer
+	var drain, terminate, shutdown <-chan time.Time
+	var timeout, signalTimeout, shutdownTimeout *time.Timer
 	startShutdown := func() {
 		if process.shutdownWait > 0 && shutdownTimeout == nil {
 			shutdownTimeout = time.NewTimer(process.shutdownWait)
 			shutdown = shutdownTimeout.C
 		}
 	}
-	if maxRun > 0 {
-		runtimeTimeout = time.NewTimer(maxRun)
-		deadline = runtimeTimeout.C
-	}
 	defer func() {
-		for _, timer := range []*time.Timer{timeout, signalTimeout, runtimeTimeout, shutdownTimeout} {
+		for _, timer := range []*time.Timer{timeout, signalTimeout, shutdownTimeout} {
 			if timer != nil {
 				timer.Stop()
 			}
@@ -138,11 +134,6 @@ func (c command) superviseChild(process supervisedProcess, stdout, stderr *os.Fi
 				return failure("redaction filter failed")
 			}
 			return interrupted
-		case <-deadline:
-			process.kill()
-			_ = stdout.Close()
-			_ = stderr.Close()
-			return failure("child supervision timed out")
 		}
 	}
 	if failed {
