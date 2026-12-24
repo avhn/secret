@@ -130,7 +130,7 @@ func TestDoctorMetadataOnlyAndNoInventedVerification(t *testing.T) {
 			t.Fatal("doctor invented checksum verification")
 		}
 		if check.Kind == "trust" && (check.Status != "unverified" || !strings.Contains(check.Detail, "do not prove provenance or activation")) {
-			t.Fatal("doctor invented M4 trust or omitted the evidence boundary")
+			t.Fatal("doctor invented trust or omitted its limits")
 		}
 	}
 	data, _ := json.Marshal(report)

@@ -102,9 +102,9 @@ func runDoctor(options DoctorOptions, lookPath func(string) (string, error)) (Do
 		result.Checks = append(result.Checks, DoctorCheck{kind, target, status, detail})
 	}
 	if runtime.GOOS == "windows" {
-		add("compatibility", "windows", "limited", "native private operator persistence implemented; hosted console and lifecycle evidence required; installed Bash hooks unchanged")
+		add("compatibility", "windows", "limited", "the CLI is the Go binary; the agent plugins still install the Bash guard")
 	} else {
-		add("compatibility", runtime.GOOS, "limited", "the installed CLI launcher runs the verified Go binary; compat/secret is the Bash rollback; installed agent hooks remain Bash until M4.1")
+		add("compatibility", runtime.GOOS, "limited", "the CLI is the Go binary and compat/secret is the Bash rollback; the agent plugins still install the Bash guard")
 	}
 	for _, path := range options.Paths {
 		doctorPath(path, add)
@@ -127,9 +127,9 @@ func runDoctor(options DoctorOptions, lookPath func(string) (string, error)) (Do
 			doctorArtifact(*selected, options, add)
 		}
 	}
-	add("hook_activation", "claude", "unverified", "Bash guard retained until M4.1; Go activation and failure blocking require actual-host evidence")
-	add("hook_activation", "codex", "unverified", "Bash guard retained; host hook failures are not proven to block")
-	add("trust", "m4", "unverified", "launcher or cache presence and matching digests do not prove provenance or activation")
+	add("hook_activation", "claude", "unverified", "the plugins install the Bash guard; doctor cannot tell whether the host runs it or blocks when it fails")
+	add("hook_activation", "codex", "unverified", "the plugins install the Bash guard; doctor cannot tell whether the host runs it or blocks when it fails")
+	add("trust", "launcher", "unverified", "an installed launcher, its cache and matching digests do not prove provenance or activation")
 	if options.RipgrepConfig == "" {
 		add("config_certification", "ripgrep", "unavailable", "no explicit ripgrep config supplied")
 	} else if doctorAlias(options.RipgrepConfig) != "direct" {
@@ -172,9 +172,9 @@ func runDoctor(options DoctorOptions, lookPath func(string) (string, error)) (Do
 	for _, reference := range options.References {
 		if strings.HasPrefix(reference, "onepassword:") {
 			if _, err := lookPath("op"); err != nil {
-				add("backend", "onepassword", "unavailable", "provider executable not found; dispatch disabled")
+				add("backend", "onepassword", "unavailable", "provider executable not found; this build does not use it")
 			} else {
-				add("backend", "onepassword", "present", "executable found only; dispatch disabled pending provider evidence and licensing review")
+				add("backend", "onepassword", "present", "provider executable found; this build does not use it")
 			}
 			continue
 		}

@@ -5,7 +5,7 @@
       "kind": "compatibility",
       "target": "<platform>",
       "status": "limited",
-      "detail": "the installed CLI launcher runs the verified Go binary; compat/secret is the Bash rollback; installed agent hooks remain Bash until M4.1"
+      "detail": "the CLI is the Go binary and compat/secret is the Bash rollback; the agent plugins still install the Bash guard"
     },
     {
       "kind": "alias",
@@ -107,19 +107,19 @@
       "kind": "hook_activation",
       "target": "claude",
       "status": "unverified",
-      "detail": "Bash guard retained until M4.1; Go activation and failure blocking require actual-host evidence"
+      "detail": "the plugins install the Bash guard; doctor cannot tell whether the host runs it or blocks when it fails"
     },
     {
       "kind": "hook_activation",
       "target": "codex",
       "status": "unverified",
-      "detail": "Bash guard retained; host hook failures are not proven to block"
+      "detail": "the plugins install the Bash guard; doctor cannot tell whether the host runs it or blocks when it fails"
     },
     {
       "kind": "trust",
-      "target": "m4",
+      "target": "launcher",
       "status": "unverified",
-      "detail": "launcher or cache presence and matching digests do not prove provenance or activation"
+      "detail": "an installed launcher, its cache and matching digests do not prove provenance or activation"
     },
     {
       "kind": "config_certification",
