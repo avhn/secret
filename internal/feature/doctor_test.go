@@ -126,8 +126,8 @@ func TestDoctorMetadataOnlyAndNoInventedVerification(t *testing.T) {
 		if check.Kind == "hook_activation" && check.Status != "unverified" {
 			t.Fatal("doctor invented host activation")
 		}
-		if check.Kind == "checksum" && check.Status != "unavailable" {
-			t.Fatal("doctor invented checksum verification")
+		if check.Kind == "checksum" || check.Kind == "artifact" {
+			t.Fatalf("doctor reports an artifact that nobody supplied: %+v", check)
 		}
 		if check.Kind == "trust" && (check.Status != "unverified" || !strings.Contains(check.Detail, "do not prove provenance or activation")) {
 			t.Fatal("doctor invented trust or omitted its limits")

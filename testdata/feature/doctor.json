@@ -80,30 +80,6 @@
       "detail": "artifact is not installed"
     },
     {
-      "kind": "artifact",
-      "target": "claude_config",
-      "status": "unavailable",
-      "detail": "no explicit installed artifact supplied"
-    },
-    {
-      "kind": "checksum",
-      "target": "claude_config",
-      "status": "unavailable",
-      "detail": "no trusted pinned checksum supplied"
-    },
-    {
-      "kind": "artifact",
-      "target": "codex_config",
-      "status": "unavailable",
-      "detail": "no explicit installed artifact supplied"
-    },
-    {
-      "kind": "checksum",
-      "target": "codex_config",
-      "status": "unavailable",
-      "detail": "no trusted pinned checksum supplied"
-    },
-    {
       "kind": "hook_activation",
       "target": "claude",
       "status": "unverified",

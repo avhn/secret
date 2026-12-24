@@ -20,7 +20,8 @@ import (
 // DoctorArtifact identifies a public install artifact, never a store or a value
 // digest. ExpectedSHA256 must come from a separately trusted, pinned manifest.
 // An empty expected digest reports unavailable rather than inventing verification.
-// Kinds are bash_guard, go_launcher, claude_config and codex_config.
+// Kinds are bash_guard, go_launcher, claude_config and codex_config. The report has
+// no line for a kind that was not supplied; the CLI supplies none.
 type DoctorArtifact struct{ Kind, Path, ExpectedSHA256 string }
 
 // DoctorOptions contains explicit metadata targets. No store discovery, provider
@@ -112,20 +113,8 @@ func runDoctor(options DoctorOptions, lookPath func(string) (string, error)) (Do
 	if options.SecretsDir != "" {
 		doctorPath(options.SecretsDir, add)
 	}
-	for _, kind := range []string{"bash_guard", "go_launcher", "claude_config", "codex_config"} {
-		var selected *DoctorArtifact
-		for i := range options.Artifacts {
-			if options.Artifacts[i].Kind == kind {
-				selected = &options.Artifacts[i]
-				break
-			}
-		}
-		if selected == nil {
-			add("artifact", kind, "unavailable", "no explicit installed artifact supplied")
-			add("checksum", kind, "unavailable", "no trusted pinned checksum supplied")
-		} else {
-			doctorArtifact(*selected, options, add)
-		}
+	for _, artifact := range options.Artifacts {
+		doctorArtifact(artifact, options, add)
 	}
 	add("hook_activation", "claude", "unverified", "the plugins install the Bash guard; doctor cannot tell whether the host runs it or blocks when it fails")
 	add("hook_activation", "codex", "unverified", "the plugins install the Bash guard; doctor cannot tell whether the host runs it or blocks when it fails")
