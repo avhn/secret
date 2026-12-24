@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -271,9 +270,8 @@ func readAgePrivate(root *os.Root, name string, limit int) ([]byte, error) {
 	if err != nil || !privateAgeInfo(opened, false) || !os.SameFile(info, opened) {
 		return nil, ErrAge
 	}
-	data, err := io.ReadAll(io.LimitReader(file, int64(limit)+1))
-	if err != nil || len(data) > limit {
-		secure.Clear(data)
+	data, err := secure.ReadLimited(file, limit)
+	if err != nil {
 		return nil, ErrAge
 	}
 	return data, nil

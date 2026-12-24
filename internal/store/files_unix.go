@@ -9,8 +9,20 @@ import (
 	"github.com/avhn/secret/internal/secure"
 )
 
-// ReadFile preserves the legacy Unix reader, including its symlink behavior.
-func ReadFile(path string) ([]byte, error) { return os.ReadFile(path) }
+// ReadFile follows symlinks like the Bash CLI. It reads only a regular file of at
+// most MaxStoreBytes, even if the path changed after the caller checked it.
+func ReadFile(path string) ([]byte, error) {
+	file, err := os.OpenFile(path, os.O_RDONLY|secure.NoWait, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	return readStore(file)
+}
+
+func openNoFollow(root *os.Root, name string) (*os.File, error) {
+	return root.OpenFile(name, os.O_RDONLY|secure.NoFollow|secure.NoWait, 0)
+}
 
 func openWriteRoot(dir string) (*os.Root, error) {
 	if err := ValidateDirectory(dir); err != nil {

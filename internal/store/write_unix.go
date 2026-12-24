@@ -141,6 +141,9 @@ func regularTarget(root *os.Root, name string) error {
 
 // atomicReplace creates a private sibling and publishes only after syncing data.
 func atomicReplace(root *os.Root, name string, data []byte) error {
+	if len(data) > MaxStoreBytes {
+		return ErrTooLarge
+	}
 	return atomicReplaceChecked(root, name, data, false, nil)
 }
 

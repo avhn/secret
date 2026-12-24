@@ -40,6 +40,14 @@ func (c command) fail(message string, status int) int {
 }
 func (c command) failure(e error) int { return c.fail(e.Error(), 1) }
 func isTerminal(w io.Writer) bool     { f, ok := w.(*os.File); return ok && term.IsTerminal(int(f.Fd())) }
+
+// openFailure keeps the one read error that tells the user what to change.
+func openFailure(e error) error {
+	if errors.Is(e, store.ErrTooLarge) {
+		return e
+	}
+	return errors.New("cannot open store")
+}
 func clear(b []byte) {
 	for i := range b {
 		b[i] = 0
@@ -460,7 +468,7 @@ func (c command) show(ref string, sel store.Selectors) ([]string, error) {
 	}
 	data, e := store.ReadFile(path)
 	if e != nil {
-		return nil, errors.New("cannot open store")
+		return nil, openFailure(e)
 	}
 	defer clear(data)
 	if store.IsAgeStoreBytes(data) {
@@ -523,7 +531,7 @@ func (c command) lookup(ref, key string, sel store.Selectors) ([]byte, error) {
 	}
 	data, e := store.ReadFile(path)
 	if e != nil {
-		return nil, errors.New("cannot open store")
+		return nil, openFailure(e)
 	}
 	defer clear(data)
 	if store.IsAgeStoreBytes(data) {

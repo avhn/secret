@@ -6,8 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"github.com/avhn/secret/internal/secure"
+	"github.com/avhn/secret/internal/store"
 	"golang.org/x/term"
-	"io"
 	"os"
 )
 
@@ -29,5 +29,9 @@ func (c command) input(key string) ([]byte, error) {
 		}
 		return value, nil
 	}
-	return io.ReadAll(c.in)
+	value, e := secure.ReadLimited(c.in, store.MaxStoreBytes)
+	if errors.Is(e, secure.ErrTooLarge) {
+		return nil, errors.New("input is larger than 16 MiB")
+	}
+	return value, e
 }

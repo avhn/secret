@@ -183,7 +183,8 @@ labeled record is listed; with selectors, keys that do not match are marked
 		details: `Options come before FILE. The value is read from hidden terminal input or stdin
 (Windows needs a console), never from argv. Only the exact label set is
 updated. Empty values, NUL, CR, embedded newlines, boundary whitespace and
-surrounding quote pairs are rejected; one final LF is allowed.
+surrounding quote pairs are rejected; one final LF is allowed. A value and a
+whole store can each be up to 16 MiB.
 In a file store an exact [N=V,...] header scopes the keys after it; [] resets
 the scope.`,
 		examples: []string{"secret stash demo API_TOKEN", "secret stash --env dev demo API_TOKEN"}, exit: exitDefault,

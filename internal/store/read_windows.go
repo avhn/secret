@@ -3,7 +3,6 @@
 package store
 
 import (
-	"io"
 	"os"
 	"path/filepath"
 
@@ -37,7 +36,7 @@ func readPrivateChild(root *os.Root, name string) ([]byte, error) {
 		return nil, err
 	}
 	defer file.Close()
-	return io.ReadAll(file)
+	return readStore(file)
 }
 
 func openReadRoot(dir string) (*os.Root, error) { return privateStoreRoot(dir, false) }

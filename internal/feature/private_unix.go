@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/avhn/secret/internal/secure"
 )
 
 func featurePathRoot(path string) (*os.Root, []string, error) {
@@ -30,9 +32,13 @@ func operatorManifestMode(info os.FileInfo) bool { return info.Mode().Perm()&007
 func createFeatureFile(root *os.Root, name string) (*os.File, error) {
 	return root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 }
-func protectFeatureFile(file *os.File) error                        { return file.Chmod(0600) }
-func openFeatureFile(root *os.Root, name string) (*os.File, error)  { return root.Open(name) }
-func openOperatorFile(root *os.Root, name string) (*os.File, error) { return root.Open(name) }
+func protectFeatureFile(file *os.File) error { return file.Chmod(0600) }
+func openFeatureFile(root *os.Root, name string) (*os.File, error) {
+	return root.OpenFile(name, os.O_RDONLY|secure.NoFollow|secure.NoWait, 0)
+}
+func openOperatorFile(root *os.Root, name string) (*os.File, error) {
+	return openFeatureFile(root, name)
+}
 func syncFeatureDirectory(root *os.Root) error {
 	file, err := root.Open(".")
 	if err != nil {

@@ -3,7 +3,6 @@ package feature
 import (
 	"context"
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -139,9 +138,8 @@ func readOperatorFile(path string, missing bool) ([]byte, error) {
 	if err != nil || !opened.Mode().IsRegular() || !os.SameFile(info, opened) {
 		return nil, secure.ErrTransaction
 	}
-	data, err := io.ReadAll(io.LimitReader(file, MaxOperatorBytes+1))
-	if err != nil || len(data) > MaxOperatorBytes {
-		secure.Clear(data)
+	data, err := secure.ReadLimited(file, MaxOperatorBytes)
+	if err != nil {
 		return nil, secure.ErrTransaction
 	}
 	return data, nil

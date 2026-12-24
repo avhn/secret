@@ -5,6 +5,7 @@ import (
 	"errors"
 	"regexp"
 
+	"github.com/avhn/secret/internal/secure"
 	"github.com/avhn/secret/internal/store"
 )
 
@@ -25,8 +26,10 @@ func (p libsecret) Get(service, account string) ([]byte, error) {
 	if err != nil {
 		return nil, errors.New("backend lookup failed")
 	}
+	defer secure.Clear(out)
 	value, err := store.NormalizeValue(out)
 	if err != nil || !bytes.Equal(out, value) {
+		secure.Clear(value)
 		return nil, errors.New("backend lookup failed")
 	}
 	return value, nil

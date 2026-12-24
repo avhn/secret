@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"maps"
 	"os"
 	"os/signal"
@@ -298,7 +297,7 @@ func (c command) prepareLaunchWith(o launchOptions, dispatch func(string) (backe
 			}
 			data, e := store.ReadFile(path)
 			if e != nil {
-				return nil, nil, nil, errors.New("cannot open store")
+				return nil, nil, nil, openFailure(e)
 			}
 			if store.IsAgeStoreBytes(data) {
 				secure.Clear(data)
@@ -428,7 +427,7 @@ func readLaunchTemplate(path string) ([]byte, error) {
 	if err != nil || !before.Mode().IsRegular() || before.Size() > feature.MaxTemplateBytes {
 		return nil, feature.ErrTemplate
 	}
-	file, err := os.Open(path)
+	file, err := os.OpenFile(path, os.O_RDONLY|secure.NoWait, 0)
 	if err != nil {
 		return nil, feature.ErrTemplate
 	}
@@ -437,9 +436,8 @@ func readLaunchTemplate(path string) ([]byte, error) {
 	if err != nil || !info.Mode().IsRegular() || !os.SameFile(before, info) || info.Size() > feature.MaxTemplateBytes {
 		return nil, feature.ErrTemplate
 	}
-	data, err := io.ReadAll(io.LimitReader(file, feature.MaxTemplateBytes+1))
-	if err != nil || len(data) > feature.MaxTemplateBytes {
-		secure.Clear(data)
+	data, err := secure.ReadLimited(file, feature.MaxTemplateBytes)
+	if err != nil {
 		return nil, feature.ErrTemplate
 	}
 	return data, nil

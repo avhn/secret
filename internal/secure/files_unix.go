@@ -77,7 +77,7 @@ func OpenPrivateFile(root *os.Root, name string) (*os.File, error) {
 	if !before.Mode().IsRegular() {
 		return nil, ErrPrivateFile
 	}
-	file, err := root.Open(name)
+	file, err := root.OpenFile(name, os.O_RDONLY|NoFollow|NoWait, 0)
 	if err != nil {
 		return nil, privateError(err)
 	}

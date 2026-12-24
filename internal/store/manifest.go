@@ -157,7 +157,7 @@ func readManifestRoot(root *os.Root, name, backend string) ([]ManifestRecord, er
 	if err != nil || !info.Mode().IsRegular() || !privateMode(info) {
 		return nil, errManifest
 	}
-	data, err := io.ReadAll(file)
+	data, err := secure.ReadLimited(file, MaxStoreBytes)
 	if err != nil {
 		return nil, errors.New("cannot read manifest")
 	}

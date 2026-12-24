@@ -226,6 +226,9 @@ func regularTarget(root *os.Root, name string) error {
 }
 
 func atomicReplace(root *os.Root, name string, data []byte) error {
+	if len(data) > MaxStoreBytes {
+		return ErrTooLarge
+	}
 	if err := regularTarget(root, name); err != nil {
 		return err
 	}

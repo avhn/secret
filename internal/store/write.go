@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +12,12 @@ import (
 
 	"github.com/avhn/secret/internal/secure"
 )
+
+// MaxStoreBytes bounds a plain store, a provider manifest and a stashed value.
+const MaxStoreBytes = 16 << 20
+
+// ErrTooLarge refuses to read or write a file past MaxStoreBytes.
+var ErrTooLarge = errors.New("store is larger than 16 MiB")
 
 var errInvalidValue = errors.New("invalid value (empty, whitespace, quotes, newline, NUL, or CR)")
 
@@ -78,11 +83,20 @@ func readRegular(root *os.Root, name string) ([]byte, error) {
 		return nil, err
 	}
 	defer file.Close()
+	return readStore(file)
+}
+
+// readStore checks the opened handle, not the path, before it reads any bytes.
+func readStore(file *os.File) ([]byte, error) {
 	info, err := file.Stat()
 	if err != nil || !info.Mode().IsRegular() {
 		return nil, errors.New("refusing symlink or non-regular write target")
 	}
-	return io.ReadAll(file)
+	data, err := secure.ReadLimited(file, MaxStoreBytes)
+	if errors.Is(err, secure.ErrTooLarge) {
+		return nil, ErrTooLarge
+	}
+	return data, err
 }
 
 // Stash writes a single exact key and label identity without changing peers.
@@ -131,6 +145,9 @@ func StashWithSecretsDir(secretsDir, file, key string, labels map[string]string,
 		name := filepath.Base(file)
 		source, err := readRegular(root, name)
 		defer secure.Clear(source)
+		if errors.Is(err, ErrTooLarge) {
+			return err
+		}
 		if err != nil && !os.IsNotExist(err) {
 			return errors.New("cannot read store")
 		}

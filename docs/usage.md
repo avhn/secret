@@ -23,7 +23,8 @@ including paths that look like backend references.
 
 Stash accepts a value without a terminal newline or with one terminal newline,
 which it removes. It rejects empty values, embedded newlines or CR, NUL,
-leading or trailing whitespace, and wrapping quotes.
+leading or trailing whitespace, and wrapping quotes. A value and a whole store
+can each be up to 16 MiB.
 
 ### Labels and environments
 
