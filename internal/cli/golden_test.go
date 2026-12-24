@@ -106,6 +106,10 @@ func TestBashGoldens(t *testing.T) {
 				if name == "help" && ext == "stdout" {
 					want = []byte(cli.UsageForTest)
 				}
+				// Go also tells a new user how to create the first store.
+				if name == "empty_list" && ext == "stderr" {
+					want = append(want, "store a first value with: secret stash NAME KEY\n"...)
+				}
 				if !bytes.Equal(got, want) {
 					t.Errorf("%s: got %q, want %q", ext, got, want)
 				}

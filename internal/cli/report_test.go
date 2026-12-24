@@ -74,6 +74,18 @@ func TestDoctorReport(t *testing.T) {
 	}
 }
 
+func TestDiscoveryErrorsPointToDoctor(t *testing.T) {
+	dir, _ := featureFixture(t)
+	if err := testutil.WriteFile(filepath.Join(dir, "broken.keys"), []byte("nonsense\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, sub := range []string{"list", "show"} {
+		if status, out, diagnostic := runCLI(sub); status != 1 || out != "" || diagnostic != "secret: invalid manifest backend; secret doctor shows which file\n" {
+			t.Errorf("%s: status %d stdout %q stderr %q", sub, status, out, diagnostic)
+		}
+	}
+}
+
 func TestDoctorReportOnNamedStores(t *testing.T) {
 	isolateCLI(t)
 	_, out, _ := runCLI("doctor")

@@ -41,6 +41,14 @@ func (c command) fail(message string, status int) int {
 func (c command) failure(e error) int { return c.fail(e.Error(), 1) }
 func isTerminal(w io.Writer) bool     { f, ok := w.(*os.File); return ok && term.IsTerminal(int(f.Fd())) }
 
+// firstStoreHint tells a new user how a store comes to exist.
+const firstStoreHint = "store a first value with: secret stash NAME KEY"
+
+// discoveryFailure points to doctor, which names the file that stops discovery.
+func (c command) discoveryFailure(e error) int {
+	return c.fail(e.Error()+"; secret doctor shows which file", 1)
+}
+
 // openFailure keeps the one read error that tells the user what to change.
 func openFailure(e error) error {
 	if errors.Is(e, store.ErrTooLarge) {
@@ -158,10 +166,11 @@ func Main(args []string, in *os.File, out, errOut io.Writer) int {
 		}
 		refs, e := c.defaults()
 		if e != nil {
-			return c.failure(e)
+			return c.discoveryFailure(e)
 		}
 		if len(refs) == 0 {
 			fmt.Fprintln(errOut, "no secret stores found")
+			fmt.Fprintln(errOut, firstStoreHint)
 		}
 		for _, r := range refs {
 			fmt.Fprintln(out, r)
@@ -181,7 +190,7 @@ func Main(args []string, in *os.File, out, errOut io.Writer) int {
 		if len(rest) == 0 {
 			refs, e = c.defaults()
 			if e != nil {
-				return c.failure(e)
+				return c.discoveryFailure(e)
 			}
 		} else {
 			for _, r := range rest {
