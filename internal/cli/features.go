@@ -24,6 +24,7 @@ import (
 func featureOptions(sub string, args []string) (map[string][]string, []string, error) {
 	page := findCommand(sub)
 	options := make(map[string][]string)
+	given := make(map[string]string) // the spelling of each option on this line
 	var positional []string
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
@@ -43,7 +44,11 @@ func featureOptions(sub string, args []string) (map[string][]string, []string, e
 			}
 			return nil, nil, usageError(sub, "unsupported option for "+sub)
 		}
-		if len(options[name]) != 0 && option.kind != "*" {
+		key := option.name()
+		if len(options[key]) != 0 && option.kind != "*" {
+			if name != given[key] {
+				return nil, nil, usageError(sub, given[key]+" and "+name+" are the same option; give only one")
+			}
 			return nil, nil, usageError(sub, name+" may be given only once")
 		}
 		if option.kind == "?" {
@@ -61,7 +66,8 @@ func featureOptions(sub string, args []string) (map[string][]string, []string, e
 		if value == "" {
 			return nil, nil, usageError(sub, name+" needs a value")
 		}
-		options[name] = append(options[name], value)
+		options[key] = append(options[key], value)
+		given[key] = name
 	}
 	return options, positional, nil
 }
@@ -275,11 +281,11 @@ func (c command) audit(args []string) int {
 	if len(rest) != 0 {
 		return c.failure(usageError("audit", "audit takes options only"))
 	}
-	if option(options, "--directory") == "" {
-		return c.failure(usageError("audit", "audit needs --directory"))
+	if option(options, "--audit-dir") == "" {
+		return c.failure(usageError("audit", "audit needs --audit-dir"))
 	}
-	if !cleanAbsolute(option(options, "--directory")) {
-		return c.failure(usageError("audit", "--directory must be an absolute path without . or .. parts"))
+	if !cleanAbsolute(option(options, "--audit-dir")) {
+		return c.failure(usageError("audit", "--audit-dir must be an absolute path without . or .. parts"))
 	}
 	query := feature.AuditQuery{Action: store.OperatorAction(option(options, "--action")), Target: option(options, "--target"), Key: option(options, "--key"), Outcome: store.AuditOutcome(option(options, "--outcome"))}
 	if query.Action != "" && !query.Action.Valid() {
@@ -313,7 +319,7 @@ func (c command) audit(args []string) int {
 			}
 		}
 	}
-	log, err := feature.OpenAudit(feature.AuditConfig{Enabled: true, Directory: option(options, "--directory")})
+	log, err := feature.OpenAudit(feature.AuditConfig{Enabled: true, Directory: option(options, "--audit-dir")})
 	if err != nil {
 		return c.failure(err)
 	}

@@ -22,11 +22,17 @@ type commandPage struct {
 	name, group, summary string
 	usage                []string // without the leading "secret "; newlines only wrap help
 	options              []commandOption
+	aliases              map[string]string // accepted older option names, never offered
 	details, exit        string
 	examples             []string
 }
 
+// option finds an option by its name or an older one. Callers store its value
+// under option.name(), so that both spellings mean the same.
 func (p *commandPage) option(name string) *commandOption {
+	if current, ok := p.aliases[name]; ok {
+		name = current
+	}
 	for i := range p.options {
 		if p.options[i].name() == name {
 			return &p.options[i]
@@ -316,9 +322,9 @@ genuine.`,
 	},
 	{
 		name: "audit", group: groupInspect, summary: "query the log of record changes",
-		usage: []string{"audit --directory ABS_PATH [--format json] [--action ACTION]\n[--target REF] [--key KEY] [--outcome OUTCOME] [--limit N]\n[--since RFC3339] [--until RFC3339]"},
+		usage: []string{"audit --audit-dir ABS_PATH [--format json] [--action ACTION]\n[--target REF] [--key KEY] [--outcome OUTCOME] [--limit N]\n[--since RFC3339] [--until RFC3339]"},
 		options: []commandOption{
-			{"--directory ABS_PATH", "", "audit directory, required"},
+			{"--audit-dir ABS_PATH", "", "audit directory, required; also --directory"},
 			formatOption,
 			{"--action ACTION", "", "register, age-init, age-rekey, import, export,\nrotate, rename or delete"},
 			{"--target REF", "", "events for one explicit store reference"},
@@ -328,10 +334,11 @@ genuine.`,
 			{"--since RFC3339", "", "inclusive start, such as 2026-01-31T00:00:00Z"},
 			{"--until RFC3339", "", "inclusive end"},
 		},
+		aliases: map[string]string{"--directory": "--audit-dir"},
 		details: `Audit is off unless an operator command receives --audit-dir ABS_PATH. Logs
 rotate at 1 MiB across four 0600 files. Metadata includes names, labels, paths
 and provider account IDs, never values, hashes or lengths.`,
-		examples: []string{"secret audit --directory /abs/audit --action rotate --limit 20"}, exit: exitDefault,
+		examples: []string{"secret audit --audit-dir /abs/audit --action rotate --limit 20"}, exit: exitDefault,
 	},
 	{
 		name: "completion", group: groupInspect, summary: "print a completion script for your shell",

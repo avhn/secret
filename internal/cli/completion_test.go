@@ -106,6 +106,10 @@ func TestCompleteLine(t *testing.T) {
 		{"secret export --dry-run --on-c", "words", "--on-conflict"},
 		{"secret audit --action re", "words", "register|rename"},
 		{"secret audit --outcome d", "words", "declined"},
+		{"secret audit --d", "none", ""}, // the older name works but is not offered
+		{"secret audit --audit-dir /", "files", ""},
+		{"secret audit --directory /", "files", ""},
+		{"secret audit --directory=/x --a", "words", "--action"},
 		{"secret completion ", "words", "bash|fish|powershell|zsh"},
 		{"secret completion --command au", "words", "audit"},
 		{"secret completion --command show ", "words", "--env|--flag|--label|--prefix|-f"},

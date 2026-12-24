@@ -221,11 +221,12 @@ store paths, keystore account IDs and outcomes, never values. It rotates
 across four private files of 1 MiB each.
 
 ```bash
-secret audit --directory /absolute/audit
-secret audit --directory /absolute/audit --action rotate --limit 20
+secret audit --audit-dir /absolute/audit
+secret audit --audit-dir /absolute/audit --action rotate --limit 20
 ```
 
-`audit` prints a readable list. Add `--format=json` for JSON.
+`audit` prints a readable list. Add `--format=json` for JSON. `--directory`, the
+older name of the option here, still works.
 
 ## Inspect stores
 

@@ -289,7 +289,7 @@ func (c command) lineCandidates(shell, line string) (string, []string) {
 		case equal:
 			l.addOption(*option, lineWord{text: value})
 		case option.kind == "?":
-			l.options[name] = append(l.options[name], "true")
+			l.options[option.name()] = append(l.options[option.name()], "true")
 		default:
 			pending = option
 		}
