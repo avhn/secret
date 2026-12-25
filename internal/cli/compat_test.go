@@ -95,7 +95,7 @@ func compatDoctor(t *testing.T, old, current map[string]any) {
 	testutil.JSONKeeps(t, "candidates", old["candidates"], current["candidates"])
 	identity := func(row map[string]any) string {
 		kind, target := row["kind"].(string), row["target"].(string)
-		// From 1.0.0 the trust check is about the launcher, not a milestone.
+		// After v0.6.3 the trust check is about the launcher, not a milestone.
 		if kind == "trust" && (target == "m4" || target == "launcher") {
 			target = "launcher"
 		}
@@ -110,7 +110,7 @@ func compatDoctor(t *testing.T, old, current map[string]any) {
 		row := row.(map[string]any)
 		id := identity(row)
 		kind := row["kind"].(string)
-		// From 1.0.0 doctor omits these rows.
+		// After v0.6.3 doctor omits these rows.
 		if kind == "artifact" || kind == "checksum" {
 			continue
 		}

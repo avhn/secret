@@ -123,7 +123,7 @@ func DecodeJSON(t testing.TB, data []byte) any {
 // changed. Added object fields are allowed, except in labels and selectors, where one
 // more entry is wrong data. Arrays keep their length and order.
 //
-// A "reference" may gain a file: prefix: from 1.0.0 the CLI reports file stores
+// A "reference" may gain a file: prefix: after v0.6.3 the CLI reports file stores
 // in list, show and diff as file:ABS_PATH instead of the bare path.
 func JSONKeeps(t testing.TB, at string, old, current any) {
 	t.Helper()
