@@ -35,7 +35,11 @@ warning says so.
 
 `stash` removes one trailing newline from the value. It rejects empty values,
 embedded newlines, CR, NUL, leading or trailing whitespace, and wrapping
-quotes. A value and a whole store can each be up to 16 MiB.
+quotes.
+
+A value and a whole store can each be up to 16 MiB. `run` accepts 4 MiB of values
+from all its stores together, because it looks for each of them in the output. On
+Windows it also looks for their UTF-16 forms, so the limit there is about 800 KB.
 
 ### Labels and environments
 

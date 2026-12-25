@@ -10,7 +10,7 @@ import (
 )
 
 // docs/stability.md promises the MCP tools, their arguments and the protocol
-// revisions. The golden transcript covers the results.
+// revisions. TestMCPSchemaGolden covers the results.
 func TestStabilityMCP(t *testing.T) {
 	promised := testutil.StabilityTable(t, "MCP")
 	for _, tool := range metadataTools() {

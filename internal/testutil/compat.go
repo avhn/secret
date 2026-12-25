@@ -120,7 +120,8 @@ func DecodeJSON(t testing.TB, data []byte) any {
 }
 
 // JSONKeeps reports every field of an old document that the current one lost or
-// changed. Added object fields are allowed; arrays keep their length and order.
+// changed. Added object fields are allowed, except in labels and selectors, where one
+// more entry is wrong data. Arrays keep their length and order.
 //
 // A "reference" may gain a file: prefix: from 0.9.0 the CLI reports file stores
 // in list, show and diff as file:ABS_PATH instead of the bare path.
@@ -132,6 +133,11 @@ func JSONKeeps(t testing.TB, at string, old, current any) {
 		if !ok {
 			t.Errorf("%s: no longer an object", at)
 			return
+		}
+		// In a tool schema, selectors is the description of an argument.
+		exact := (strings.HasSuffix(at, ".labels") || strings.HasSuffix(at, "selectors")) && !strings.Contains(at, ".properties.")
+		if exact && len(object) != len(old) {
+			t.Errorf("%s: %v is now %v", at, old, object)
 		}
 		for key, value := range old {
 			next, ok := object[key]

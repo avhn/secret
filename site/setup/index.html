@@ -75,7 +75,7 @@ irm https://raw.githubusercontent.com/avhn/secret/v0.8.0/install.ps1 | iex</code
 <li>The server arguments are <code>mcp --store STORE_REFERENCE</code>. Write a file store as <code>file:</code> plus its absolute path: the client starts the server from a folder you do not control, and <code>mcp</code> accepts no bare path. The server expands no tilde, shell variable, glob or default and scans no directory.</li>
 <li>For more stores, repeat <code>--store</code> with one approved reference each, up to 64. Do not join references with commas. The Desktop bundle takes one.</li>
 <li>Keystore references such as <code>libsecret:APPROVED_NAME</code>, <code>keychain:APPROVED_NAME</code>, <code>pass:APPROVED_NAME</code> and <code>wincred:APPROVED_NAME</code> keep their key-name lists in <code>HOME/.secrets</code>. If yours are elsewhere, set <code>SECRETS_DIR</code> in the server's environment. It is a path, not a credential.</li>
-<li><code>age:APPROVED_NAME</code> needs no identity file here, so its key-name list is not authenticated. Do not use it to approve an operation on values.</li>
+<li><code>age:APPROVED_NAME</code> needs no identity file here, so its key-name list is not authenticated. Someone could have altered that list, so do not rely on it when you approve a command that uses a value.</li>
 </ul></section>
 <section aria-labelledby="clients"><h2 id="clients">Register MCP clients</h2>
 <p>Register at user scope and merge into the existing configuration; never replace a whole file. The server's name is lowercase <code>secret</code> in every client.</p>
@@ -146,7 +146,7 @@ args = ["mcp", "--store", "file:/path/to/STORE.secret"]</code></pre>
 <section aria-labelledby="registry"><h2 id="registry">MCP Registry</h2>
 <p>The MCP Registry name is <code>io.github.avhn/secret</code>. Finding Secret there installs nothing in Desktop and registers nothing in your client. You always choose the store reference.</p></section>
 <section aria-labelledby="verify"><h2 id="verify">Verify and understand the limits</h2>
-<p>Run <code>version</code> with the executable's absolute path. The release prints <code>secret 0.8.0 (go)</code>. The MCP initialize response names <code>secret-metadata</code> with the same version.</p>
+<p>In your own terminal, run <code>version</code> with the executable's absolute path. The release prints <code>secret 0.8.0 (go)</code>. The MCP initialize response names <code>secret-metadata</code> with the same version.</p>
 <p>After you reconnect, the client shows four tools: <code>list</code>, <code>show</code>, <code>diff</code> and <code>health</code>. Call <code>health</code> first. It reports the metadata schema version, that the server is configured, and the store count. It does not show that a keystore is available, a value is valid, a store was read or a hook is active.</p>
 <p>Names are visible: keys, labels, presence, backend, references, paths and keystore account IDs can reach the client, its model and its logs.</p></section>
 <section aria-labelledby="launchers"><h2 id="launchers">Use Secret to launch other MCP servers</h2>
@@ -161,7 +161,7 @@ args = ["mcp", "--store", "file:/path/to/STORE.secret"]</code></pre>
     }
   }
 }</code></pre>
-<div class="note"><p>This is not the names-only server, and it is no route for an agent to fetch values. Review the server and configure this yourself: its output is unfiltered and can disclose values. On an orderly shutdown the client closes stdin and the server exits; a server that ignores EOF can stay alive until the client terminates the wrapper. See the <a href="https://github.com/avhn/secret/blob/main/docs/windows.md#long-lived-configured-exec-launchers">Windows exec contract</a>.</p></div></section>
+<div class="note"><p>This is not the names-only server, and it is no route for an agent to fetch values. Review the server and configure this yourself: its output is unfiltered and can disclose values. On an orderly shutdown the client closes stdin and the server exits; a server that ignores EOF can stay alive until the client terminates it. On Windows <code>secret.exe</code> stays as its parent. See the <a href="https://github.com/avhn/secret/blob/main/docs/windows.md#long-lived-configured-exec-launchers">Windows exec contract</a>.</p></div></section>
 <section aria-labelledby="uninstall"><h2 id="uninstall">Uninstall</h2>
 <p>Stop the server and remove its registration, or uninstall the Desktop extension. Keep other servers and settings. Delete the <code>secret</code> executable only when no other client uses it. On Windows, remove the installer's user PATH entry by hand if no other installation needs it.</p>
 <p>Do not delete stores, key-name lists, recovery records or identity files when you uninstall.</p></section>

@@ -31,22 +31,22 @@ options can be added. `secret help CMD` explains each one.
 Operands keep the order that `secret help CMD` shows. These options can repeat: `-f`,
 `--key`, `--optional-key`, `--env`, `--label`, `--left-label`, `--right-label`,
 `--map`, `--path` and `--store`. `audit` takes `--key` once. In `diff` the first
-`--env` is for the left side and the second for the right; elsewhere a second value
-for the same label is an error. `audit` also accepts `--directory`, the older name of
+`--env` is for the left side and the second for the right; elsewhere a different second
+value for the same label is an error. `audit` also accepts `--directory`, the older name of
 `--audit-dir`.
 
 A store is named by a path, by `NAME`, or with `file:`, `age:`, `keychain:`,
 `libsecret:`, `pass:` or `wincred:`, on the systems that [usage](usage.md#stores)
 lists. `NAME` is a file in the current folder, then `SECRETS_DIR/NAME.secret`, then
-`SECRETS_DIR/.NAME.secret`. `mcp` and the commands that change records take no bare
-path or `NAME`: a file is `file:ABS_PATH` there. `import` reads `dotenv:`, `op:` and
-`bw:`.
+`SECRETS_DIR/.NAME.secret`. `mcp`, `import`, `export`, `rotate`, `rename` and `delete`
+take no bare path or `NAME`: a file is `file:ABS_PATH` there. `age-init` and
+`age-rekey` take only `age:NAME`. `import` reads from `dotenv:`, `op:` and `bw:`.
 
 `run` replaces the exact bytes of every loaded value in the output with
 `<redacted>`. `exec` filters nothing. `get` prints only to a terminal. On Linux and
 macOS `stash` reads a value from stdin when that is not a terminal. `import`,
 `export`, `rotate`, `rename`, `delete`, `age-init` and `age-rekey` ask for a typed
-confirmation. `secret version` and `secret --version` print one line,
+confirmation, except with `--dry-run`. `secret version` and `secret --version` print one line,
 `secret X.Y.Z (go)`.
 
 The [exit statuses](usage.md#exit-statuses) and the
@@ -63,8 +63,8 @@ Scripts should use `--format=json`. Each field keeps its name, type and meaning,
 - `present` says whether a record matches the labels you selected. An empty value is
   present too. Without labels, `list` and `show` have one entry for each record, so
   a key can appear more than once.
-- `account` is the ID of a keystore item. File stores have none, and a record that is
-  not present leaves it out.
+- `account` is the ID of a record in a keystore or an `age:` store. Plain file stores
+  have none, and a record that is not present leaves it out.
 - `source` is there only for `import` and `export`.
 - `audit` returns the last 1000 matching events unless `--limit` says otherwise.
 
@@ -114,7 +114,7 @@ length.
 | `show` | `reference`, `selectors` |
 | `diff` | `left`, `right`, `left_selectors`, `right_selectors` |
 
-A result is one text item that holds JSON. `show` and `diff` return the JSON above.
+A successful result is one text item that holds JSON. `show` and `diff` return the JSON above.
 `list` adds `unavailable`, the approved stores that could not be read or that would
 make the result too large. `health` returns `version`, `status` and `stores`, the
 number of approved stores. When an agent can correct a failure, the result has
@@ -125,8 +125,8 @@ The server accepts the protocol revisions 2024-11-05, 2025-03-26, 2025-06-18 and
 ## Files
 
 A 1.x release reads the stores, key-name lists, recovery records and audit logs that
-0.6.3 or a later release wrote. A store can be up to 16 MiB. File stores stay
-`KEY=VALUE` lines with headers such as `[env=dev]`. An older release may not be able to
+0.6.3 or a later release wrote. File stores stay `KEY=VALUE` lines with headers such as
+`[env=dev]`. The [size limits](usage.md#file-stores) do not get smaller. An older release may not be able to
 read what a newer one wrote.
 
 ## What can change in any release

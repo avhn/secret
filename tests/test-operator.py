@@ -188,6 +188,9 @@ class OperatorTests(unittest.TestCase):
                             (("--env", "prod", self.ref, "TOKEN"), b"synthetic-labelled-value"),
                             (("--", self.ref, "TOKEN"), b"synthetic-plain-value")):
             self.assertEqual(Terminal(self, ["get", *args]).finish(), value + b"\r\n")
+        for option in ("--env", "--label", "--age-identity"):
+            output = Terminal(self, ["get", self.ref, "TOKEN", option]).finish(1)
+            self.assertIn(option.encode() + b" needs a", output)
         output = Terminal(self, ["get", self.ref, "TOKEN", "--synthetic-typo"]).finish(1)
         self.assertIn(b"unsupported option for get", output)
         self.assertNotIn(b"synthetic-", output)

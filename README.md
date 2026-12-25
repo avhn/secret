@@ -84,8 +84,8 @@ ChatGPT desktop, OpenCode, Cursor and VS Code.
 
 **Guard hook and skill.** The plugin denies known secret-reading tool calls,
 such as `cat` on a store file or an environment dump, and adds a skill file
-with the agent's side of the steps above. The first pair is for Claude Code, the second for Codex,
-where you also trust the hook in `/hooks`:
+that tells the agent how to use `secret run`. The first pair is for Claude Code, the
+second for Codex, where you also trust the hook in `/hooks`:
 
 ```text
 /plugin marketplace add avhn/secret

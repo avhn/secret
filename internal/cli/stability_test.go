@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/avhn/secret/internal/feature"
+	"github.com/avhn/secret/internal/store"
 	"github.com/avhn/secret/internal/testutil"
 )
 
@@ -51,7 +52,8 @@ func TestStabilityCommands(t *testing.T) {
 }
 
 // The commands with their own parsers must know the options that the table, and so
-// the page, gives them. The others parse with the table itself.
+// the page, gives them. The others parse with the table itself. get checks for a
+// terminal first, so tests/test-operator.py checks its options.
 func TestStabilityParsers(t *testing.T) {
 	isolateCLI(t)
 	for _, name := range []string{"run", "exec", "clip", "stash", "show"} {
@@ -84,6 +86,15 @@ func TestStabilityRepeatedOptions(t *testing.T) {
 	}
 	if listed := strings.Count(text, "`") / 2; listed != len(repeated) {
 		t.Errorf("docs/stability.md lists %d options that can repeat, the program has %d", listed, len(repeated))
+	}
+	// run and exec have their own parser, which must keep every value.
+	launch, err := parseLaunch([]string{"-f", "a", "-f", "b", "--key", "A", "--key", "B", "--optional-key", "C", "--optional-key", "D",
+		"--env", "dev", "--label", "region=eu", "--label", "tier=web", "--", "true"}, store.Locator{Home: "/synthetic", IsFile: func(string) bool { return true }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(launch.files) != 2 || !slices.Equal(launch.required, []string{"A", "B"}) || !slices.Equal(launch.optional, []string{"C", "D"}) || len(launch.selectors) != 3 {
+		t.Errorf("repeated options of run: %+v", launch)
 	}
 	for _, page := range commandPages {
 		for _, option := range page.options {

@@ -383,7 +383,7 @@ class ConfiguredLauncherTests(unittest.TestCase):
     def test_released_and_host_evidence_boundaries(self):
         document = DOCUMENT.read_text(encoding="utf-8")
         self.assertIn("## Configured value-consuming launchers\n", document)
-        self.assertIn("Windows long-lived exec shipped in v0.3.4", self.document)
+        self.assertIn("since v0.3.4, Windows, with one difference", self.document)
         for marker in ("not the names-only", "printed absolute executable path", "human-approved",
                        "unfiltered", "ignoring EOF", "blocked on output", "terminates the server directly",
                        "real-host evidence", "does not let your agent", "still\n  denies it"):

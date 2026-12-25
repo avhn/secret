@@ -11,8 +11,8 @@ All notable changes to this project are documented here. Format follows [Keep a 
 - [Stability](docs/stability.md) lists what stays compatible within 1.x: commands,
   options, exit statuses, environment variables, JSON fields, MCP tools, and store and
   audit formats. Tests compare its tables and JSON examples with the program.
-- Tests read a home directory that v0.6.3 wrote, with every kind of file in it, and
-  compare the results with what v0.6.3 reported.
+- Tests read the file stores, key-name lists, recovery record and audit log that v0.6.3
+  wrote, and compare the results with what v0.6.3 reported.
 
 #### Changed
 

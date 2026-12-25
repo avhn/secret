@@ -49,6 +49,25 @@ func TestCompatReports(t *testing.T) {
 			testutil.JSONKeeps(t, name, old, current)
 		})
 	}
+	// Each filter must select from the same log. Its ten events are a minute apart.
+	auditDir := filepath.Join(fixtures.Root, "audit")
+	for _, filter := range []struct {
+		option, value string
+		events        int
+	}{
+		{"--since", "2026-01-02T03:12:00Z", 2},
+		{"--until", "2026-01-02T03:05:30Z", 2},
+		{"--action", "import", 3},
+		{"--target", "age:sealed", 3},
+		{"--key", "OPTOKEN", 1},
+		{"--outcome", "declined", 1},
+		{"--limit", "4", 4},
+	} {
+		report := testutil.DecodeJSON(t, run(t, "audit", "--audit-dir", auditDir, "--format=json", filter.option, filter.value))
+		if events := report.(map[string]any)["events"].([]any); len(events) != filter.events {
+			t.Errorf("audit %s %s: %d events, want %d", filter.option, filter.value, len(events), filter.events)
+		}
+	}
 	// The text report of show carries the value lengths.
 	want := fixtures.Expand(string(fixtures.Read(t, "show.txt")))
 	if got := string(run(t, "show", filepath.Join(fixtures.Root, "secrets", "app.secret"))); got != want {

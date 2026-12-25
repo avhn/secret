@@ -263,8 +263,8 @@ after changes.
 
 ## Verify
 
-Run `version` with the executable's absolute path. The release prints
-`secret 0.9.0 (go)`.
+In your own terminal, run `version` with the executable's absolute path. The
+release prints `secret 0.8.0 (go)`. The guard denies this command to agents.
 
 After you reconnect, the client shows four tools: `list`, `show`, `diff` and
 `health`. Call `health` first, then `list`. `list` names approved stores it
@@ -354,9 +354,8 @@ see [usage](usage.md#tab-completion).
 Some MCP servers need a credential in their environment. `secret exec` can
 start such a server, so the client's configuration holds a key name and no
 value. This is not the names-only server above, and you set it up yourself: do
-not let an agent add it as a way to reach values. It works on Linux and
-macOS. Windows long-lived exec shipped in v0.3.4 and differs in one point,
-listed under the limits.
+not let an agent add it as a way to reach values. It works on Linux, macOS
+and, since v0.3.4, Windows, with one difference listed under the limits.
 
 Replace the command with the installer's printed absolute executable path and
 the store with a human-approved absolute path, or a reference such as
