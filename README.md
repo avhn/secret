@@ -27,7 +27,7 @@ The last line stands for your script's output. Redaction is literal: see [limits
 
 ## Install
 
-Install or update the Secret CLI to the latest release.
+Install or update the Secret CLI with the same command.
 
 Linux/macOS:
 
@@ -79,8 +79,8 @@ claude mcp add --transport stdio --scope user secret -- "/ABSOLUTE/INSTALL DIR/s
 ChatGPT desktop, OpenCode, Cursor and VS Code.
 
 **Guard hook and skill.** The plugin denies known secret-reading tool calls,
-such as `cat` on a store file or an environment dump, and teaches the agent
-the workflow above. The first pair is for Claude Code, the second for Codex,
+such as `cat` on a store file or an environment dump, and adds a skill file
+with the agent's side of the steps above. The first pair is for Claude Code, the second for Codex,
 where you also trust the hook in `/hooks`:
 
 ```text
@@ -135,6 +135,9 @@ and limits of one. From an agent's shell the guard lets through `list`, `show`,
 `run`, `clip`, `stash` and `help`, and denies every other subcommand. Agent
 rules are in the [skill](skills/secrets/SKILL.md).
 
+Commands, options, exit statuses, JSON fields, MCP tools and store formats stay
+compatible within 1.x. [Stability](docs/stability.md) says what that covers.
+
 ## Limits
 
 Secret prevents accidents. It is not a sandbox.
@@ -157,7 +160,8 @@ The full threat model is in [SECURITY.md](SECURITY.md#what-it-does-not-protect).
 
 [Usage](docs/usage.md), [setup](docs/setup.md), [install](docs/install.md),
 [Windows](docs/windows.md), [age](docs/age.md), [pass](docs/pass.md),
-[security](SECURITY.md), [contributing](CONTRIBUTING.md),
+[security](SECURITY.md), [stability](docs/stability.md),
+[contributing](CONTRIBUTING.md),
 [roadmap](ROADMAP.md) and the [site](https://avhn.github.io/secret/).
 
 ## License

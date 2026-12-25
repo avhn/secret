@@ -1,6 +1,6 @@
 # Secret
 
-> Secret: credentials for coding agents. A local credential CLI with literal output redaction, a names-only MCP server and a guard hook, in Go for Linux, macOS and Windows. Accident prevention, not a sandbox.
+> Secret runs a command with credentials that an agent names but does not read. It is a Go CLI that replaces literal values in the output, a names-only MCP server and a guard hook, for Linux, macOS and Windows. It prevents accidents and is not a sandbox.
 
 This file is an entrypoint index. The linked documents are the references.
 
@@ -10,6 +10,14 @@ This file is an entrypoint index. The linked documents are the references.
 - [Windows support](https://raw.githubusercontent.com/avhn/secret/main/docs/windows.md): Credential Manager stores, Job containment, long-lived exec launchers and limits.
 - [Encrypted age stores](https://raw.githubusercontent.com/avhn/secret/main/docs/age.md) and [pass stores](https://raw.githubusercontent.com/avhn/secret/main/docs/pass.md).
 - [Security model](https://raw.githubusercontent.com/avhn/secret/main/SECURITY.md): what it protects, what it does not, reporting.
+- [Stability](https://raw.githubusercontent.com/avhn/secret/main/docs/stability.md): the commands, options, exit statuses, JSON fields, MCP tools and formats that stay compatible in 1.x.
 - [Agent skill](https://raw.githubusercontent.com/avhn/secret/main/skills/secrets/SKILL.md): how agents use stores by key name.
 
-Agents ask the human for exact store references and never discover or read stores, enter or retrieve values, run operator consent commands, or bypass a guard. The names-only MCP tools list, show, diff and health never return values, value hashes or lengths, but metadata can reveal key names, labels, paths and provider account IDs. get and exec are human-only. Installing the CLI, registering MCP or passing synthetic tests does not establish fail-closed host protection.
+Rules for agents:
+
+- Ask the human for the exact store reference. Do not search for stores or read their files.
+- `secret show STORE` prints key names. `secret run -f STORE --key NAME -- CMD` uses a value.
+- `get`, `exec`, `import`, `export`, `rotate`, `rename`, `delete`, `age-init` and `age-rekey` are for the human.
+- The MCP tools list, show, diff and health return key names, labels, paths and account IDs. They never return values, value hashes or lengths.
+- If the guard denies a call, follow its hint. Do not reword the command to get past it.
+- Installing the CLI, registering MCP or passing the synthetic tests does not show that a host blocks a tool call when the hook fails.

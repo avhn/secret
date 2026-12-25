@@ -50,10 +50,10 @@ deployed</code></pre></div>
 <h3>Windows PowerShell</h3>
 <pre><code class="language-powershell">irm https://raw.githubusercontent.com/avhn/secret/v0.9.0/install.ps1 | iex</code></pre>
 <p>Both scripts install the latest release and print the executable's absolute path. No GitHub account or gh is needed. Neither reads stores, registers MCP, installs hooks or edits clients. <a href="/secret/setup/">Setup</a> covers pins, rollback and what the one-liners trust.</p></div></section>
-<section aria-labelledby="use"><h2 id="use">Three commands</h2><div>
+<section aria-labelledby="use"><h2 id="use">Store, check, run</h2><div>
 <ol class="steps">
 <li><p>You store a value</p><pre><code class="language-sh">secret stash ~/.secrets.env API_TOKEN</code></pre>
-<p>Reads the value at a hidden prompt in your terminal and writes the store with a private atomic replacement.</p></li>
+<p>Reads the value at a hidden prompt in your terminal and writes a file that only your user can open.</p></li>
 <li><p>The agent checks the key name</p><pre><code class="language-sh">secret show ~/.secrets.env</code></pre>
 <p>Prints key names with masked byte lengths, such as <code>API_TOKEN=&lt;40 bytes&gt;</code>.</p></li>
 <li><p>The agent runs the command</p><pre><code class="language-sh">secret run -f ~/.secrets.env --key API_TOKEN -- ./deploy.sh</code></pre>
@@ -62,7 +62,7 @@ deployed</code></pre></div>
 <section aria-labelledby="clients"><h2 id="clients">Connect your agent</h2><div>
 <p><code>secret run</code> needs no integration. A names-only MCP server lets the agent list key names in stores you approve. Its tools <code>list</code>, <code>show</code>, <code>diff</code> and <code>health</code> return no values, value hashes or lengths. For Claude Code, with your own paths:</p>
 <pre><code class="language-sh">claude mcp add --transport stdio --scope user secret -- "/ABSOLUTE/INSTALL DIR/secret" mcp --store "file:/ABSOLUTE/STORE DIR/STORE.secret"</code></pre>
-<p>The optional plugin adds a guard hook that denies known store-reading tool calls, and a skill that teaches the agent the commands above. In Claude Code:</p>
+<p>The optional plugin adds a guard hook that denies known store-reading tool calls, and a skill file with the agent's side of the steps above. In Claude Code:</p>
 <pre><code class="language-text">/plugin marketplace add avhn/secret
 /plugin install secret@secret</code></pre>
 <p>In Codex, then trust the hook in <code>/hooks</code>:</p>
@@ -72,7 +72,7 @@ codex plugin add secret@secret</code></pre>
 <section aria-labelledby="limits"><h2 id="limits">Limits</h2><div class="limits"><span class="bar" aria-hidden="true"></span>
 <p>Secret prevents accidents and is not a sandbox: redaction matches literal values only, so an encoded or otherwise transformed value passes through, and the guard cannot contain a child process or a tool it does not see. Read <a href="/secret/security/">what it protects and what it does not</a>.</p></div></section>
 <section aria-labelledby="guides"><h2 id="guides">Guides</h2><div>
-<ul><li><a href="/secret/setup/">Setup</a>: install, pin, roll back, register MCP clients, launch other servers, uninstall</li><li><a href="/secret/tools/">Tools</a>: the four names-only MCP tools and the CLI commands</li><li><a href="/secret/security/">Security</a>: what it protects, what it does not, and FAQ</li></ul></div></section>
+<ul><li><a href="/secret/setup/">Setup</a>: install, pin, roll back, register MCP clients, launch other servers, uninstall</li><li><a href="/secret/tools/">Tools</a>: the four names-only MCP tools and the CLI commands</li><li><a href="/secret/security/">Security</a>: what it protects, what it does not, and FAQ</li><li><a href="https://github.com/avhn/secret/blob/main/docs/stability.md">Stability</a>: what stays compatible in 1.x</li></ul></div></section>
 </main>
 <footer class="site-footer"><div class="wrap footer-inner"><div><p><strong>Secret</strong> / Go CLI, names-only MCP server and guard hook. GPL-3.0-or-later licensed.</p></div><nav class="footer-links" aria-label="Project links"><a href="https://github.com/avhn/secret">Source</a><a href="https://github.com/avhn/secret/releases">Releases</a><a href="https://github.com/avhn/secret/blob/main/LICENSE">License</a></nav></div></footer>
 </body>
