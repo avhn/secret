@@ -4888,6 +4888,33 @@ for entry in 'quote:const r = /a "b/; console.log(r)' 'division:const o = {retur
     audit23_raw "literal_regex_public_${entry%%:*}" allow "$encoded"
 done
 
+# The dot of a number and of a Perl concatenation starts no property: the regex after
+# return stays one, and its quote does not open a string that covers the launch.
+# A backslash before the end of a line does not end a literal either.
+for name in number_return number_case perl_concatenation continued_launch continued_path continued_public; do
+    expected=deny
+    [[ "$name" != *_public ]] || expected=allow
+    perl -MJSON::PP -e '
+        my ($name, $cwd) = @ARGV;
+        my $launch = "require(\x27child_process\x27).spawnSync(\x27printenv\x27,[])";
+        my %source = (
+            number_return => ["node", "function f(a){let x=1.\nreturn /\"/.test(a)+$launch.status+\"\"}\nf(1)"],
+            number_case => ["node", "switch(1){default: 1.\ncase /\"/.test(1):require(\"child_process\").spawnSync(\"printenv\",[])}"],
+            perl_concatenation => ["perl", "sub f { my \$x = 1 . return /\"/ } my \$y = qx(printenv); print \"x\";"],
+            continued_launch => ["node", "const a = \"b\\\nc\"; $launch; const d = \"\";"],
+            continued_path => ["python3", "print(open(\"a/.e\\\nnv\").read())"],
+            continued_public => ["python3", "print(\"b\\\nc\")"],
+        );
+        my ($language, $source) = @{$source{$name}};
+        my $comment = $language eq "node" ? "//" : "#";
+        # Short sources are also searched as plain text. These are not.
+        my $command = "$language <<\x27CODE\x27\n" . ("$comment plain comment line\n" x 3000) . "$source\nCODE";
+        print encode_json({tool_name => "Bash", cwd => $cwd,
+            tool_input => {command => $command}});
+    ' "$name" "$TMP" >"$TMP/audit23-envelope"
+    audit23_envelope "literal_$name" "$expected"
+done
+
 # Large inert bodies are trimmed before syntax parsing, but commands after
 # the terminator must still have complete framing. The body itself stays data.
 for ending in complete incomplete; do
