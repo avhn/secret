@@ -105,8 +105,7 @@ jobs:
 
   # Every guard case, once per interpreter: current Bash with GNU tools on
   # Linux, stock Bash 3.2 with BSD tools on macOS. Shards use every core.
-  # Jobs that do not test arm64 use Intel runners, because arm64 ones can queue
-  # for longer than the job runs.
+  # Hosted Intel Macs need over an hour for the guard suites, arm64 ones 18 minutes.
   guard:
     name: guard (${{ matrix.os }})
     needs: scope
@@ -117,10 +116,10 @@ jobs:
         include:
           - os: ubuntu-latest
             bash: bash
-          - os: macos-15-intel
+          - os: macos-latest
             bash: /bin/bash
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 45
     env:
       BASH_BIN: ${{ matrix.bash }}
     steps:
@@ -158,7 +157,7 @@ jobs:
         include:
           - os: ubuntu-latest
             bash: bash
-          - os: macos-15-intel
+          - os: macos-latest
             bash: /bin/bash
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
