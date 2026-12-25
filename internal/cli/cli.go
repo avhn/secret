@@ -98,14 +98,15 @@ func (c command) hasOwnFolder(path string) bool {
 // withoutPath replaces the errors of the operating system, which repeat a path as
 // it is.
 func withoutPath(e error) error {
-	var pathError *os.PathError
-	switch {
-	case !errors.As(e, &pathError):
-		return e
-	case errors.Is(e, os.ErrNotExist):
+	// The private opener on Windows returns the bare error, without a path.
+	if errors.Is(e, os.ErrNotExist) {
 		return errMissingStore
 	}
-	return errors.New("cannot open store")
+	var pathError *os.PathError
+	if errors.As(e, &pathError) {
+		return errors.New("cannot open store")
+	}
+	return e
 }
 
 // storeError adds the next step to the errors that say neither which store

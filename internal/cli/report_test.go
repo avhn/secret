@@ -317,7 +317,7 @@ func TestWithoutHome(t *testing.T) {
 	if err := testutil.WriteFile(path, []byte("TOKEN=synthetic\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	dir := t.TempDir()
+	dir := testutil.TempDir(t)
 	t.Chdir(dir)
 	for _, name := range []string{"HOME", "USERPROFILE", "SECRETS_DIR", "SECRETS_ENV"} {
 		t.Setenv(name, "")
@@ -327,7 +327,8 @@ func TestWithoutHome(t *testing.T) {
 	folder := [][]string{{"list"}, {"list", "--format=json"}, {"list", "--backend=age"}, {"show"}, {"show", "base"}, {"show", "--format=json", "base"}, {"show", "keychain:base"},
 		{"doctor"}, {"doctor", "base"}, {"run", "-f", "base", "--", "synthetic-child"}, {"run", "-f", "age:base", "--", "synthetic-child"}}
 	for _, args := range explicit {
-		if status, _, diagnostic := runCLI(args...); status != 0 {
+		// A child on Windows needs a real standard input.
+		if status, _, diagnostic := passCLI(t, args, nil); status != 0 {
 			t.Errorf("%q: status %d %q", args, status, diagnostic)
 		}
 	}
@@ -356,7 +357,7 @@ func TestWithoutHome(t *testing.T) {
 	}
 	t.Setenv("SECRETS_DIR", stores)
 	for _, args := range append(explicit, []string{"list"}, []string{"show"}, []string{"show", "base"}, []string{"doctor"}) {
-		if status, _, diagnostic := runCLI(args...); status != 0 {
+		if status, _, diagnostic := passCLI(t, args, nil); status != 0 {
 			t.Errorf("%q with SECRETS_DIR: status %d %q", args, status, diagnostic)
 		}
 	}
@@ -595,6 +596,11 @@ func TestTextOutputShowsInvisibleCharacters(t *testing.T) {
 }
 
 func TestMissingStoresAreNotEchoed(t *testing.T) {
+	for _, e := range []error{os.ErrNotExist, &os.PathError{Op: "open", Path: pastedValue, Err: os.ErrNotExist}} {
+		if got := withoutPath(e); got != errMissingStore {
+			t.Errorf("%T: %v", e, got)
+		}
+	}
 	dir, _ := featureFixture(t)
 	missing := filepath.Join(dir, "absent")
 	if runtime.GOOS != "windows" {
@@ -603,11 +609,16 @@ func TestMissingStoresAreNotEchoed(t *testing.T) {
 	t.Setenv("SECRETS_DIR", missing)
 	const fixed = "secret: the store is missing or not a regular file; see the stores with: secret list\n"
 	folder := filepath.Dir(missing) + string(filepath.Separator)
+	// Windows has no path that starts with one slash or has a colon in a name.
+	unixPath := fixed
+	if runtime.GOOS == "windows" {
+		unixPath = "secret: invalid keystore name\n"
+	}
 	for ref, want := range map[string]string{
 		"keychain:" + pastedValue: fixed, pastedValue: fixed, "file:" + pastedValue: fixed, "./" + pastedValue: fixed,
 		// Base64 text and URLs have slashes too.
-		"synthetic/K7MDENG/bPxRfi+EY=": fixed, "/9j/synthetic+Q=": fixed, "/synthetic9jQ=": fixed,
-		"https://user:synthetic@host.invalid/x": fixed,
+		"synthetic/K7MDENG/bPxRfi+EY=": fixed, "/9j/synthetic+Q=": unixPath, "/synthetic9jQ=": unixPath,
+		"https://user:synthetic@host.invalid/x": unixPath,
 		// A typo in a real path must be easy to find.
 		folder + "typo.secret":          "secret: " + folder + "typo.secret is missing or not a regular file\n",
 		"file:" + folder + "typo\u202e": "secret: " + folder + `typo\u202e is missing or not a regular file` + "\n",
