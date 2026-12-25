@@ -22,7 +22,8 @@ func launchTemplateUnsupported() bool { return false }
 
 // childPath looks up bare names in the constructed environment, not the parent's PATH.
 // Its result always contains a slash, so that nothing searches a PATH again, and
-// keeps ".." as written, which may follow a symbolic link.
+// keeps ".." as written, which may follow a symbolic link. Only a regular file, also
+// through a link, is a candidate.
 func childPath(name string, env []string) (string, error) {
 	if strings.ContainsRune(name, '/') {
 		return name, nil
@@ -49,7 +50,7 @@ func childPath(name string, env []string) (string, error) {
 		}
 		candidate := dir + "/" + name
 		info, err := os.Stat(candidate)
-		if err == nil && !info.IsDir() {
+		if err == nil && info.Mode().IsRegular() {
 			// Root needs an execute bit too, whatever the access check says.
 			if info.Mode().Perm()&0111 != 0 && unix.Faccessat(unix.AT_FDCWD, candidate, unix.X_OK, unix.AT_EACCESS) == nil {
 				return candidate, nil

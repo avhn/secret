@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/avhn/secret/internal/testutil"
+	"github.com/avhn/secret/internal/transport"
+	"golang.org/x/sys/unix"
 )
 
 func TestLaunchStatus(t *testing.T) {
@@ -75,6 +77,34 @@ func TestLaunchStatus(t *testing.T) {
 		if status, _, diagnostic := runCLI("run", "-f", ref, "--", "works", code); status != want || diagnostic != "" {
 			t.Errorf("child status %s became %d, stderr %q", code, status, diagnostic)
 		}
+	}
+}
+
+func TestChildPathSkipsPipes(t *testing.T) {
+	dir := testutil.TempDir(t)
+	first, second := filepath.Join(dir, "first"), filepath.Join(dir, "second")
+	for _, path := range []string{first, second} {
+		if err := testutil.Mkdir(path, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"tool", "alone"} {
+		if err := unix.Mkfifo(filepath.Join(first, name), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := testutil.WriteFile(filepath.Join(dir, "program"), []byte("#!/bin/sh\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../program", filepath.Join(second, "tool")); err != nil {
+		t.Fatal(err)
+	}
+	env := []string{"PATH=" + first + ":" + second}
+	if got, err := childPath("tool", env); err != nil || got != second+"/tool" {
+		t.Errorf("tool: %q, %v", got, err)
+	}
+	if got, err := childPath("alone", env); err != transport.ErrCommandNotFound {
+		t.Errorf("alone: %q, %v", got, err)
 	}
 }
 
