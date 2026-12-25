@@ -89,9 +89,10 @@ jobs:
 
   # A single integrated macOS build supplies all eight payloads to every native
   # target. No Linux/Windows job may substitute a locally built candidate binary.
+  # Every install job waits for this one, so it runs where macOS runners start at once.
   plugin-candidate-assets:
     needs: plugin-manifest-check
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
