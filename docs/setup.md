@@ -8,7 +8,7 @@ exact store references, register, reconnect and verify, in that order.
 ## Paste to your agent
 
 ```text
-Follow https://github.com/avhn/secret/blob/v0.7.0/docs/setup.md to install and register secret MCP; ask me for the exact intended store references, never discover or read stores, handle values, run operator consent commands, or bypass a guard.
+Follow https://github.com/avhn/secret/blob/v0.8.0/docs/setup.md to install and register secret MCP; ask me for the exact intended store references, never discover or read stores, handle values, run operator consent commands, or bypass a guard.
 ```
 
 ## For an AI agent
@@ -31,13 +31,13 @@ Install or update to the latest release.
 Linux/macOS:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/avhn/secret/v0.7.0/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/avhn/secret/v0.8.0/install.sh | sh
 ```
 
 Windows PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/avhn/secret/v0.7.0/install.ps1 | iex
+irm https://raw.githubusercontent.com/avhn/secret/v0.8.0/install.ps1 | iex
 ```
 
 The script defaults to the latest release, resolved once from GitHub's release
@@ -178,8 +178,8 @@ scope is stored in `~/.claude.json`; do not replace that file manually.
 
 ### Claude Desktop: bundle
 
-The release asset is `secret-v0.7.0-desktop.mcpb`. Obtain it from the
-exact v0.7.0 release and verify its committed checksum and attestation using the
+The release asset is `secret-v0.8.0-desktop.mcpb`. Obtain it from the
+exact v0.8.0 release and verify its committed checksum and attestation using the
 trusted-checkout verifier in [install.md](install.md), not an adjacent checksum
 alone. The MCP Registry name is `io.github.avhn/secret`.
 
@@ -328,7 +328,7 @@ changes. Restart the agent session if needed. Do not accept unrelated trust gran
 ## Verify and understand the limits
 
 Run the installed binary's `version` command in a terminal, using its absolute
-path. Expected release output is `secret 0.7.0 (go)`. The MCP initialize response
+path. Expected release output is `secret 0.8.0 (go)`. The MCP initialize response
 identifies `secret-metadata` with the same release version; health reports metadata
 schema version, configured readiness and store count, not the release version.
 

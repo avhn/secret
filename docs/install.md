@@ -147,7 +147,7 @@ independently authenticated C and checks the release workflow, tag and inventory
 
 ## Release and platform pins
 
-Release identity is fixed at V=0.7.0, annotated tag `v0.7.0`, source commit S and
+Release identity is fixed at V=0.8.0, annotated tag `v0.8.0`, source commit S and
 checksum-only child commit C. The trusted checkout must be exactly the full C
 which the annotated tag peels to. Obtain C from separately authenticated owner
 release records, not a field inside the downloaded binary or its checksum file.
@@ -162,9 +162,9 @@ For this stronger checkout route, never use a `latest` URL, candidate S attestat
 Each release installs the candidate and then the published asset natively on all
 six. The [milestone log](design/milestones.md) links the runs.
 
-All six are raw executables named `secret-v0.7.0-SUFFIX`, not archives. The other
-payloads are `secret-v0.7.0-desktop.mcpb` and generated `server.json`. The sorted
-`checksums-v0.7.0.txt` has exactly eight payload records; nine attestation bundles
+All six are raw executables named `secret-v0.8.0-SUFFIX`, not archives. The other
+payloads are `secret-v0.8.0-desktop.mcpb` and generated `server.json`. The sorted
+`checksums-v0.8.0.txt` has exactly eight payload records; nine attestation bundles
 cover those payloads plus the checksum asset. There are eighteen public assets.
 The Desktop bundle contains macOS universal and Windows amd64 payloads only;
 actual Desktop installation is not host-tested. Registry name:
@@ -205,15 +205,15 @@ bootstrap script.
 ```sh
 # In the trusted checkout, after independently authenticating C and the tag:
 git checkout --detach FULL_AUTHENTICATED_C
-git fetch --no-tags --force origin "refs/tags/v0.7.0:refs/tags/v0.7.0"
-test "$(git cat-file -t refs/tags/v0.7.0)" = tag
-test "$(git rev-parse HEAD)" = "$(git rev-parse 'refs/tags/v0.7.0^{commit}')"
+git fetch --no-tags --force origin "refs/tags/v0.8.0:refs/tags/v0.8.0"
+test "$(git cat-file -t refs/tags/v0.8.0)" = tag
+test "$(git rev-parse HEAD)" = "$(git rev-parse 'refs/tags/v0.8.0^{commit}')"
 sh scripts/verify-release.sh --source
 sh scripts/install-release.sh
 ./bin/secret version
 ```
 
-The commands above target the authenticated v0.7.0 release tag/C and its final
+The commands above target the authenticated v0.8.0 release tag/C and its final
 `bin/secret` launcher. Published v0.3.4 instead uses `bin/secret-go`, while its
 `bin/secret` is Bash. Main is source S, not release C: without the
 committed release checksum manifest its launcher exits 70, even with a cache.
@@ -225,22 +225,22 @@ installer itself never fetches tags, including on warm or offline paths, and
 rejects lightweight tags rather than weakening the pin.
 
 The installer fetches only the exact platform asset under
-`https://github.com/avhn/secret/releases/download/v0.7.0/`. It checks the committed
+`https://github.com/avhn/secret/releases/download/v0.8.0/`. It checks the committed
 eight-line checksum manifest, provenance repository `avhn/secret`, signer workflow
 `.github/workflows/release.yml`, source C, tag ref, certificate issuer and subject
 name/digest before execution. The checkout is the bootstrap trust root; a matching
 checksum alone is not independent provenance.
 
 The verifier keeps `--repo avhn/secret`, `--source-digest C`,
-`--signer-digest C`, `--source-ref refs/tags/v0.7.0`,
+`--signer-digest C`, `--source-ref refs/tags/v0.8.0`,
 `--cert-oidc-issuer https://token.actions.githubusercontent.com`, the exact SAN
-`--cert-identity https://github.com/avhn/secret/.github/workflows/release.yml@refs/tags/v0.7.0`
+`--cert-identity https://github.com/avhn/secret/.github/workflows/release.yml@refs/tags/v0.8.0`
 and `--deny-self-hosted-runners`. Do not add `--signer-workflow`: gh 2.102.0
 rejects it together with `--cert-identity`. The exact SAN already pins the
 same-repository signer workflow and tag. Likewise, use `--repo`, not both
 `--repo` and `--owner`, for verification or attestation download.
 
-Cache location is `${XDG_CACHE_HOME:-$HOME/.cache}/secret/v0.7.0/`. Keep it on a
+Cache location is `${XDG_CACHE_HOME:-$HOME/.cache}/secret/v0.8.0/`. Keep it on a
 user-owned direct path with private directories (0700); `secret` is 0500 and
 names-only `verified` metadata is 0600. Do not symlink cache or checksum paths.
 The launchers resolve bounded entrypoint symlink chains and rehash before every
@@ -249,7 +249,7 @@ exec. They do not trust PATH binaries or silently fall back to Bash.
 ## Verify the complete release, including Desktop MCPB
 
 From the independently authenticated checkout at C, acquire all eight payloads
-and `checksums-v0.7.0.txt`, each initially into its own new empty directory, then
+and `checksums-v0.8.0.txt`, each initially into its own new empty directory, then
 assemble only those reviewed inputs into a private asset directory. Download
 all nine portable `sha256-DIGEST.jsonl` bundles into separate fresh directories
 and assemble them in a private bundle directory. Keep scripts outside all
@@ -278,7 +278,7 @@ GitHub Release bundles use portable `sha256-DIGEST.jsonl` asset names.
 The Unix checkout installer expects gh's `sha256:DIGEST.jsonl` local form; rename
 only the reviewed scratch copy for `--from-dir`. Windows cannot use colon
 filenames and uses its separate native installer, not this Unix cache path.
-Then, from the authenticated v0.7.0 trusted release checkout, run:
+Then, from the authenticated v0.8.0 trusted release checkout, run:
 
 ```sh
 sh scripts/install-release.sh --from-dir /absolute/private/release-input
@@ -340,7 +340,7 @@ activation nor release provenance. It does not contact a host or repair stores.
 
 ## Migration from the staging name
 
-After installing v0.7.0 or later, re-register MCP clients with the printed final
+After installing v0.8.0 or later, re-register MCP clients with the printed final
 executable path and restart them. Once verified, manually remove only the
 reviewed old `secret-go` / `secret-go.exe` installation. Windows users should
 also remove the obsolete `%LOCALAPPDATA%\Programs\secret` user PATH entry if
