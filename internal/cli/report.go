@@ -86,10 +86,13 @@ func reportReference(ref string) (string, error) {
 // fileReference is for a path that is known to be one, whatever it looks like: a
 // relative file may be named onepassword:team. Outside Windows, ".." after a symbolic
 // link leads to the parent of its target, so the links before it are resolved
-// instead of cutting "link/.." out of the text. A path that cannot be resolved keeps
-// its "..", and fails when it is read.
+// instead of cutting "link/.." out of the text. A path that cannot be resolved, or
+// that ends like a folder, stays as it is and fails when it is read.
 func fileReference(path string) (string, error) {
-	if runtime.GOOS == "windows" || !slices.Contains(strings.Split(path, "/"), "..") {
+	parts := strings.Split(path, "/")
+	last := parts[len(parts)-1]
+	folder := last == "" || last == "." || last == ".."
+	if runtime.GOOS == "windows" || !folder && !slices.Contains(parts, "..") {
 		path, err := filepath.Abs(path)
 		return "file:" + path, err
 	}
@@ -100,9 +103,8 @@ func fileReference(path string) (string, error) {
 		}
 		path = cwd + "/" + path
 	}
-	cut := strings.LastIndexByte(path, '/') + 1
-	if parent, err := filepath.EvalSymlinks(path[:cut]); err == nil && path[cut:] != ".." {
-		path = filepath.Join(parent, path[cut:])
+	if parent, err := filepath.EvalSymlinks(strings.TrimSuffix(path, last)); err == nil && !folder {
+		path = filepath.Join(parent, last)
 	}
 	return "file:" + path, nil
 }

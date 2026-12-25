@@ -249,6 +249,14 @@ func TestReportsReadTheSameStoreAsText(t *testing.T) {
 			t.Errorf("%s with SECRETS_ENV: %q", sub, out)
 		}
 	}
+	// A trailing slash asks for a folder, in JSON as in text.
+	for _, format := range []string{"text", "json"} {
+		for _, name := range []string{"file:probe.secret/", "./probe.secret/."} {
+			if status, out, _ := runCLI("show", "--format="+format, name); status != 1 || out != "" {
+				t.Errorf("%s as %s: status %d, %q", name, format, status, out)
+			}
+		}
+	}
 	if status, out, _ := runCLI("show", "--format=json", "file:absent/../probe.secret"); status != 1 || out != "" {
 		t.Errorf("unresolvable path: status %d, %q", status, out)
 	}
@@ -456,9 +464,19 @@ func TestMissingStoresAreNotEchoed(t *testing.T) {
 	if err := testutil.WriteFile(present, []byte("TOKEN=synthetic\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	want := strings.Replace(fixed, "the store", "-f number 2: the store", 1)
-	if status, _, diagnostic := runCLI("run", "-f", present, "-f", pastedValue, "--", "never-started"); status != 1 || diagnostic != want {
-		t.Errorf("second of two stores: status %d stderr %q", status, diagnostic)
+	for second, want := range map[string]string{
+		pastedValue:                     strings.Replace(fixed, "the store", "-f number 2: the store", 1),
+		present + "/K7MDENG":            strings.Replace(fixed, "the store", "-f number 2: the store", 1),
+		"age:absent":                    "secret: -f number 2: ",
+		"keychain:" + pastedValue + "2": "secret: -f number 2: ",
+	} {
+		if status, _, diagnostic := runCLI("run", "-f", present, "-f", second, "--", "never-started"); status != 1 || !strings.HasPrefix(diagnostic, want) || strings.Contains(diagnostic, pastedValue) {
+			t.Errorf("%q as the second store: status %d stderr %q", second, status, diagnostic)
+		}
+	}
+	// A missing key is not about one store.
+	if status, _, diagnostic := runCLI("run", "-f", present, "-f", present, "--key", "ABSENT", "--", "never-started"); status != 1 || strings.Contains(diagnostic, "number") {
+		t.Errorf("missing key: status %d stderr %q", status, diagnostic)
 	}
 }
 

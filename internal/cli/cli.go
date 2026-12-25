@@ -81,7 +81,7 @@ func (c command) missingStore(path string) error {
 func (c command) hasOwnFolder(path string) bool {
 	folder := filepath.Dir(path)
 	info, err := os.Stat(folder)
-	if err != nil || filepath.Dir(folder) == folder {
+	if err != nil || !info.IsDir() || filepath.Dir(folder) == folder {
 		return false
 	}
 	for _, other := range []string{".", c.dir} {

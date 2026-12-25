@@ -271,9 +271,9 @@ func (c command) prepareLaunchWith(o launchOptions, dispatch func(string) (backe
 	defer cancel()
 	var selections []store.Selection
 	var owned [][]byte
-	position := 0
+	position := 0 // of the store that is read; an error after the loop is about none.
 	defer func() {
-		if errors.Is(err, errMissingStore) && len(o.files) > 1 {
+		if err != nil && position != 0 && len(o.files) > 1 {
 			err = fmt.Errorf("-f number %d: %w", position, err)
 		}
 		if err != nil {
@@ -370,6 +370,7 @@ func (c command) prepareLaunchWith(o launchOptions, dispatch func(string) (backe
 			selections = append(selections, selected)
 		}
 	}
+	position = 0
 	selection := store.Merge(selections...)
 	env, err = childEnvironment(os.Environ(), selection, o.required, o.optional, c.stashHint(o))
 	if err != nil {
