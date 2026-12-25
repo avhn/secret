@@ -6,14 +6,13 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
 )
 
 // Compat is a private, disposable copy of the files that an earlier release wrote.
-// In fixtures @ROOT@ stands for the copy and @GOOS@ for the platform.
+// In fixtures @ROOT@ stands for the copy.
 type Compat struct {
 	Root, source string
 }
@@ -65,12 +64,11 @@ func (c Compat) Read(t testing.TB, name string) []byte {
 	return data
 }
 
-// Expand replaces the placeholders in a plain string or in a line of JSON.
+// Expand replaces the placeholder in a plain string or in a line of JSON.
 func (c Compat) Expand(text string) string {
 	if strings.HasPrefix(text, "{") {
 		return c.expandJSONText(text)
 	}
-	text = strings.ReplaceAll(text, "@GOOS@", runtime.GOOS)
 	return compatPath.ReplaceAllStringFunc(text, c.path)
 }
 

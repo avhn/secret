@@ -99,6 +99,10 @@ func compatDoctor(t *testing.T, old, current map[string]any) {
 		if kind == "trust" && (target == "m4" || target == "launcher") {
 			target = "launcher"
 		}
+		// The report comes from macOS; this row names the platform.
+		if kind == "compatibility" {
+			target = "platform"
+		}
 		return kind + " " + target
 	}
 	rows := map[string]map[string]any{}

@@ -2,7 +2,7 @@
 
 A throwaway test inside a checkout of the `v0.6.3` tag wrote these files with that
 release's own store, audit, CLI and MCP packages. All values are synthetic.
-`@ROOT@` stands for the temporary home directory and `@GOOS@` for the platform.
+`@ROOT@` stands for the temporary home directory.
 The reports and MCP answers come from macOS. MCP answers omit descriptions,
 instructions and the server release number.
 
