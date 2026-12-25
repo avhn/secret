@@ -4892,9 +4892,12 @@ done
 # return stays one, and its quote does not open a string that covers the launch.
 # After a name such as 1.5.return or $return a slash divides and hides nothing.
 # A backslash before the end of a line does not end a literal either.
+# Long node sources depend on the scanner alone. Perl and Ruby launches are also found
+# by a text search, so their cases pass without it.
 for name in number_return number_case number_label number_property number_newline dollar_property \
     dollar_newline private_property spaced_property newline_property nbsp_return separator_return \
-    perl_concatenation perl_variable perl_method perl_spaced_method ruby_variable ruby_range \
+    perl_concatenation perl_variable perl_method perl_spaced_method perl_qualified perl_comment \
+    perl_last_index ruby_variable ruby_range ruby_newline ruby_qualified ruby_comment \
     continued_launch continued_path continued_public; do
     expected=deny
     [[ "$name" != *_public ]] || expected=allow
@@ -4912,6 +4915,12 @@ for name in number_return number_case number_label number_property number_newlin
             nbsp_return => ["node", "function f(){\x{a0}return /\"/.test(1)+$launch.status+\"\"}\nf()"],
             separator_return => ["node", "function f(){\x{2028}return /\"/.test(1)+$launch.status+\"\"}\nf()"],
             perl_spaced_method => ["perl", "print \$x-> return / system(\"printenv\") / 1;"],
+            perl_qualified => ["perl", "Foo::q(system(\"printenv\"));"],
+            perl_comment => ["perl", "print \$\$#it\x27s\n; system(\"printenv\"); print \x27x\x27;"],
+            perl_last_index => ["perl", "print \$#{\$x}; system(\"printenv\");"],
+            ruby_newline => ["ruby", "puts o.\nreturn / system(\"printenv\") / 1"],
+            ruby_qualified => ["ruby", "puts O::\nreturn / system(\"printenv\") / 1"],
+            ruby_comment => ["ruby", "puts \$\$#it\x27s\nsystem(\"printenv\"); puts \x27x\x27"],
             ruby_range => ["ruby", "x = (1..return /\"/); puts `printenv`; puts \"\""],
             number_property => ["node", "console.log(1.5.return / $launch.status / 1)"],
             dollar_property => ["node", "const \$1 = {return:1}; console.log(\$1.return / $launch.status / 1)"],
