@@ -249,16 +249,33 @@ func TestReportsReadTheSameStoreAsText(t *testing.T) {
 			t.Errorf("%s with SECRETS_ENV: %q", sub, out)
 		}
 	}
-	// A trailing slash asks for a folder, in JSON as in text.
-	for _, format := range []string{"text", "json"} {
-		for _, name := range []string{"file:probe.secret/", "./probe.secret/."} {
-			if status, out, _ := runCLI("show", "--format="+format, name); status != 1 || out != "" {
-				t.Errorf("%s as %s: status %d, %q", name, format, status, out)
-			}
+	// doctor checks a folder with or without the slash that Tab adds.
+	for _, name := range []string{other, other + "/", "alias/..", "alias/../"} {
+		if status, out, diagnostic := runCLI("doctor", "--format=json", "file:"+name); status != 0 || !strings.Contains(out, `"`+other+`"`) {
+			t.Errorf("doctor %s: status %d %q %q", name, status, out, diagnostic)
 		}
 	}
 	if status, out, _ := runCLI("show", "--format=json", "file:absent/../probe.secret"); status != 1 || out != "" {
 		t.Errorf("unresolvable path: status %d, %q", status, out)
+	}
+}
+
+// A trailing slash asks for a folder, in JSON as in text.
+func TestFileWithTrailingSlash(t *testing.T) {
+	dir, _ := featureFixture(t)
+	if err := testutil.WriteFile(filepath.Join(dir, "probe.secret"), []byte("TOKEN=synthetic\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	separator := string(filepath.Separator)
+	for _, end := range []string{"/", separator, "/.", separator + "."} {
+		for _, name := range []string{"file:probe.secret" + end, "." + separator + "probe.secret" + end, dir + separator + "probe.secret" + end} {
+			for _, args := range [][]string{{"show", name}, {"show", "--format=json", name}, {"diff", "--format=json", name}} {
+				if status, out, diagnostic := runCLI(args...); status != 1 || strings.Contains(out, "TOKEN") {
+					t.Errorf("%q: status %d, %q %q", args, status, out, diagnostic)
+				}
+			}
+		}
 	}
 }
 
@@ -469,6 +486,7 @@ func TestMissingStoresAreNotEchoed(t *testing.T) {
 		present + "/K7MDENG":            strings.Replace(fixed, "the store", "-f number 2: the store", 1),
 		"age:absent":                    "secret: -f number 2: ",
 		"keychain:" + pastedValue + "2": "secret: -f number 2: ",
+		"keychain:" + pastedValue + "/": "secret: -f number 2: invalid keystore name\n",
 	} {
 		if status, _, diagnostic := runCLI("run", "-f", present, "-f", second, "--", "never-started"); status != 1 || !strings.HasPrefix(diagnostic, want) || strings.Contains(diagnostic, pastedValue) {
 			t.Errorf("%q as the second store: status %d stderr %q", second, status, diagnostic)

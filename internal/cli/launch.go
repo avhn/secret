@@ -43,6 +43,7 @@ type launchOptions struct {
 
 func parseLaunch(args []string, loc store.Locator) (launchOptions, error) {
 	o := launchOptions{selectors: store.Selectors{}}
+	var names []string
 	marker := false
 	for len(args) > 0 {
 		if args[0] == "--" {
@@ -63,12 +64,7 @@ func parseLaunch(args []string, loc store.Locator) (launchOptions, error) {
 		}
 		switch option {
 		case "-f":
-			ref, e := loc.Resolve(value)
-			if e != nil {
-				return o, e
-			}
-			o.files = append(o.files, ref)
-			o.lastFile = value
+			names = append(names, value)
 		case "--key":
 			o.required = append(o.required, value)
 		case "--optional-key":
@@ -84,10 +80,27 @@ func parseLaunch(args []string, loc store.Locator) (launchOptions, error) {
 			}
 		}
 	}
-	if !marker || len(o.files) == 0 || len(o.args) == 0 {
+	if !marker || len(names) == 0 || len(o.args) == 0 {
 		return o, errors.New("run/exec require -f FILE and -- CMD")
 	}
+	for i, name := range names {
+		ref, e := loc.Resolve(name)
+		if e != nil {
+			return o, storeAt(i+1, len(names), e)
+		}
+		o.files = append(o.files, ref)
+		o.lastFile = name
+	}
 	return o, nil
+}
+
+// storeAt says which of several -f options an error is about. Its operand may be a
+// pasted value and is not repeated.
+func storeAt(position, count int, err error) error {
+	if count < 2 {
+		return err
+	}
+	return fmt.Errorf("-f number %d: %w", position, err)
 }
 
 // childEnvironment removes every loaded name, including unselected records, from
@@ -273,8 +286,8 @@ func (c command) prepareLaunchWith(o launchOptions, dispatch func(string) (backe
 	var owned [][]byte
 	position := 0 // of the store that is read; an error after the loop is about none.
 	defer func() {
-		if err != nil && position != 0 && len(o.files) > 1 {
-			err = fmt.Errorf("-f number %d: %w", position, err)
+		if err != nil && position != 0 {
+			err = storeAt(position, len(o.files), err)
 		}
 		if err != nil {
 			for _, v := range owned {

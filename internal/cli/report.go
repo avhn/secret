@@ -87,12 +87,17 @@ func reportReference(ref string) (string, error) {
 // relative file may be named onepassword:team. Outside Windows, ".." after a symbolic
 // link leads to the parent of its target, so the links before it are resolved
 // instead of cutting "link/.." out of the text. A path that cannot be resolved, or
-// that ends like a folder, stays as it is and fails when it is read.
+// that ends like a folder and is none, stays as it is and fails when it is read.
 func fileReference(path string) (string, error) {
-	parts := strings.Split(path, "/")
+	parts := strings.Split(filepath.ToSlash(path), "/")
 	last := parts[len(parts)-1]
 	folder := last == "" || last == "." || last == ".."
-	if runtime.GOOS == "windows" || !folder && !slices.Contains(parts, "..") {
+	if folder {
+		if info, err := os.Stat(path); err != nil || !info.IsDir() {
+			return "file:" + path, nil
+		}
+	}
+	if runtime.GOOS == "windows" || !slices.Contains(parts, "..") {
 		path, err := filepath.Abs(path)
 		return "file:" + path, err
 	}
@@ -103,9 +108,15 @@ func fileReference(path string) (string, error) {
 		}
 		path = cwd + "/" + path
 	}
-	if parent, err := filepath.EvalSymlinks(strings.TrimSuffix(path, last)); err == nil && !folder {
-		path = filepath.Join(parent, last)
+	if folder {
+		last = "" // Nothing is left to add to the resolved folder.
+	} else {
+		path = strings.TrimSuffix(path, last)
 	}
+	if parent, err := filepath.EvalSymlinks(path); err == nil {
+		return "file:" + filepath.Join(parent, last), nil
+	}
+	path += last
 	return "file:" + path, nil
 }
 
