@@ -359,15 +359,15 @@ macOS. Windows long-lived exec shipped in v0.3.4 and differs in one point,
 listed under the limits.
 
 Replace the command with the installer's printed absolute executable path and
-the store with a human-approved absolute file path. `exec -f` takes a plain
-path here, without the `file:` prefix. Keep unrelated servers and settings.
+the store with a human-approved absolute path, or a reference such as
+`keychain:NAME`. Keep unrelated servers and settings.
 
 ```json
 {
   "mcpServers": {
     "openproject-launcher": {
       "command": "/ABSOLUTE/INSTALL DIR/secret",
-      "args": ["exec", "-f", "/ABSOLUTE/STORE DIR/STORE.secret", "--key", "OPENPROJECT_API_TOKEN", "--optional-key", "X", "--", "uvx", "openproject-ce-mcp@0.4.1"]
+      "args": ["exec", "-f", "/ABSOLUTE/STORE DIR/.secrets.env", "--key", "OPENPROJECT_API_TOKEN", "--", "uvx", "openproject-ce-mcp@0.4.1"]
     }
   }
 }
@@ -380,7 +380,7 @@ On Windows, escape the backslashes and keep each argument separate:
   "mcpServers": {
     "openproject-launcher": {
       "command": "C:\\ABSOLUTE\\INSTALL DIR\\secret.exe",
-      "args": ["exec", "-f", "C:\\ABSOLUTE\\STORE DIR\\STORE.secret", "--key", "OPENPROJECT_API_TOKEN", "--optional-key", "X", "--", "uvx", "openproject-ce-mcp@0.4.1"]
+      "args": ["exec", "-f", "C:\\ABSOLUTE\\STORE DIR\\.secrets.env", "--key", "OPENPROJECT_API_TOKEN", "--", "uvx", "openproject-ce-mcp@0.4.1"]
     }
   }
 }

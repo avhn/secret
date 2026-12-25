@@ -342,7 +342,7 @@ class ConfiguredLauncherTests(unittest.TestCase):
         self.assertEqual(len(self.examples), 2)
         for (language, body), command, reference in zip(
                 self.examples, (UNIX_COMMAND, WINDOWS_COMMAND),
-                (UNIX_STORE.removeprefix("file:"), WINDOWS_STORE.removeprefix("file:")), strict=True):
+                ("/ABSOLUTE/STORE DIR/.secrets.env", "C:\\ABSOLUTE\\STORE DIR\\.secrets.env"), strict=True):
             self.assertEqual(language, "json")
             parsed = json.loads(body, object_pairs_hook=unique_object)
             self.assertEqual(set(parsed), {"mcpServers"})
@@ -350,7 +350,7 @@ class ConfiguredLauncherTests(unittest.TestCase):
             entry = parsed["mcpServers"]["openproject-launcher"]
             self.assertEqual(set(entry), {"command", "args"})
             self.assertEqual(server_argv(entry), [command, "exec", "-f", reference,
-                             "--key", "OPENPROJECT_API_TOKEN", "--optional-key", "X",
+                             "--key", "OPENPROJECT_API_TOKEN",
                              "--", "uvx", "openproject-ce-mcp@0.4.1"])
             self.assertIn(json.dumps(command), body)
             self.assertIn(json.dumps(reference), body)

@@ -31,34 +31,34 @@
 <header class="site-header"><div class="wrap header-inner"><a class="brand" href="/secret/"><svg viewBox="80 80 352 352" data-mark="mute-agent" aria-hidden="true"><mask id="brand-cut" maskUnits="userSpaceOnUse" x="80" y="80" width="352" height="352"><rect x="80" y="80" width="352" height="352" fill="#fff"/><rect x="156" y="214" width="200" height="84" rx="18" fill="#000"/></mask><path mask="url(#brand-cut)" d="M 256 88 C 299.68 212.32 299.68 212.32 424 256 C 299.68 299.68 299.68 299.68 256 424 C 212.32 299.68 212.32 299.68 88 256 C 212.32 212.32 212.32 212.32 256 88 Z"/></svg><span>Secret</span></a><nav class="site-nav" aria-label="Main navigation"><a href="/secret/setup/">Setup</a><a href="/secret/tools/" aria-current="page">Tools</a><a href="/secret/security/">Security</a></nav></div></header>
 <main id="main" class="wrap">
 <nav class="breadcrumb" aria-label="Breadcrumb"><ol><li><a href="/secret/">Home</a></li><li aria-current="page">Tools</li></ol></nav>
-<h1>MCP tools and CLI commands</h1><p class="lead">Four read-only, names-only MCP tools for agents, and the CLI that hands selected values to programs.</p>
+<h1>MCP tools and CLI commands</h1><p class="lead">Four read-only MCP tools that return names and no values, and the CLI that hands selected values to programs.</p>
 <nav class="toc" aria-label="Tool groups"><ul><li><a href="#mcp">Names-only MCP tools</a></li><li><a href="#cli-everyday">Everyday CLI</a></li><li><a href="#cli-human">Human-only commands</a></li><li><a href="#cli-operator">Operator commands</a></li><li><a href="#cli-metadata">Metadata and diagnostics</a></li><li><a href="#references">Store references</a></li><li><a href="#mcp-protocol">Protocol details</a></li></ul></nav>
 <section aria-labelledby="mcp"><h2 id="mcp">Names-only MCP tools</h2>
-<p>MCP is off until explicitly allowlisted with <code>secret mcp --store REF [--store REF ...]</code>. Every tool is annotated read-only. No tool mutates stores or returns values, value hashes or lengths; there are no resources, prompts or network listeners. Requests cannot expand the configured allowlist. Results are one JSON text content item. A call the agent can correct returns a tool result with <code>isError</code> and the next step.</p>
+<p>The server is off until you start it with <code>secret mcp --store REF [--store REF ...]</code>. A request cannot add a store. Every tool is annotated read-only: none changes a store or returns a value, a value hash or a length. There are no resources, prompts or network listeners. A result is one JSON text item. A call the agent can correct returns <code>isError</code> and the next step.</p>
 <dl class="tool-list">
 <dt id="list"><code>list</code><span class="mode">Read-only</span></dt>
-<dd>Find which approved store holds a key: names and labels in every allowlisted store.<small>Parameters: none.</small><small>Returns: <code>version</code> and <code>stores</code>, each with <code>reference</code>, <code>backend</code> and <code>records</code> of <code>key</code>, <code>labels</code>, <code>present</code> and an optional provider <code>account</code>; and <code>unavailable</code>, the references that could not be read. It fails only when no store is readable.</small></dd>
+<dd>Finds which approved store holds a key: names and labels in every approved store.<small>Parameters: none.</small><small>Returns: <code>version</code> and <code>stores</code>, each with <code>reference</code>, <code>backend</code> and <code>records</code> of <code>key</code>, <code>labels</code>, <code>present</code> and an optional keystore <code>account</code>; and <code>unavailable</code>, the stores that could not be read or are too large for one result. It fails only when no store is readable.</small></dd>
 <dt id="show"><code>show</code><span class="mode">Read-only</span></dt>
-<dd>Show names-only metadata for one allowlisted store.<small>Parameters: <code>reference</code> (string), <code>selectors</code> (object of label name to string value).</small><small>Required: <code>reference</code>. Returns the same <code>stores</code> with one entry. A reference outside the allowlist is refused before any read, and the error points to <code>list</code>.</small></dd>
+<dd>Shows the names and labels in one approved store.<small>Parameters: <code>reference</code> (string), <code>selectors</code> (object of label name to string value).</small><small>Required: <code>reference</code>. Returns the same <code>stores</code> with one entry. A reference you did not approve is refused before any read, and the error points to <code>list</code>.</small></dd>
 <dt id="diff"><code>diff</code><span class="mode">Read-only</span></dt>
-<dd>Find keys missing from one of two stores or label sets. Compares selected names, labels, presence and backend only.<small>Parameters: <code>left</code> (string), <code>right</code> (string), <code>left_selectors</code>, <code>right_selectors</code> (objects of label name to string value).</small><small>Required: <code>left</code>, <code>right</code>. There is no value equality, hash, size or changed field.</small></dd>
+<dd>Finds keys missing from one of two stores or label sets. Compares names, labels, presence and backend only.<small>Parameters: <code>left</code> (string), <code>right</code> (string), <code>left_selectors</code>, <code>right_selectors</code> (objects of label name to string value).</small><small>Required: <code>left</code>, <code>right</code>. There is no value comparison, hash, size or changed field.</small></dd>
 <dt id="health"><code>health</code><span class="mode">Read-only</span></dt>
-<dd>Report configured metadata service readiness, not host protection.<small>Parameters: none.</small><small>Returns: <code>version</code> (metadata schema), <code>status</code> (<code>ready</code>) and <code>stores</code> (count). Not provider availability, value validity or hook protection.</small></dd>
+<dd>Reports that the server is configured. It says nothing about host protection.<small>Parameters: none.</small><small>Returns: <code>version</code> (metadata schema), <code>status</code> (<code>ready</code>) and <code>stores</code> (count). It does not show that a keystore is available, a value is valid or a hook is active.</small></dd>
 </dl>
-<p>Unknown arguments are rejected rather than ignored, so an unexpected field cannot imply scoping. Metadata can still reveal key names, labels, presence, backend, references, paths and provider account IDs to the client, its model and its logs.</p></section>
+<p>Unknown arguments are rejected, so a stray field cannot appear to narrow the scope. Names are visible: keys, labels, presence, backend, references, paths and keystore account IDs can reach the client, its model and its logs.</p></section>
 <section aria-labelledby="cli-everyday"><h2 id="cli-everyday">Everyday CLI</h2>
-<p>Stores use <code>KEY=VALUE</code> lines: <code>~/.secrets.env</code> and <code>~/.secrets/*.secret</code> by default (<code>SECRETS_ENV</code> and <code>SECRETS_DIR</code> override them). <code>--env dev</code> means <code>--label env=dev</code>; repeat <code>--label name=value</code> to select multiple labels.</p>
+<p>File stores hold <code>KEY=VALUE</code> lines: <code>~/.secrets.env</code> and <code>~/.secrets/*.secret</code> by default (<code>SECRETS_ENV</code> and <code>SECRETS_DIR</code> move them). <code>--env dev</code> means <code>--label env=dev</code>; repeat <code>--label name=value</code> to select several labels. <code>FILE</code> can also be a <a href="#references">store reference</a>.</p>
 <dl class="tool-list">
 <dt id="cli-list"><code>secret list</code></dt>
-<dd>Prints store paths, never contents. <code>--backend age</code> lists age stores; <code>--format=json</code> emits names-only metadata.</dd>
+<dd>Prints store paths, never contents. <code>--backend age</code> lists age stores; <code>--format=json</code> prints names as JSON.</dd>
 <dt id="cli-show"><code>secret show [FILE ...]</code></dt>
 <dd>Lists keys with masked byte lengths, such as <code>API_TOKEN=&lt;40 bytes&gt;</code>, or <code>&lt;stored&gt;</code> for keystore stores.</dd>
 <dt id="cli-stash"><code>secret stash FILE KEY</code></dt>
 <dd>Reads a value from a hidden prompt or stdin and writes it with a private atomic replacement.</dd>
 <dt id="cli-run"><code>secret run -f FILE --key KEY -- CMD</code></dt>
-<dd>Exports only the selected keys to the child and replaces every loaded value with <code>&lt;redacted&gt;</code> in its output. <code>--optional-key</code> marks optional keys; <code>--template-file</code> renders a private file for the child.</dd>
+<dd>Exports only the selected keys to the child and replaces every loaded value with <code>&lt;redacted&gt;</code> in its output. <code>--optional-key</code> names keys that may be missing; <code>--template-file</code> renders a private file for the child.</dd>
 <dt id="cli-clip"><code>secret clip FILE KEY [SECONDS]</code></dt>
-<dd>Copies a value and clears the clipboard after 45 seconds unless you have copied something else since. Agents use it only when you ask for the clipboard.</dd>
+<dd>Copies a value and clears the clipboard after 45 seconds, unless you have copied something else since. Agents use it only when you ask for the clipboard.</dd>
 <dt id="cli-version"><code>secret version</code>, <code>secret --version</code></dt>
 <dd>Prints the release, for example <code>secret 0.9.0 (go)</code>.</dd>
 <dt id="cli-help"><code>secret help [CMD]</code></dt>
@@ -69,44 +69,44 @@
 <dl class="tool-list">
 <dt id="cli-get"><code>secret get FILE KEY</code></dt>
 <dd>Prints a value, and only to a terminal.</dd>
-<dt id="cli-exec"><code>secret exec -f FILE --key KEY -- CMD</code></dt>
-<dd><code>run</code> without redaction, for interactive tools and MCP server launchers that need byte-exact stdio.</dd>
+<dt id="cli-exec"><code>secret exec -f STORE --key KEY -- CMD</code></dt>
+<dd><code>run</code> without redaction, for interactive tools and MCP server launchers that need byte-exact stdio. <code>-f</code> takes a path or any store reference, such as <code>keychain:NAME</code>.</dd>
 </dl></section>
 <section aria-labelledby="cli-operator"><h2 id="cli-operator">Operator commands</h2>
-<p>Operators require both stdin and stdout terminals before store access, then exact hidden confirmation of every target, key and label identity. There is no <code>--yes</code>, piped confirmation or operator JSON. Invoke them directly in your own terminal, never through agent tools.</p>
+<p>Run these yourself in your own terminal, never through agent tools. Each needs a terminal on stdin and stdout before it opens a store, then an exact typed confirmation, hidden, of every target, key and label. There is no <code>--yes</code>, piped confirmation or JSON output.</p>
 <dl class="tool-list">
 <dt id="cli-import"><code>secret import --from SOURCE --into REF</code></dt>
-<dd>Insert-only import from <code>dotenv:ABS_PATH</code>, <code>op:ID</code> or <code>bw:ID</code>; op and bw imports require explicit <code>--map FIELD=KEY</code> mappings. <code>--dry-run</code> lists names and conflicts only.</dd>
+<dd>Adds records from <code>dotenv:ABS_PATH</code>, <code>op:ID</code> or <code>bw:ID</code> and overwrites none. op and bw imports need explicit <code>--map FIELD=KEY</code> mappings. <code>--dry-run</code> lists names and conflicts only.</dd>
 <dt id="cli-export"><code>secret export --from REF --to TARGET --on-conflict=fail</code></dt>
-<dd>Insert-only export to another keystore or age store. Without selectors only unlabeled records qualify.</dd>
+<dd>Adds records to another keystore or age store and overwrites none. Without selectors only unlabeled records qualify.</dd>
 <dt id="cli-rotate"><code>secret rotate REF KEY</code></dt>
-<dd>Reads the new value hidden, never in argv.</dd>
+<dd>Reads the new value at a hidden prompt, never from argv.</dd>
 <dt id="cli-rename"><code>secret rename REF OLD NEW</code></dt>
-<dd>Renames the exact record identified by its lifecycle labels.</dd>
+<dd>Renames the one record whose labels match exactly.</dd>
 <dt id="cli-delete"><code>secret delete REF KEY</code></dt>
-<dd>Deletes the exact record identified by its lifecycle labels.</dd>
+<dd>Deletes the one record whose labels match exactly.</dd>
 <dt id="cli-age"><code>secret age-init</code>, <code>secret age-rekey</code></dt>
-<dd>Create an explicit <code>age:NAME</code> encrypted store (create-only) or rekey it after verifying the new identity. Linux and macOS only.</dd>
+<dd>Create an encrypted <code>age:NAME</code> store (never over an existing one), or rekey it after verifying the new identity. Linux and macOS only.</dd>
 </dl></section>
 <section aria-labelledby="cli-metadata"><h2 id="cli-metadata">Metadata and diagnostics</h2>
-<p>These expose only metadata, never values, hashes or lengths. The guard denies them in an agent's shell; agents get names through <code>list</code>, <code>show</code> or MCP.</p>
+<p>These print names, never values, hashes or lengths. <code>diff</code>, <code>doctor</code> and <code>audit</code> print text reports for people; scripts pass <code>--format=json</code>. The guard denies all five in an agent's shell; agents get names through <code>list</code>, <code>show</code> or MCP.</p>
 <dl class="tool-list">
 <dt id="cli-diff"><code>secret diff REF [REF]</code></dt>
 <dd>Compares names, labels, presence and backend between stores or label sets.</dd>
 <dt id="cli-doctor"><code>secret doctor [REF ...]</code></dt>
-<dd>Reports tracked recovery candidates and manual verification guidance, not a complete orphan inventory or installed-host trust.</dd>
+<dd>Checks permissions, keystore lists and unfinished changes, and repairs nothing. It reports the leftovers it tracks for you to verify by hand. Others may exist, and it cannot tell whether a hook is active or an installation is genuine.</dd>
 <dt id="cli-completion"><code>secret completion bash|zsh|fish|powershell</code></dt>
 <dd>Prints a script that completes commands, options, store names and key names with Tab. It reads names only. <code>secret help completion</code> has the line for each shell's startup file.</dd>
 <dt id="cli-audit"><code>secret audit --audit-dir ABS_PATH</code></dt>
-<dd>Queries names-only audit events. Audit is off unless an operator receives <code>--audit-dir ABS_PATH</code>.</dd>
+<dd>Queries the names-only audit log. Nothing is logged unless an operator command gets <code>--audit-dir ABS_PATH</code>.</dd>
 <dt id="cli-mcp"><code>secret mcp --store REF [--store REF ...]</code></dt>
-<dd>Starts the names-only stdio server above for exactly the listed references.</dd>
+<dd>Starts the stdio server above for exactly the listed references.</dd>
 </dl></section>
 <section aria-labelledby="references"><h2 id="references">Store references</h2>
-<ul><li>Bare names and paths use file stores; <code>file:PATH</code> forces a literal file path.</li><li><code>keychain:NAME</code> uses the macOS Keychain and <code>libsecret:NAME</code> the Linux Secret Service. Their manifests hold only key names, labels and random account identifiers.</li><li><code>pass:NAME</code> uses optional pass on Linux and macOS.</li><li><code>wincred:NAME</code> uses native Windows Credential Manager.</li><li><code>age:NAME</code> explicitly selects an encrypted store; defaults never discover it, and value commands need <code>--age-identity FILE</code>.</li></ul>
+<ul><li>A bare name or path is a file store; <code>file:PATH</code> forces a literal file path. <code>mcp</code> and the operator commands take no bare name or path: write <code>file:</code> plus the absolute path.</li><li><code>keychain:NAME</code> uses the macOS Keychain and <code>libsecret:NAME</code> the Linux Secret Service. Their key lists hold only key names, labels and random account identifiers.</li><li><code>pass:NAME</code> uses pass on Linux and macOS, if you have it.</li><li><code>wincred:NAME</code> uses native Windows Credential Manager.</li><li><code>age:NAME</code> is an encrypted store. The defaults never find it, so you name it yourself, and value commands need <code>--age-identity FILE</code>.</li></ul>
 <p>Full details are in <a href="https://github.com/avhn/secret/blob/main/docs/usage.md">docs/usage.md</a>. See <a href="/secret/setup/">setup</a> to register the MCP server and <a href="/secret/security/">security</a> for limits.</p></section>
 <section aria-labelledby="mcp-protocol"><h2 id="mcp-protocol">Protocol details</h2>
-<ul><li>Newline-delimited JSON-RPC over stdio. The server identifies as <code>secret-metadata</code> with its release version and answers protocol <code>2025-11-25</code>, or <code>2025-06-18</code>, <code>2025-03-26</code> and <code>2024-11-05</code> when the client requests them. Its <code>instructions</code> tell the agent how to use a key it found.</li><li>Input frames are bounded to 64 KiB and responses to 4 MiB. Duplicate JSON keys are rejected. Batches, which only revision <code>2025-03-26</code> defines, work there with up to 32 messages.</li><li>Apart from the request ID, error messages never echo input, parser diagnostics, store errors, argv or provider stderr.</li><li>Up to 64 distinct <code>--store</code> references per server; file references must be absolute.</li></ul></section>
+<ul><li>Newline-delimited JSON-RPC over stdio. The server identifies as <code>secret-metadata</code> with its release version and answers protocol <code>2025-11-25</code>, or <code>2025-06-18</code>, <code>2025-03-26</code> and <code>2024-11-05</code> when the client requests them. Its <code>instructions</code> tell the agent how to use a key it found.</li><li>Input frames are limited to 64 KiB and responses to 4 MiB. Duplicate JSON keys are rejected. Only revision <code>2025-03-26</code> defines batches; they work there with up to 32 messages.</li><li>Error messages repeat the request ID and nothing else: no input, parser diagnostics, store errors, argv or keystore stderr.</li><li>A server takes up to 64 distinct <code>--store</code> references. A file store is <code>file:</code> plus an absolute path, because the client starts the server from a folder you do not control.</li></ul></section>
 </main>
 <footer class="site-footer"><div class="wrap footer-inner"><div><p><strong>Secret</strong> / Go CLI, names-only MCP server and guard hook. GPL-3.0-or-later licensed.</p></div><nav class="footer-links" aria-label="Project links"><a href="https://github.com/avhn/secret">Source</a><a href="https://github.com/avhn/secret/releases">Releases</a><a href="https://github.com/avhn/secret/blob/main/LICENSE">License</a></nav></div></footer>
 </body>

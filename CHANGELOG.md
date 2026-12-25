@@ -18,6 +18,8 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 - The README and the site link the stability page. `llms.txt` gives agents their rules
   as a list.
+- The setup, tools and security pages of the site are in plain words. They now say that
+  `exec -f` takes any store reference.
 
 ## Published releases
 
