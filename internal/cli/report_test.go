@@ -250,9 +250,18 @@ func TestReportsReadTheSameStoreAsText(t *testing.T) {
 		}
 	}
 	// doctor checks a folder with or without the slash that Tab adds.
-	for _, name := range []string{other, other + "/", "alias/..", "alias/../"} {
+	for _, name := range []string{other, other + "/", "alias/..", "alias/../", "alias/.././."} {
 		if status, out, diagnostic := runCLI("doctor", "--format=json", "file:"+name); status != 0 || !strings.Contains(out, `"`+other+`"`) {
 			t.Errorf("doctor %s: status %d %q %q", name, status, out, diagnostic)
+		}
+	}
+	// A link that is named last is checked as a link, also with a slash.
+	if err := os.Symlink("target", filepath.Join(other, "last")); err != nil {
+		t.Fatal(err)
+	}
+	for _, end := range []string{"", "/", "/."} {
+		if _, out, _ := runCLI("doctor", "--format=json", "file:alias/../last"+end); !strings.Contains(out, `"`+filepath.Join(other, "last")+`"`) {
+			t.Errorf("link with %q: %q", end, out)
 		}
 	}
 	if status, out, _ := runCLI("show", "--format=json", "file:absent/../probe.secret"); status != 1 || out != "" {

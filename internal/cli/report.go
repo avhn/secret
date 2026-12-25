@@ -90,9 +90,7 @@ func reportReference(ref string) (string, error) {
 // that ends like a folder and is none, stays as it is and fails when it is read.
 func fileReference(path string) (string, error) {
 	parts := strings.Split(filepath.ToSlash(path), "/")
-	last := parts[len(parts)-1]
-	folder := last == "" || last == "." || last == ".."
-	if folder {
+	if last := parts[len(parts)-1]; last == "" || last == "." {
 		if info, err := os.Stat(path); err != nil || !info.IsDir() {
 			return "file:" + path, nil
 		}
@@ -108,15 +106,16 @@ func fileReference(path string) (string, error) {
 		}
 		path = cwd + "/" + path
 	}
-	if folder {
-		last = "" // Nothing is left to add to the resolved folder.
-	} else {
-		path = strings.TrimSuffix(path, last)
+	for strings.HasSuffix(path, "/") || strings.HasSuffix(path, "/.") {
+		path = strings.TrimSuffix(strings.TrimSuffix(path, "."), "/")
 	}
-	if parent, err := filepath.EvalSymlinks(path); err == nil {
-		return "file:" + filepath.Join(parent, last), nil
+	parent, name := filepath.Split(path)
+	if name == ".." {
+		parent, name = path, ""
 	}
-	path += last
+	if resolved, err := filepath.EvalSymlinks(parent); err == nil {
+		path = filepath.Join(resolved, name)
+	}
 	return "file:" + path, nil
 }
 
