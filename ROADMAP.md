@@ -6,11 +6,6 @@ the [changelog](CHANGELOG.md). Evidence for earlier milestones is in the
 
 ## Toward 1.0
 
-**0.9.0: first run and polish.** `doctor` output for people. A first run that
-says what to do next. Distinct exit codes for launch failures. Options accepted
-after the store name. Complete doc comments. Shorter install, Windows and
-security docs.
-
 **1.0.0: compatibility promise.** Commands, exit codes, JSON and MCP schemas and
 store formats are written down as a contract and tested against stores and
 clients from 0.6.3 onward. No new features.

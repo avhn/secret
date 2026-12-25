@@ -4,7 +4,56 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
-### 0.8.0 (in preparation)
+### 0.9.0 (in preparation)
+
+#### Added
+
+- `secret doctor`, `secret diff` and `secret audit` print reports for people. Without
+  arguments `doctor` checks every store that `list` shows, at most 128, and prints the
+  command that fixes a problem.
+- `run` and `exec` accept `--key=NAME` and `--optional-key=NAME`.
+- `audit` takes `--audit-dir`, like the commands that write the log. `--directory`
+  still works.
+- `secret list` prints the command that creates a store when there is none yet.
+- Every Go package and exported name says what its callers must know.
+- [Usage](docs/usage.md) lists the environment variables and exit statuses.
+
+#### Changed
+
+- `doctor`, `diff` and `audit` print text by default. Scripts must pass
+  `--format=json`, which every release since v0.2.3 accepts.
+- `run` and `exec` return 127 when the command is not found and 126 when it cannot
+  run. Both were 1.
+- `show`, `stash`, `get` and `clip` take options after the store name too. A word that
+  starts with a dash is an option there; put `--` before a store or key with such a
+  name.
+- The JSON of `list`, `show` and `diff` names file stores as `file:ABS_PATH`, as
+  `doctor` and the MCP server do. It was a bare path.
+- The JSON of `doctor` has no lines for artifacts that nobody supplied, opens no key
+  list through a symbolic link, and calls the target of its `trust` check `launcher`.
+- Errors name the option, the lock or the store, and the next step. With several `-f`
+  options they say which one is missing. A missing store is named only if its folder
+  exists, because the word may be a pasted value.
+- The install, setup, Windows, age, 1Password, security and contributor guides are 40%
+  shorter in total.
+
+#### Fixed
+
+- `run` could start a program from your shell's `PATH` when the `PATH` given to the
+  command had a relative entry such as `bin/..`.
+- A file that you cannot execute, or that is not a regular file, no longer ends the
+  search for the command.
+- `secret run` on Windows stopped every command after 15 seconds. It now waits.
+- `audit` created the directory that it was asked to read. It now fails and names the
+  option.
+- `list --backend age` failed before `SECRETS_DIR` existed.
+- `doctor` checks the right file when a path has `..` after a symbolic link.
+- Control characters in file names print as escapes in text reports.
+- Completion reads a store name that starts with a dash.
+
+## Published releases
+
+### 0.8.0 (REL080)
 
 #### Added
 
@@ -63,8 +112,6 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 - In 0.9.0 `diff`, `doctor` and `audit` will print readable text by default. Scripts
   that read their JSON should pass `--format=json`, which works today.
-
-## Published releases
 
 ### 0.7.0 (2026-12-25, published)
 
