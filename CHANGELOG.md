@@ -47,8 +47,6 @@ All notable changes to this project are documented here. Format follows [Keep a 
 - A file that you cannot execute, or that is not a regular file, no longer ends the
   search for the command.
 - `secret run` on Windows stopped every command after 15 seconds. It now waits.
-- The Windows installer retries for five seconds when another program, such as a virus
-  scanner, holds the file that it replaces.
 - Without `HOME` on Linux and macOS, the default stores were read from and created in
   the current folder. Commands that need them now fail unless `SECRETS_DIR` is set.
 - `stash` through a path such as `link/../x.secret` changed another file than the one
