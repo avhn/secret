@@ -39,7 +39,7 @@
 <p>Linux/macOS:</p>
 <pre><code class="language-sh">curl -fsSL https://raw.githubusercontent.com/avhn/secret/v0.9.0/install.sh | sh</code></pre>
 <p>Windows PowerShell:</p>
-<pre><code class="language-powershell">irm https://raw.githubusercontent.com/avhn/secret/v0.8.0/install.ps1 | iex</code></pre>
+<pre><code class="language-powershell">irm https://raw.githubusercontent.com/avhn/secret/v0.9.0/install.ps1 | iex</code></pre>
 <p>The script looks up the latest release once, then downloads only that tag. You need no GitHub account, gh, Python or credentials. Unix needs POSIX sh, curl, standard GNU/BSD utilities and sha256sum or shasum. Windows needs PowerShell 5.1 or 7 and curl.exe.</p>
 <ul>
 <li>Binaries exist for Linux, macOS and Windows on amd64 and arm64, as plain executables.</li>
@@ -51,16 +51,16 @@
 <section aria-labelledby="update"><h2 id="update">Update, pin and roll back</h2>
 <p>Run either one-liner again to update. If the installed file already matches, nothing changes: the file, its mtime and the Windows PATH stay. Read the release notes and stop your clients first; on Windows an open executable can block the replacement. Then reconnect and verify.</p>
 <p>Set <code>SECRET_VERSION</code> to a release version (a leading <code>v</code> is accepted) to pin or roll back. A pin skips the latest lookup and may replace a newer version. <code>INSTALL_DIR</code> sets the directory, so you can try an older release before you change a registration.</p>
-<pre><code class="language-sh">curl -fsSL https://raw.githubusercontent.com/avhn/secret/v0.8.0/install.sh | SECRET_VERSION=0.8.0 sh</code></pre>
+<pre><code class="language-sh">curl -fsSL https://raw.githubusercontent.com/avhn/secret/v0.9.0/install.sh | SECRET_VERSION=0.9.0 sh</code></pre>
 <p>A script run as a file also accepts <code>--version V</code>, <code>--dir DIR</code> and <code>--help</code>; a version given both ways must agree. <code>irm | iex</code> takes no parameters, so set <code>SECRET_VERSION</code> and <code>INSTALL_DIR</code> in that PowerShell process first:</p>
-<pre><code class="language-powershell">$env:SECRET_VERSION = '0.8.0'
-irm https://raw.githubusercontent.com/avhn/secret/v0.8.0/install.ps1 | iex</code></pre></section>
+<pre><code class="language-powershell">$env:SECRET_VERSION = '0.9.0'
+irm https://raw.githubusercontent.com/avhn/secret/v0.9.0/install.ps1 | iex</code></pre></section>
 <section aria-labelledby="paths"><h2 id="paths">Paths</h2>
 <div class="table-wrap"><table><thead><tr><th scope="col">Platform</th><th scope="col">Default executable</th><th scope="col">PATH</th></tr></thead><tbody><tr><td>Linux and macOS</td><td><code>~/.local/bin/secret</code></td><td>Not edited; profiles are not changed</td></tr><tr><td>Windows</td><td><code>$HOME\.local\bin\secret.exe</code>, falling back to the native user profile when HOME is absent</td><td>Only the install directory is added to the user PATH, once; open a new terminal afterward</td></tr></tbody></table></div>
 <p>Both installers print the executable's path. Use it in client configuration. They never delete old binaries, remove old PATH entries or rewrite registrations.</p></section>
 <section aria-labelledby="for-an-ai-agent"><h2 id="for-an-ai-agent">For an AI agent</h2>
 <p>Once you have installed the CLI, your agent can do the registration:</p>
-<pre><code class="language-text">Follow https://github.com/avhn/secret/blob/v0.8.0/docs/setup.md to register the secret MCP server. The CLI is already installed. Ask me which store references to use. Do not search for stores or read them, do not handle values, do not run commands that ask for confirmation, and do not work around a guard.</code></pre>
+<pre><code class="language-text">Follow https://github.com/avhn/secret/blob/v0.9.0/docs/setup.md to register the secret MCP server. The CLI is already installed. Ask me which store references to use. Do not search for stores or read them, do not handle values, do not run commands that ask for confirmation, and do not work around a guard.</code></pre>
 <ol>
 <li>Resolve the installed executable's absolute path on this machine.</li>
 <li>Ask the human which exact store references this client may see. Do not search for stores or infer them from the working directory.</li>
@@ -140,13 +140,13 @@ args = ["mcp", "--store", "file:/path/to/STORE.secret"]</code></pre>
 <p>Review the server trust prompt, and use MCP: List Servers to restart the server after changes.</p>
 <p>These entries follow each client's own documentation as of 2026-10-28. The clients themselves were not tested.</p></section>
 <section aria-labelledby="desktop-bundle"><h2 id="desktop-bundle">Claude Desktop bundle (MCPB)</h2>
-<p>The release asset is <code>secret-v0.8.0-desktop.mcpb</code>. Download it from the v0.8.0 release and verify it with the <a href="https://github.com/avhn/secret/blob/main/docs/install.md#verify-the-complete-release-including-desktop-mcpb">trusted-checkout verifier</a>. A checksum file downloaded beside it is not enough.</p>
+<p>The release asset is <code>secret-v0.9.0-desktop.mcpb</code>. Download it from the v0.9.0 release and verify it with the <a href="https://github.com/avhn/secret/blob/main/docs/install.md#verify-the-complete-release-including-desktop-mcpb">trusted-checkout verifier</a>. A checksum file downloaded beside it is not enough.</p>
 <p>In Settings &gt; Extensions &gt; Advanced settings &gt; Extension Developer, choose Install Extension and select the verified bundle. Enter exactly one approved reference in the required <code>store_reference</code> field, never a value. The field has no default and finds no stores. Quit Desktop fully and restart it after any change. Do not also add a manual registration under the same name.</p>
 <p>The bundle holds a macOS universal executable (amd64 and arm64) and a Windows amd64 executable. Linux and Windows on Arm have none. The bundle format and its executables are tested; installing it in Claude Desktop is not.</p></section>
 <section aria-labelledby="registry"><h2 id="registry">MCP Registry</h2>
 <p>The MCP Registry name is <code>io.github.avhn/secret</code>. Finding Secret there installs nothing in Desktop and registers nothing in your client. You always choose the store reference.</p></section>
 <section aria-labelledby="verify"><h2 id="verify">Verify and understand the limits</h2>
-<p>In your own terminal, run <code>version</code> with the executable's absolute path. The release prints <code>secret 0.8.0 (go)</code>. The MCP initialize response names <code>secret-metadata</code> with the same version.</p>
+<p>In your own terminal, run <code>version</code> with the executable's absolute path. The release prints <code>secret 0.9.0 (go)</code>. The MCP initialize response names <code>secret-metadata</code> with the same version.</p>
 <p>After you reconnect, the client shows four tools: <code>list</code>, <code>show</code>, <code>diff</code> and <code>health</code>. Call <code>health</code> first. It reports the metadata schema version, that the server is configured, and the store count. It does not show that a keystore is available, a value is valid, a store was read or a hook is active.</p>
 <p>Names are visible: keys, labels, presence, backend, references, paths and keystore account IDs can reach the client, its model and its logs.</p></section>
 <section aria-labelledby="launchers"><h2 id="launchers">Use Secret to launch other MCP servers</h2>

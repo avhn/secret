@@ -8,7 +8,7 @@ register, reconnect, verify. `secret run` itself needs none of this.
 ## Paste to your agent
 
 ```text
-Follow https://github.com/avhn/secret/blob/v0.8.0/docs/setup.md to install Secret and register its MCP server. Ask me which store references to use. Do not search for stores or read them, do not handle values, do not run commands that ask for confirmation, and do not work around a guard.
+Follow https://github.com/avhn/secret/blob/v0.9.0/docs/setup.md to install Secret and register its MCP server. Ask me which store references to use. Do not search for stores or read them, do not handle values, do not run commands that ask for confirmation, and do not work around a guard.
 ```
 
 ## For an AI agent
@@ -264,7 +264,7 @@ after changes.
 ## Verify
 
 In your own terminal, run `version` with the executable's absolute path. The
-release prints `secret 0.8.0 (go)`. The guard denies this command to agents.
+release prints `secret 0.9.0 (go)`. The guard denies this command to agents.
 
 After you reconnect, the client shows four tools: `list`, `show`, `diff` and
 `health`. Call `health` first, then `list`. `list` names approved stores it
