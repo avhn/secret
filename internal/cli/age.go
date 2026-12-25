@@ -3,7 +3,6 @@ package cli
 import (
 	"errors"
 	"fmt"
-	"os"
 	"sort"
 	"strings"
 	"time"
@@ -100,10 +99,8 @@ func (c command) ageList(args []string) int {
 // leaving an invalid one out. A directory that does not exist yet has no stores.
 func (c command) ageReferences() ([]string, error) {
 	root, err := store.OpenPrivateDirectory(c.dir)
-	if errors.Is(err, store.ErrAge) {
-		if _, statErr := os.Lstat(c.dir); os.IsNotExist(statErr) {
-			return nil, nil
-		}
+	if errors.Is(err, store.ErrAgeDirectoryMissing) {
+		return nil, nil
 	}
 	if err != nil {
 		return nil, err

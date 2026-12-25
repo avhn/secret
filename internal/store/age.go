@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -29,8 +30,10 @@ const (
 // ErrAge deliberately does not say which check failed. ErrAgeDurability means the new file is
 // already in place but syncing its directory failed.
 var (
-	ErrAge           = errors.New("invalid or unauthenticated age store")
-	ErrAgeDurability = errors.New("age store published; durability uncertain, verify manually")
+	ErrAge = errors.New("invalid or unauthenticated age store")
+	// ErrAgeDirectoryMissing is an ErrAge with the same text, for a directory that does not exist.
+	ErrAgeDirectoryMissing = fmt.Errorf("%w", ErrAge)
+	ErrAgeDurability       = errors.New("age store published; durability uncertain, verify manually")
 )
 
 // AgeEnvelope is a parsed age store file. Recipients and Records are public, unauthenticated
@@ -212,7 +215,8 @@ func AgePath(directory, reference string) (string, error) {
 
 // OpenPrivateDirectory opens an absolute, clean path one component at a time and refuses symlinks
 // on every component. Ancestors may be shared; the directory itself must be private and owned by
-// the current user. The caller closes the root. Unsupported on Windows.
+// the current user. ErrAgeDirectoryMissing means that the walk came to a name that does not exist,
+// through real directories only. The caller closes the root. Unsupported on Windows.
 func OpenPrivateDirectory(path string) (*os.Root, error) { return openPrivateAgeDirectory(path, false) }
 
 func openPrivateAgeDirectory(path string, create bool) (*os.Root, error) {
@@ -236,6 +240,10 @@ func openPrivateAgeDirectory(path string, create bool) (*os.Root, error) {
 			if e = root.Mkdir(component, 0700); e == nil {
 				info, e = root.Lstat(component)
 			}
+		}
+		if os.IsNotExist(e) && !create {
+			root.Close()
+			return nil, ErrAgeDirectoryMissing
 		}
 		if e != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
 			root.Close()

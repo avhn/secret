@@ -165,11 +165,18 @@ func TestAgeListWithoutDirectory(t *testing.T) {
 	if err := os.Symlink("absent", path("dangling")); err != nil {
 		t.Fatal(err)
 	}
-	for dir, want := range map[string]int{"absent": 0, "absent/below": 0, "empty": 0, "unreadable": 1, "shared": 1, "file": 1, "file/below": 1, "dangling": 1} {
+	if err := os.Symlink("empty", path("link")); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(home)
+	for dir, want := range map[string]int{"absent": 0, "./absent": 1, "link/absent": 1, "absent/below": 0, "empty": 0, "unreadable": 1, "shared": 1, "file": 1, "file/below": 1, "dangling": 1} {
 		if dir == "unreadable" && os.Geteuid() == 0 {
 			continue
 		}
 		t.Setenv("SECRETS_DIR", path(dir))
+		if strings.HasPrefix(dir, "./") {
+			t.Setenv("SECRETS_DIR", dir)
+		}
 		for args, document := range map[string]string{"list --backend age": "", "list --backend=age --format=json": "{\"version\":1,\"stores\":[]}\n"} {
 			status, out, diagnostic := runCLI(strings.Fields(args)...)
 			if status != want || want == 0 && (out != document || diagnostic != "") || want != 0 && (out != "" || diagnostic == "") {
