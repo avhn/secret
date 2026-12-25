@@ -183,21 +183,16 @@ func storeFolder(file string) (string, error) {
 	if runtime.GOOS == "windows" || !slices.Contains(parts, "..") {
 		return filepath.Dir(file), nil
 	}
-	folder := strings.TrimSuffix(file, parts[len(parts)-1])
-	for strings.HasSuffix(folder, "/") || strings.HasSuffix(folder, "/.") {
-		folder = strings.TrimSuffix(strings.TrimSuffix(folder, "."), "/")
+	// What follows the last ".." may not exist yet, and a link there is still refused.
+	last := len(parts) - 1
+	for parts[last] != ".." {
+		last--
 	}
-	if folder == "" {
-		return "/", nil
-	}
-	if err := ValidateDirectory(folder); err != nil {
-		return "", err
-	}
-	resolved, err := filepath.EvalSymlinks(folder)
+	parent, err := filepath.EvalSymlinks(strings.Join(parts[:last+1], "/"))
 	if err != nil {
 		return "", errors.New("cannot open secret directory")
 	}
-	return resolved, nil
+	return filepath.Join(parent, filepath.Join(parts[last+1:len(parts)-1]...)), nil
 }
 
 func validHeader(line []byte) (string, bool) {

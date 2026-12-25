@@ -226,7 +226,7 @@ func Main(args []string, in *os.File, out, errOut io.Writer) int {
 			return c.failure(store.ErrNoHome)
 		}
 	}
-	if secure.ValidateStorePath(dir) != nil || secure.ValidateStorePath(env) != nil {
+	if dir != "" && secure.ValidateStorePath(dir) != nil || env != "" && secure.ValidateStorePath(env) != nil {
 		return c.failure(store.ErrInvalidKeystoreName)
 	}
 	c.dir = dir

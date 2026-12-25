@@ -88,8 +88,12 @@ func (l Locator) Resolve(name string) (string, error) {
 
 // DirectoryNames lists dir in byte order. A missing or unreadable directory has no
 // names, as for a shell glob without matches. It cleans dir first because
-// filepath.Join does, so "link/.." names the same directory in both places.
+// filepath.Join does, so "link/.." names the same directory in both places. An empty dir
+// is an unknown one, not the working directory.
 func DirectoryNames(dir string) []string {
+	if dir == "" {
+		return nil
+	}
 	dir = filepath.Clean(dir)
 	// Opening a FIFO would wait for a writer.
 	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
@@ -138,12 +142,13 @@ func (l Locator) DefaultPaths() ([]string, error) {
 	if l.NoDefaults {
 		return nil, ErrNoHome
 	}
-	if secure.ValidateStorePath(l.envFile()) != nil || secure.ValidateStorePath(l.dir()) != nil {
+	env := l.envFile()
+	if env != "" && secure.ValidateStorePath(env) != nil || secure.ValidateStorePath(l.dir()) != nil {
 		return nil, ErrInvalidKeystoreName
 	}
 	var files []string
-	if l.envFile() != "" && l.IsFile(l.envFile()) {
-		files = append(files, l.envFile())
+	if env != "" && l.IsFile(env) {
+		files = append(files, env)
 	}
 	// Visible names first, then hidden ones: "$dir"/*.secret "$dir"/.*.secret.
 	names := l.names(l.dir())

@@ -336,6 +336,21 @@ func TestWithoutHome(t *testing.T) {
 			t.Errorf("%q: status %d %q %q", args, status, out, diagnostic)
 		}
 	}
+	for _, name := range []string{"trap.secret", "trap.keys", "trap.pass-keys", "trap.secret.age", ".secrets.env"} {
+		if err := testutil.WriteFile(filepath.Join(dir, name), nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, line := range []string{"secret show ", "secret show age:", "secret age-rekey ", "secret run -f "} {
+		if status, out, diagnostic := passCLI(t, []string{"completion", "--", "zsh"}, []byte(line)); status != 0 || strings.Contains(out, "trap") {
+			t.Errorf("completion of %q: status %d %q %q", line, status, out, diagnostic)
+		}
+	}
+	for _, name := range []string{"trap.secret", "trap.keys", "trap.pass-keys", "trap.secret.age", ".secrets.env"} {
+		if err := os.Remove(filepath.Join(dir, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
 		t.Errorf("the working directory has %v, %v", entries, err)
 	}
@@ -367,7 +382,8 @@ func TestStashPath(t *testing.T) {
 	}
 	for path, file := range map[string]string{
 		"link/../a.secret": "other/a.secret", "./link/.././b.secret": "other/b.secret", "real/../c.secret": "c.secret", "./d.secret": "d.secret",
-		"new.secret/": "", "real/.": "", "real/..": "", "loop/e.secret": "", "real/../loop/f.secret": "", "missing/../g.secret": "",
+		"real/../fresh/g.secret": "fresh/g.secret", "link/../new/./deep/h.secret": "other/new/deep/h.secret",
+		"new.secret/": "", "real/.": "", "real/..": "", "loop/e.secret": "", "real/../loop/f.secret": "", "missing/../i.secret": "",
 	} {
 		status, out, diagnostic := passCLI(t, []string{"stash", "file:" + path, "TOKEN"}, []byte("synthetic"))
 		if file == "" {
@@ -376,7 +392,7 @@ func TestStashPath(t *testing.T) {
 			}
 			continue
 		}
-		if data, err := os.ReadFile(filepath.Join(dir, file)); status != 0 || err != nil || string(data) != "TOKEN=synthetic\n" {
+		if data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(file))); status != 0 || err != nil || string(data) != "TOKEN=synthetic\n" {
 			t.Errorf("%s: status %d %q, %v", path, status, diagnostic, err)
 		}
 		if status, _, diagnostic := runCLI("show", path); status != 0 {
@@ -390,7 +406,7 @@ func TestStashPath(t *testing.T) {
 		}
 		return nil
 	})
-	if slices.Sort(files); !slices.Equal(files, []string{"a.secret", "b.secret", "c.secret", "d.secret"}) {
+	if slices.Sort(files); !slices.Equal(files, []string{"a.secret", "b.secret", "c.secret", "d.secret", "g.secret", "h.secret"}) {
 		t.Errorf("files %q", files)
 	}
 }
