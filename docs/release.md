@@ -3,7 +3,7 @@
 A release is one source commit, one checksum commit on top of it, and one
 annotated tag. This page is the procedure and the reasons behind its rules.
 What each release contained is in the [changelog](../CHANGELOG.md) and the
-[release notes](releases/). `V` below stands for the version, such as `0.9.0`.
+[release notes](releases/). `V` below stands for the version, such as `1.0.0`.
 
 | Name | What it is |
 | --- | --- |

@@ -33,13 +33,13 @@ Install or update the Secret CLI with the same command.
 Linux/macOS:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/avhn/secret/v0.9.0/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/avhn/secret/v1.0.0/install.sh | sh
 ```
 
 Windows PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/avhn/secret/v0.9.0/install.ps1 | iex
+irm https://raw.githubusercontent.com/avhn/secret/v1.0.0/install.ps1 | iex
 ```
 
 No GitHub account or gh is needed. The script prints the path of the installed

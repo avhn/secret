@@ -5,8 +5,8 @@ set -f
 umask 077
 LC_ALL=C
 export LC_ALL
-version=0.9.0
-tag=v0.9.0
+version=1.0.0
+tag=v1.0.0
 scratch=
 locked=no
 
