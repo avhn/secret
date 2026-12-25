@@ -1,8 +1,11 @@
 package cli
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/avhn/secret/internal/feature"
@@ -47,6 +50,97 @@ func TestStabilityCommands(t *testing.T) {
 	}
 }
 
+// The commands with their own parsers must know the options that the table, and so
+// the page, gives them. The others parse with the table itself.
+func TestStabilityParsers(t *testing.T) {
+	isolateCLI(t)
+	for _, name := range []string{"run", "exec", "clip", "stash", "show"} {
+		for _, option := range findCommand(name).options {
+			if status, _, diagnostic := runCLI(name, option.name()); status != 1 || !strings.Contains(diagnostic, option.name()+" needs a") {
+				t.Errorf("%s %s without a value: status %d, %q", name, option.name(), status, diagnostic)
+			}
+		}
+	}
+}
+
+func TestStabilityRepeatedOptions(t *testing.T) {
+	_, text, _ := strings.Cut(testutil.StabilitySection(t, "Commands and options"), "These options can repeat:")
+	text, _, found := strings.Cut(text, "Only the `--key` of `audit` cannot.")
+	if !found {
+		t.Fatal("docs/stability.md does not list the options that can repeat")
+	}
+	repeated := map[string]bool{}
+	for _, page := range commandPages {
+		for _, option := range page.options {
+			if option.kind == "*" {
+				repeated[option.name()] = true
+			}
+		}
+	}
+	for name := range repeated {
+		if !strings.Contains(text, "`"+name+"`") {
+			t.Errorf("docs/stability.md does not say that %s can repeat", name)
+		}
+	}
+	if listed := strings.Count(text, "`") / 2; listed != len(repeated) {
+		t.Errorf("docs/stability.md lists %d options that can repeat, the program has %d", listed, len(repeated))
+	}
+	for _, page := range commandPages {
+		for _, option := range page.options {
+			if repeated[option.name()] && option.kind != "*" && page.name+option.name() != "audit--key" {
+				t.Errorf("%s %s cannot repeat", page.name, option.name())
+			}
+		}
+	}
+}
+
+// docs/usage.md lists the promised environment variables. It would still describe a
+// renamed one, so look for each in the source.
+func TestStabilityEnvironment(t *testing.T) {
+	page, err := os.ReadFile(filepath.Join("..", "..", "docs", "usage.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, table, _ := strings.Cut(strings.ReplaceAll(string(page), "\r\n", "\n"), "\n## Environment variables\n")
+	table, _, _ = strings.Cut(table, "\n## ")
+	var source strings.Builder
+	for _, dir := range []string{".", filepath.Join("..", "backend"), filepath.Join("..", "secure")} {
+		files, err := filepath.Glob(filepath.Join(dir, "*.go"))
+		if err != nil || len(files) == 0 {
+			t.Fatalf("no source in %s: %v", dir, err)
+		}
+		for _, file := range files {
+			if strings.HasSuffix(file, "_test.go") {
+				continue
+			}
+			text, err := os.ReadFile(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			source.Write(text)
+		}
+	}
+	found := 0
+	for _, row := range strings.Split(table, "\n") {
+		cells := strings.Split(row, "|")
+		if len(cells) != 5 || !strings.Contains(cells[2], "CLI") {
+			continue
+		}
+		for i, name := range strings.Split(cells[1], "`") {
+			if i%2 == 0 {
+				continue
+			}
+			found++
+			if !strings.Contains(source.String(), `"`+name+`"`) {
+				t.Errorf("no code reads %s", name)
+			}
+		}
+	}
+	if found < 9 {
+		t.Errorf("only %d variables found in docs/usage.md", found)
+	}
+}
+
 func TestStabilityJSON(t *testing.T) {
 	examples := testutil.StabilityExamples(t, "JSON")
 	reports := []struct {
@@ -64,6 +158,11 @@ func TestStabilityJSON(t *testing.T) {
 	for i, report := range reports {
 		for _, problem := range testutil.SameJSONShape(examples[i], report.kind) {
 			t.Errorf("%s: %s", report.name, problem)
+		}
+		for _, name := range testutil.OptionalJSON(report.kind) {
+			if !strings.Contains(testutil.StabilitySection(t, "JSON"), "\n- `"+name+"` ") {
+				t.Errorf("%s: docs/stability.md does not say when %s is absent", report.name, name)
+			}
 		}
 	}
 }

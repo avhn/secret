@@ -150,3 +150,25 @@ func jsonShape(path string, example any, kind reflect.Type) []string {
 	}
 	return nil
 }
+
+// OptionalJSON names the fields below kind that JSON leaves out when they are empty.
+func OptionalJSON(kind reflect.Type) []string {
+	switch kind.Kind() {
+	case reflect.Pointer, reflect.Slice, reflect.Map:
+		return OptionalJSON(kind.Elem())
+	case reflect.Struct:
+		var names []string
+		for _, field := range reflect.VisibleFields(kind) {
+			name, options, _ := strings.Cut(field.Tag.Get("json"), ",")
+			if name == "" || name == "-" {
+				continue
+			}
+			if strings.Contains(options, "omit") {
+				names = append(names, name)
+			}
+			names = append(names, OptionalJSON(field.Type)...)
+		}
+		return names
+	}
+	return nil
+}

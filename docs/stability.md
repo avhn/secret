@@ -28,22 +28,40 @@ options can be added. `secret help CMD` explains each one.
 | `mcp` | `--store` |
 | `help`, `version` | none |
 
-A store is still named by a path, by `NAME`, or with `file:`, `age:`, `keychain:`,
-`libsecret:`, `pass:` or `wincred:`.
+Operands keep the order that `secret help CMD` shows. These options can repeat: `-f`,
+`--key`, `--optional-key`, `--env`, `--label`, `--left-label`, `--right-label`,
+`--map`, `--path` and `--store`. Only the `--key` of `audit` cannot. `audit` also
+accepts `--directory`, the older name of `--audit-dir`.
+
+A store is named by a path, by `NAME`, or with `file:`, `age:`, `keychain:`,
+`libsecret:`, `pass:` or `wincred:`, on the systems that [usage](usage.md#stores)
+lists. `NAME` is a file in the current folder, then `SECRETS_DIR/NAME.secret`, then
+`SECRETS_DIR/.NAME.secret`. `import` reads `dotenv:`, `op:` and `bw:`.
 
 `run` replaces the exact bytes of every loaded value in the output with
-`<redacted>`. `exec` filters nothing. `get` prints only to a terminal. `import`,
-`export`, `rotate`, `rename` and `delete` keep asking for a typed confirmation.
+`<redacted>`. `exec` filters nothing. `get` prints only to a terminal. On Linux and
+macOS `stash` reads a value from stdin when that is not a terminal. `import`,
+`export`, `rotate`, `rename`, `delete`, `age-init` and `age-rekey` ask for a typed
+confirmation. `secret version` and `secret --version` print one line,
+`secret X.Y.Z (go)`.
 
-[Usage](usage.md) lists the [exit statuses](usage.md#exit-statuses) and the
-[environment variables](usage.md#environment-variables). Both are part of this
-promise.
+The [exit statuses](usage.md#exit-statuses) and the
+[environment variables](usage.md#environment-variables) are part of this promise,
+except `XDG_CACHE_HOME`, which only the launcher of a source checkout reads.
 
 ## JSON
 
-Scripts should use `--format=json`. Each field keeps its name, type and meaning.
-New fields can be added, so ignore the ones you do not know. `account` is there only
-when the store has one, and `source` only for `import` and `export`.
+Scripts should use `--format=json`. Each field keeps its name, type and meaning, and
+`version` stays 1. New fields can be added, and new words can appear in `backend`,
+`kind`, `status`, `phase`, `action` and `outcome`, so skip what you do not know.
+
+- `present` says whether a record matches the labels you selected. An empty value is
+  present too. Without labels, `list` and `show` have one entry for each record, so
+  a key can appear more than once.
+- `account` is the ID of a keystore item. File stores have none, and a record that is
+  not present leaves it out.
+- `source` is there only for `import` and `export`.
+- `audit` returns the last 1000 matching events unless `--limit` says otherwise.
 
 `list` and `show`:
 
@@ -91,17 +109,20 @@ length.
 | `show` | `reference`, `selectors` |
 | `diff` | `left`, `right`, `left_selectors`, `right_selectors` |
 
-`show` and `diff` return the JSON above. `list` adds `unavailable`, the approved
-stores that could not be read. `health` returns `version`, `status` and `stores`.
+A result is one text item that holds JSON. `show` and `diff` return the JSON above.
+`list` adds `unavailable`, the approved stores that could not be read or that would
+make the result too large. `health` returns `version`, `status` and `stores`, the
+number of approved stores. When an agent can correct a failure, the result has
+`isError` and the text says how.
 The server accepts the protocol revisions 2024-11-05, 2025-03-26, 2025-06-18 and
 2025-11-25.
 
 ## Files
 
-A 1.x release reads every store, key-name list, recovery record and audit log that
-0.6.3 or a later release wrote. File stores stay `KEY=VALUE` lines with headers such
-as `[env=dev]`, and no other header syntax will be added. An older release may not be
-able to read what a newer one wrote.
+A 1.x release reads every store of up to 16 MiB, key-name list, recovery record and
+audit log that 0.6.3 or a later release wrote. File stores stay `KEY=VALUE` lines with
+headers such as `[env=dev]`. An older release may not be able to read what a newer one
+wrote.
 
 ## What can change in any release
 
