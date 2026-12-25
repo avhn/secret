@@ -583,6 +583,19 @@ func TestDoctorDiscoveryThroughLink(t *testing.T) {
 	}
 }
 
+func TestDoctorChecksTypographicNames(t *testing.T) {
+	dir, _ := featureFixture(t)
+	path := filepath.Join(dir, "it\u2019s.secret")
+	if err := testutil.WriteFile(path, []byte("A=synthetic\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, format := range [][]string{nil, {"--format=json"}} {
+		if _, out, _ := runCLI(append([]string{"doctor"}, format...)...); !strings.Contains(out, filepath.Base(path)) || strings.Contains(out, "was not checked") {
+			t.Errorf("doctor %q:\n%s", format, out)
+		}
+	}
+}
+
 func TestDoctorInspectsWithinItsBudget(t *testing.T) {
 	dir, _ := featureFixture(t)
 	for i := range doctorStoreLimit + 22 {

@@ -159,7 +159,8 @@ func (c command) doctorStores(follow bool) (refs []string, found []feature.Docto
 		skipped(fmt.Sprintf("only the first %d stores are checked at once", doctorStoreLimit))
 	}
 	for _, item := range candidates {
-		if _, exact := quotePath(item.path); !exact {
+		// Whether a shell can quote the name matters only for a suggested command.
+		if visible(item.path) != item.path {
 			skipped("a store whose name has control or formatting characters was not checked")
 			continue
 		}
