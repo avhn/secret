@@ -359,7 +359,16 @@ namespace SecretInstallerV032 {
             # PowerShell converts $null to an empty string for .NET string
             # parameters. File.Replace needs a real CLR null to omit the backup.
             # Open-image failures preserve the old file. Never delete-first/copy.
-            [IO.File]::Replace($binary, $target, [System.Management.Automation.Language.NullString]::Value)
+            # A virus scanner can hold a new file for a moment: retry a sharing violation.
+            for ($attempt = 1; ; $attempt++) {
+                try {
+                    [IO.File]::Replace($binary, $target, [System.Management.Automation.Language.NullString]::Value)
+                    break
+                } catch {
+                    if ($attempt -ge 20 -or $_.Exception.GetBaseException().HResult -ne 0x80070020) { throw }
+                    Start-Sleep -Milliseconds 250
+                }
+            }
         } else {
             $failureCategory = 'atomic-create'
             [IO.File]::Move($binary, $target)

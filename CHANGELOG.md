@@ -53,6 +53,8 @@ All notable changes to this project are documented here. Format follows [Keep a 
   quoted literal of more than 65,535 characters in interpreter code. It now denies it
   like any other oversized literal, and also denies a regular expression of more than
   8,192 characters and a long script in which it cannot tell where a literal ends.
+- The Windows installer retries for five seconds when another program, such as a virus
+  scanner, holds the file that it replaces.
 - The MCP server accepts every request ID the protocol allows: negative integers,
   empty strings and any characters. Malformed JSON is a parse error, and a rejected
   request keeps its ID. Clients that ask for revision 2025-03-26 can send batches.

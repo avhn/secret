@@ -452,6 +452,17 @@ func main() {
     Assert-TestAclState $env:INSTALL_DIR $originalAclState 'atomic replacement changed destination DACL'
     Assert-True (@(Get-ChildItem -LiteralPath $env:INSTALL_DIR -Force).Count -eq 1) 'atomic replacement left backup, lock or scratch'
     Write-Output 'PASS atomic replacement before DACL fault injection'
+    # Another process may hold the installed file for a moment. The first wait releases it.
+    [IO.File]::AppendAllText($target, 'synthetic old payload')
+    $global:SecretTest_held = [IO.File]::Open($target, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+    $global:SecretTest_waits = 0
+    function global:Start-Sleep { $global:SecretTest_waits++; $global:SecretTest_held.Dispose() }
+    try { Invoke-TestInstaller -ExpectedSuccess | Out-Null } finally {
+        Remove-Item -Path Function:\Start-Sleep
+        $global:SecretTest_held.Dispose()
+    }
+    Assert-True ($global:SecretTest_waits -eq 1 -and (Get-TestSha256 $target) -ceq $before) 'a file that was in use for a moment stopped the installer'
+    Write-Output 'PASS replacement after a sharing violation'
     # FILE_DELETE_CHILD (0x40) must deny for the destination and every ancestor,
     # even when that is the broad principal's only granted write-like right.
     # Each case gets an isolated parent/destination and an existing synthetic
