@@ -63,13 +63,37 @@ func openFailure(e error) error {
 	return errors.New("cannot open store")
 }
 
+// errMissingStore does not repeat the operand, which may be a pasted value.
+var errMissingStore = errors.New("the store is missing or not a regular file; see the stores with: secret list")
+
+// missingStore names a path only if something of that name exists.
+func missingStore(path string) error {
+	if _, err := os.Lstat(path); err != nil {
+		return errMissingStore
+	}
+	return fmt.Errorf("%s is missing or not a regular file", visible(path))
+}
+
+// withoutPath replaces the errors of the operating system, which repeat a path as
+// it is.
+func withoutPath(e error) error {
+	var pathError *os.PathError
+	switch {
+	case !errors.As(e, &pathError):
+		return e
+	case errors.Is(e, os.ErrNotExist):
+		return errMissingStore
+	}
+	return errors.New("cannot open store")
+}
+
 // storeError adds the next step to the errors that say neither which store
 // failed nor what to do about it.
 func (c command) storeError(e error, ref string) error {
 	if errors.Is(e, backend.ErrLookup) || errors.Is(e, backend.ErrUnsupported) || errors.Is(e, feature.ErrMetadata) {
 		return fmt.Errorf("%w; check the store with: secret doctor %s", e, c.knownReference(ref))
 	}
-	return e
+	return withoutPath(e)
 }
 
 // knownReference repeats a reference only if its store exists. Any other text may
@@ -462,7 +486,7 @@ func (c command) keystoreDefaults() ([]string, error) {
 	if backend.OnePasswordEnabled() || c.onePasswordTest {
 		for _, path := range store.VisiblePaths(c.dir, ".onepassword-keys") {
 			if _, err := store.ReadManifestV2(path, "onepassword"); err != nil {
-				return nil, err
+				return nil, withoutPath(err)
 			}
 			ref := "onepassword:" + strings.TrimSuffix(filepath.Base(path), ".onepassword-keys")
 			if _, err := c.loc.Resolve(ref); err != nil {
@@ -558,7 +582,7 @@ func (c command) show(ref string, sel store.Selectors) ([]string, error) {
 	path := strings.TrimPrefix(ref, "file:")
 	info, e := os.Stat(path)
 	if e != nil || !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("%s is missing or not a regular file", visible(path))
+		return nil, missingStore(path)
 	}
 	data, e := store.ReadFile(path)
 	if e != nil {
@@ -621,7 +645,7 @@ func (c command) lookup(ref, key string, sel store.Selectors) ([]byte, error) {
 	path := strings.TrimPrefix(ref, "file:")
 	info, e := os.Stat(path)
 	if e != nil || !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("%s is missing or not a regular file", visible(path))
+		return nil, missingStore(path)
 	}
 	data, e := store.ReadFile(path)
 	if e != nil {

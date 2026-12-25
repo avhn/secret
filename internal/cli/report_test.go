@@ -403,8 +403,12 @@ func TestTextOutputShowsInvisibleCharacters(t *testing.T) {
 	if err := os.Symlink(path, filepath.Join(dir, "link.secret")); err != nil {
 		t.Fatal(err)
 	}
+	folder := path + "x"
+	if err := testutil.Mkdir(folder, 0700); err != nil {
+		t.Fatal(err)
+	}
 	shown := filepath.Join(dir, `two\nlines\u202e.secret`)
-	for _, args := range [][]string{{"list"}, {"show"}, {"show", path}, {"diff", path, "synthetic"}, {"doctor"}, {"show", path + "x"}, {"run", "-f", path + "x", "--", "never-started"}} {
+	for _, args := range [][]string{{"list"}, {"show"}, {"show", path}, {"diff", path, "synthetic"}, {"doctor"}, {"show", folder}, {"run", "-f", folder, "--", "never-started"}} {
 		_, out, diagnostic := runCLI(args...)
 		out += diagnostic
 		if strings.Contains(out, "two\n") || strings.Contains(out, "\u202e") {
@@ -419,6 +423,23 @@ func TestTextOutputShowsInvisibleCharacters(t *testing.T) {
 	var document feature.Inventory
 	if err := json.Unmarshal([]byte(out), &document); err != nil || document.Stores[0].Reference != "file:"+path {
 		t.Errorf("JSON reference: %q, %v", out, err)
+	}
+}
+
+func TestMissingStoresAreNotEchoed(t *testing.T) {
+	dir, _ := featureFixture(t)
+	missing := filepath.Join(dir, "absent")
+	if runtime.GOOS != "windows" {
+		missing = filepath.Join(dir, "two\nlines\u202e")
+	}
+	t.Setenv("SECRETS_DIR", missing)
+	const want = "secret: the store is missing or not a regular file; see the stores with: secret list\n"
+	for _, ref := range []string{"keychain:" + pastedValue, pastedValue, "file:" + pastedValue, "./" + pastedValue} {
+		for _, args := range [][]string{{"show", ref}, {"clip", ref, "TOKEN"}, {"run", "-f", ref, "--", "never-started"}, {"exec", "-f", ref, "--", "never-started"}} {
+			if status, out, diagnostic := runCLI(args...); status != 1 || out != "" || diagnostic != want {
+				t.Errorf("%q: status %d stdout %q stderr %q", args, status, out, diagnostic)
+			}
+		}
 	}
 }
 

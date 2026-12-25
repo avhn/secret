@@ -327,7 +327,7 @@ func (c command) prepareLaunchWith(o launchOptions, dispatch func(string) (backe
 			path := strings.TrimPrefix(ref, "file:")
 			info, e := os.Stat(path)
 			if e != nil || !info.Mode().IsRegular() {
-				return nil, nil, nil, fmt.Errorf("%s is missing or not a regular file", visible(path))
+				return nil, nil, nil, missingStore(path)
 			}
 			data, e := store.ReadFile(path)
 			if e != nil {

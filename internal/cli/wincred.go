@@ -26,5 +26,5 @@ func (c command) wincredDefaults() ([]string, error) {
 func (c command) wincredManifest(path string) (string, error) {
 	ref := "wincred:" + strings.TrimSuffix(filepath.Base(path), ".wincred-keys")
 	_, err := backend.ListNames(c.dir, ref)
-	return ref, err
+	return ref, withoutPath(err)
 }
