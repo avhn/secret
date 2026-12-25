@@ -157,11 +157,17 @@ func missingKeyError(key string, otherLabels bool, stashHint string) error {
 	if otherLabels {
 		message = key + " exists only under labels that were not selected; select them with --env or --label, or "
 	}
-	if stashHint == "" {
+	switch stashHint {
+	case "":
 		return errors.New(message + "add it at its provider, the last store is read-only")
+	case unshownStash:
+		return errors.New(message + "add it to the last store; the command cannot be shown exactly")
 	}
 	return errors.New(message + "stash it with: " + stashHint + " " + key)
 }
+
+// unshownStash is the hint if a name in the command cannot be shown exactly.
+const unshownStash = "unshown"
 
 // stashHint names the last -f store, whose values win, with the same selectors.
 func (c command) stashHint(o launchOptions) string {
@@ -178,12 +184,27 @@ func (c command) stashHint(o launchOptions) string {
 		}
 	}
 	if c.ageIdentity != "" && ageRef(o.files[len(o.files)-1]) {
-		hint += " --age-identity " + pasteable(c.ageIdentity)
+		identity, exact := quotePath(c.ageIdentity)
+		if !exact {
+			return unshownStash
+		}
+		hint += " --age-identity " + identity
 	}
-	if strings.HasPrefix(o.lastFile, "-") {
-		hint += " --"
+	shown, exact := operand(o.lastFile)
+	if !exact {
+		return unshownStash
 	}
-	return hint + " " + pasteable(o.lastFile)
+	return hint + " " + shown
+}
+
+// operand quotes a store name for a suggested command, after "--" if it starts
+// with a dash. exact is false if no command can show the name.
+func operand(name string) (quoted string, exact bool) {
+	quoted, exact = quotePath(name)
+	if strings.HasPrefix(name, "-") {
+		quoted = "-- " + quoted
+	}
+	return quoted, exact
 }
 
 // invisible reports control and formatting characters, which could drive or
@@ -212,16 +233,8 @@ func visible(text string) string {
 	return b.String()
 }
 
-// pasteable quotes a path for this platform's shell. A path that cannot be shown
-// exactly becomes the placeholder FILE.
-func pasteable(path string) string {
-	if quoted, exact := quotePath(path); exact {
-		return quoted
-	}
-	return "FILE"
-}
-
-// quotePath also refuses typographic quotes, where PowerShell ends a string.
+// quotePath quotes a path for this platform's shell. exact is false if the path has
+// invisible characters or typographic quotes, where PowerShell ends a string.
 func quotePath(path string) (quoted string, exact bool) {
 	unsafe := func(r rune) bool {
 		return invisible(r) || r >= '\u2018' && r <= '\u201b' || r == unicode.ReplacementChar

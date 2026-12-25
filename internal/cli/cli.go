@@ -91,18 +91,21 @@ func withoutPath(e error) error {
 // failed nor what to do about it.
 func (c command) storeError(e error, ref string) error {
 	if errors.Is(e, backend.ErrLookup) || errors.Is(e, backend.ErrUnsupported) || errors.Is(e, feature.ErrMetadata) {
-		return fmt.Errorf("%w; check the store with: secret doctor %s", e, c.knownReference(ref))
+		if shown, ok := c.knownReference(ref); ok {
+			return fmt.Errorf("%w; check the store with: secret doctor %s", e, shown)
+		}
+		return fmt.Errorf("%w; check your stores with: secret doctor", e)
 	}
 	return withoutPath(e)
 }
 
-// knownReference repeats a reference only if its store exists. Any other text may
-// be a pasted value, so only its kind is named.
-func (c command) knownReference(ref string) string {
-	path, unknown := strings.TrimPrefix(ref, "file:"), "REF"
+// knownReference returns a reference as an operand for the shell. It refuses one
+// whose store does not exist, because that may be a pasted value, and one that
+// cannot be shown exactly.
+func (c command) knownReference(ref string) (string, bool) {
+	path := strings.TrimPrefix(ref, "file:")
 	var err error
 	if kind, name, _ := strings.Cut(ref, ":"); providerRef(ref) || ageRef(ref) {
-		unknown = kind + ":NAME"
 		switch _, err = (store.Locator{}).Resolve(ref); {
 		case err != nil:
 		case ageRef(ref):
@@ -116,10 +119,10 @@ func (c command) knownReference(ref string) string {
 	if err == nil {
 		_, err = os.Lstat(path)
 	}
-	if shown, exact := quotePath(ref); err == nil && exact {
-		return shown
+	if err != nil {
+		return "", false
 	}
-	return unknown
+	return operand(ref)
 }
 func clear(b []byte) {
 	for i := range b {

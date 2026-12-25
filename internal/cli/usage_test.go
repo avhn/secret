@@ -497,8 +497,8 @@ func TestMissingKeyHint(t *testing.T) {
 		t.Errorf("age hint %q, want %q", got, want)
 	}
 	for _, path := range []string{"a\x1bb", "a\nb", "it\u2019s", "\xff", "a\u202eb", "a\u2028b"} {
-		if got := pasteable(path); got != "FILE" {
-			t.Errorf("hint repeats an unsafe path as %q", got)
+		if got, exact := quotePath(path); exact {
+			t.Errorf("a command would show an unsafe path as %q", got)
 		}
 	}
 	readOnly := c.stashHint(launchOptions{files: []string{ref, "onepassword:team"}, lastFile: "onepassword:team"})

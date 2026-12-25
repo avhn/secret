@@ -313,21 +313,22 @@ func TestStoreErrorsNameTheNextStep(t *testing.T) {
 	hint := func(message, ref string) string {
 		return "secret: " + message + "; check the store with: secret doctor " + ref + "\n"
 	}
-	envelope := pasteable("file:" + filepath.Join(dir, "a b.secret"))
+	envelope, _ := quotePath("file:" + filepath.Join(dir, "a b.secret"))
+	unnamed := func(message string) string { return "secret: " + message + "; check your stores with: secret doctor\n" }
 	for _, tc := range []struct {
 		args []string
 		want string
 	}{
 		{[]string{"show", "onepassword:old"}, hint(unsupported, "onepassword:old")},
-		{[]string{"show", "onepassword:" + pastedValue}, hint(unsupported, "onepassword:NAME")},
-		{[]string{"clip", "onepassword:" + pastedValue, "TOKEN"}, hint(unsupported, "onepassword:NAME")},
+		{[]string{"show", "onepassword:" + pastedValue}, unnamed(unsupported)},
+		{[]string{"clip", "onepassword:" + pastedValue, "TOKEN"}, unnamed(unsupported)},
 		{[]string{"run", "-f", "onepassword:old", "--", "never-started"}, hint(unsupported, "onepassword:old")},
 		{[]string{"clip", "keychain:team", "TOKEN"}, hint(lookup, "keychain:team")},
 		{[]string{"run", "-f", "keychain:team", "--", "never-started"}, hint(lookup, "keychain:team")},
 		{[]string{"show", "--format=json", "a b"}, hint(invalid, envelope)},
 		{[]string{"diff", "--format=json", "synthetic", "a b"}, hint(invalid, envelope)},
-		{[]string{"show", "--format=json", "keychain:../" + pastedValue}, hint(invalid, "keychain:NAME")},
-		{[]string{"diff", "age:" + pastedValue + "/x"}, hint(invalid, "age:NAME")},
+		{[]string{"show", "--format=json", "keychain:../" + pastedValue}, unnamed(invalid)},
+		{[]string{"diff", "age:" + pastedValue + "/x"}, unnamed(invalid)},
 		{[]string{"register", "onepassword:" + pastedValue, "TOKEN"}, "secret: " + unsupported + "; see: secret help register\n"},
 	} {
 		var out, diagnostic bytes.Buffer
@@ -494,6 +495,38 @@ func TestStashHintWithDash(t *testing.T) {
 		if err != nil || len(operands) != 2 || operands[0] != name || selected["env"] != "dev" {
 			t.Errorf("%s: %q parses to %q %v, %v", name, hint, operands, selected, err)
 		}
+	}
+}
+
+func TestSuggestionsNameTheExactStore(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("such names cannot exist there")
+	}
+	dir, _ := featureFixture(t)
+	t.Chdir(dir)
+	for _, name := range []string{"FILE", "two\nlines", "it\u2019s", "-dash"} {
+		if err := testutil.WriteFile(name, []byte("A=synthetic\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const unshown = "MISSING is missing or empty; add it to the last store; the command cannot be shown exactly"
+	for _, name := range []string{"two\nlines", "it\u2019s"} {
+		if _, _, diagnostic := runCLI("run", "-f", name, "--key", "MISSING", "--", "never-started"); diagnostic != "secret: "+unshown+"\n" {
+			t.Errorf("run %q: %q", name, diagnostic)
+		}
+	}
+	c := command{dir: dir, ageIdentity: "/a/two\nlines"}
+	hint := c.stashHint(launchOptions{files: []string{"age:team"}, lastFile: "age:team"})
+	if got := missingKeyError("MISSING", false, hint).Error(); got != unshown {
+		t.Errorf("age identity: %q", got)
+	}
+	for ref, want := range map[string]string{"-dash": "store with: secret doctor -- -dash", "FILE": "store with: secret doctor FILE", "two\nlines": "stores with: secret doctor", "absent": "stores with: secret doctor"} {
+		if got := c.storeError(backend.ErrLookup, ref).Error(); !strings.HasSuffix(got, want) {
+			t.Errorf("%q: %q, want suffix %q", ref, got, want)
+		}
+	}
+	if status, out, diagnostic := runCLI("doctor", "--", "-dash"); status != 0 || !strings.Contains(out, filepath.Join(dir, "-dash")+"\n") {
+		t.Errorf("doctor -- -dash: status %d stdout %q stderr %q", status, out, diagnostic)
 	}
 }
 
