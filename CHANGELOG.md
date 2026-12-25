@@ -23,7 +23,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## Published releases
 
-### 0.9.0 (REL090)
+### 0.9.0 (2026-12-25, published)
 
 #### Added
 
@@ -78,7 +78,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 - Control characters in file names print as escapes in text reports.
 - Completion reads a store name that starts with a dash.
 
-### 0.8.0 (REL080)
+### 0.8.0 (2026-12-25, published)
 
 #### Added
 
