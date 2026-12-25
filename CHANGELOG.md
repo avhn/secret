@@ -4,7 +4,9 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
-### 1.0.0 (in preparation)
+## Published releases
+
+### 1.0.0 (2026-12-25, published)
 
 #### Added
 
@@ -20,8 +22,6 @@ All notable changes to this project are documented here. Format follows [Keep a 
   as a list.
 - The setup, tools and security pages of the site are in plain words. They now say that
   `exec -f` takes any store reference.
-
-## Published releases
 
 ### 0.9.0 (2026-12-25, published)
 
