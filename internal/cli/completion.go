@@ -381,6 +381,9 @@ func (l *completionLine) addStore(placeholder string, word lineWord) {
 	}
 	name := word.text
 	if word.tilde {
+		if l.loc.Home == "" {
+			return
+		}
 		name = filepath.Join(l.loc.Home, name[1:])
 	}
 	if ref, err := l.loc.Resolve(name); err == nil {

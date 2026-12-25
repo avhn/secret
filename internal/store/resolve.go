@@ -13,12 +13,18 @@ import (
 
 // ErrInvalidKeystoreName reports a store name or reference that is refused.
 var ErrInvalidKeystoreName = errors.New("invalid keystore name")
+
+// ErrNoHome reports that nothing says where the default stores are.
+var ErrNoHome = errors.New("cannot find the home directory; set HOME or SECRETS_DIR")
 var backendName = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]*$`)
 
 // Locator injects environment and filesystem observations for pure resolution.
 type Locator struct {
 	Home, SecretsEnv, SecretsDir string
 	IsFile                       func(string) bool
+	// NoDefaults is set when neither Home nor SecretsDir is known. Only explicit
+	// paths resolve then.
+	NoDefaults bool
 	// Names replaces DirectoryNames in tests.
 	Names func(dir string) []string
 }
@@ -31,7 +37,7 @@ func (l Locator) names(dir string) []string {
 }
 
 func (l Locator) envFile() string {
-	if l.SecretsEnv != "" {
+	if l.SecretsEnv != "" || l.Home == "" {
 		return l.SecretsEnv
 	}
 	return filepath.Join(l.Home, ".secrets.env")
@@ -49,6 +55,9 @@ func (l Locator) Resolve(name string) (string, error) {
 		if !backendName.MatchString(name[strings.IndexByte(name, ':')+1:]) {
 			return "", ErrInvalidKeystoreName
 		}
+		if l.NoDefaults {
+			return "", ErrNoHome
+		}
 		return name, nil
 	}
 	if strings.HasPrefix(name, "file:") {
@@ -62,6 +71,9 @@ func (l Locator) Resolve(name string) (string, error) {
 	}
 	if secure.ExplicitStorePath(name) || l.IsFile(name) {
 		return name, nil
+	}
+	if l.NoDefaults {
+		return "", ErrNoHome
 	}
 	if secure.ValidateStorePath(l.dir()) != nil {
 		return "", ErrInvalidKeystoreName
@@ -123,11 +135,14 @@ func (l Locator) Defaults() ([]string, error) {
 // DefaultPaths is Defaults before it inspects the *.secret entries, which may also be directories
 // or broken links.
 func (l Locator) DefaultPaths() ([]string, error) {
+	if l.NoDefaults {
+		return nil, ErrNoHome
+	}
 	if secure.ValidateStorePath(l.envFile()) != nil || secure.ValidateStorePath(l.dir()) != nil {
 		return nil, ErrInvalidKeystoreName
 	}
 	var files []string
-	if l.IsFile(l.envFile()) {
+	if l.envFile() != "" && l.IsFile(l.envFile()) {
 		files = append(files, l.envFile())
 	}
 	// Visible names first, then hidden ones: "$dir"/*.secret "$dir"/.*.secret.

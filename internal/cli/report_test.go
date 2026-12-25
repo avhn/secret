@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -288,8 +289,7 @@ func TestFileWithTrailingSlash(t *testing.T) {
 	}
 }
 
-// A file in the working directory comes before the store of the same name, and
-// without HOME no store is created there.
+// A file in the working directory comes before the store of the same name.
 func TestWorkingDirectoryStores(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("stash reads only from a console on Windows")
@@ -307,16 +307,91 @@ func TestWorkingDirectoryStores(t *testing.T) {
 	if status, out, _ := passCLI(t, stash, []byte("synthetic")); status != 0 || out != "stored TOKEN in demo\n" {
 		t.Errorf("file: status %d, %q", status, out)
 	}
-	for _, name := range []string{"HOME", "USERPROFILE", "SECRETS_DIR"} {
+}
+
+// Without HOME and SECRETS_DIR only the default stores are out of reach, and none is
+// looked for or created in the working directory.
+func TestWithoutHome(t *testing.T) {
+	stores, _ := featureFixture(t)
+	path := filepath.Join(stores, "base.secret")
+	if err := testutil.WriteFile(path, []byte("TOKEN=synthetic\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	t.Chdir(dir)
+	for _, name := range []string{"HOME", "USERPROFILE", "SECRETS_DIR", "SECRETS_ENV"} {
 		t.Setenv(name, "")
 	}
-	for _, args := range [][]string{{"list"}, {"show", "demo"}, {"stash", "other", "TOKEN"}} {
-		if status, out, diagnostic := runCLI(args...); status != 1 || out != "" || !strings.Contains(diagnostic, "set HOME, or both") {
-			t.Errorf("%q without HOME: status %d %q %q", args, status, out, diagnostic)
+	explicit := [][]string{{"show", path}, {"show", "--format=json", path}, {"diff", path, path}, {"doctor", path}, {"completion", "bash"},
+		{"run", "-f", path, "--", os.Args[0], "-test.run=^$"}}
+	folder := [][]string{{"list"}, {"list", "--format=json"}, {"list", "--backend=age"}, {"show"}, {"show", "base"}, {"show", "--format=json", "base"}, {"show", "keychain:base"},
+		{"doctor"}, {"doctor", "base"}, {"run", "-f", "base", "--", "synthetic-child"}, {"run", "-f", "age:base", "--", "synthetic-child"}}
+	for _, args := range explicit {
+		if status, _, diagnostic := runCLI(args...); status != 0 {
+			t.Errorf("%q: status %d %q", args, status, diagnostic)
 		}
 	}
-	if _, err := os.Lstat(filepath.Join(dir, ".secrets")); !os.IsNotExist(err) {
-		t.Errorf("a store directory in the working directory: %v", err)
+	for _, args := range append(folder, []string{"stash", path, "TOKEN"}, []string{"delete", "file:" + path, "TOKEN"}) {
+		if status, out, diagnostic := runCLI(args...); status != 1 || out != "" || diagnostic != "secret: "+store.ErrNoHome.Error()+"\n" {
+			t.Errorf("%q: status %d %q %q", args, status, out, diagnostic)
+		}
+	}
+	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
+		t.Errorf("the working directory has %v, %v", entries, err)
+	}
+	t.Setenv("SECRETS_DIR", stores)
+	for _, args := range append(explicit, []string{"list"}, []string{"show"}, []string{"show", "base"}, []string{"doctor"}) {
+		if status, _, diagnostic := runCLI(args...); status != 0 {
+			t.Errorf("%q with SECRETS_DIR: status %d %q", args, status, diagnostic)
+		}
+	}
+}
+
+// stash writes the file that show reads, or none.
+func TestStashPath(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("stash reads only from a console on Windows")
+	}
+	featureFixture(t)
+	dir := testutil.TempDir(t)
+	t.Chdir(dir)
+	for _, folder := range []string{"other", "other/sub", "real"} {
+		if err := testutil.Mkdir(folder, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for link, target := range map[string]string{"link": "other/sub", "loop": "real"} {
+		if err := os.Symlink(target, link); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for path, file := range map[string]string{
+		"link/../a.secret": "other/a.secret", "./link/.././b.secret": "other/b.secret", "real/../c.secret": "c.secret", "./d.secret": "d.secret",
+		"new.secret/": "", "real/.": "", "real/..": "", "loop/e.secret": "", "real/../loop/f.secret": "", "missing/../g.secret": "",
+	} {
+		status, out, diagnostic := passCLI(t, []string{"stash", "file:" + path, "TOKEN"}, []byte("synthetic"))
+		if file == "" {
+			if status != 1 || out != "" || diagnostic == "" {
+				t.Errorf("%s: status %d %q %q", path, status, out, diagnostic)
+			}
+			continue
+		}
+		if data, err := os.ReadFile(filepath.Join(dir, file)); status != 0 || err != nil || string(data) != "TOKEN=synthetic\n" {
+			t.Errorf("%s: status %d %q, %v", path, status, diagnostic, err)
+		}
+		if status, _, diagnostic := runCLI("show", path); status != 0 {
+			t.Errorf("show %s: status %d %q", path, status, diagnostic)
+		}
+	}
+	var files []string
+	_ = filepath.WalkDir(dir, func(path string, entry os.DirEntry, _ error) error {
+		if !entry.IsDir() && entry.Type()&os.ModeSymlink == 0 {
+			files = append(files, entry.Name())
+		}
+		return nil
+	})
+	if slices.Sort(files); !slices.Equal(files, []string{"a.secret", "b.secret", "c.secret", "d.secret"}) {
+		t.Errorf("files %q", files)
 	}
 }
 

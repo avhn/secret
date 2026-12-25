@@ -187,6 +187,9 @@ func (c command) metadataReferences(names []string, discover bool) ([]string, er
 	refs := make([]string, 0, len(names))
 	for _, name := range names {
 		ref, err := c.loc.Resolve(name)
+		if errors.Is(err, store.ErrNoHome) {
+			return nil, err
+		}
 		if err != nil {
 			return nil, c.storeError(feature.ErrMetadata, name)
 		}

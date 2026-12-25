@@ -108,7 +108,7 @@ func TestRequestRefusals(t *testing.T) {
 		}
 	}
 	args := []string{"run", "-f", ref, "-f", "age:team", "--template-file", "absent", "--", "never-started"}
-	if status, _, diagnostic := runCLI(args...); status != 1 || diagnostic != "secret: "+errAgeTemplate.Error()+"\n" {
+	if status, _, diagnostic := runCLI(args...); status != 1 || diagnostic != "secret: -f number 2: "+errAgeTemplate.Error()+"\n" {
 		t.Errorf("age template: status %d stderr %q", status, diagnostic)
 	}
 	if runtime.GOOS == "windows" {

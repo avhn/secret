@@ -46,8 +46,11 @@ All notable changes to this project are documented here. Format follows [Keep a 
 - A file that you cannot execute, or that is not a regular file, no longer ends the
   search for the command.
 - `secret run` on Windows stopped every command after 15 seconds. It now waits.
-- Without `HOME` on Linux and macOS, stores were read from and created in the current
-  folder. That is now an error unless `SECRETS_DIR` and `SECRETS_ENV` are set.
+- Without `HOME` on Linux and macOS, the default stores were read from and created in
+  the current folder. Commands that need them now fail unless `SECRETS_DIR` is set.
+- `stash` through a path such as `link/../x.secret` changed another file than the one
+  `show` and `run` read. With a trailing slash, `stash` created a folder and a file in
+  it. That is now an error.
 - `audit` created the directory that it was asked to read. It now fails and names the
   option.
 - `list --backend age` failed before `SECRETS_DIR` existed.

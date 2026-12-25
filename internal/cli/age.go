@@ -78,6 +78,9 @@ func (c command) ageList(args []string) int {
 	if len(rest) != 0 {
 		return c.failure(usageError("list", "list takes options only"))
 	}
+	if c.loc.NoDefaults {
+		return c.failure(store.ErrNoHome)
+	}
 	refs, err := c.ageReferences()
 	if err != nil {
 		return c.failure(err)

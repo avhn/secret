@@ -337,7 +337,7 @@ See [age stores](age.md) for key setup, rekeying, recovery and limits.
 
 | Variable | Read by | Meaning |
 | --- | --- | --- |
-| `HOME` | CLI, MCP server, installers | Base of the default paths. On Windows the user profile is used when it is unset. Age key files and rendered templates always live under `HOME/.secrets`. |
+| `HOME` | CLI, MCP server, installers | Base of the default paths. On Windows the user profile is used when it is unset. Without either, commands still work with paths, or with names if `SECRETS_DIR` is set; `stash` always needs one of the two. Age key files and rendered templates always live under `HOME/.secrets`. |
 | `SECRETS_DIR` | CLI, MCP server | Directory of the stores and key lists, by default `~/.secrets`. |
 | `SECRETS_ENV` | CLI | The default store outside that directory, by default `~/.secrets.env`. |
 | `SECRET_KEYCHAIN` | CLI | Absolute path of the Keychain that `keychain:` stores use. |

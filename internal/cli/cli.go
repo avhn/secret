@@ -52,6 +52,9 @@ const firstStoreHint = "store a first value with: secret stash NAME KEY"
 
 // discoveryFailure points to doctor, which names the file that stops discovery.
 func (c command) discoveryFailure(e error) int {
+	if errors.Is(e, store.ErrNoHome) {
+		return c.failure(e)
+	}
 	return c.fail(e.Error()+"; secret doctor shows which file", 1)
 }
 
@@ -206,22 +209,28 @@ func Main(args []string, in *os.File, out, errOut io.Writer) int {
 		}
 	}
 	home, homeErr := secure.UserHome()
-	if homeErr != nil && (os.Getenv("SECRETS_DIR") == "" || os.Getenv("SECRETS_ENV") == "") {
-		return c.fail("cannot find the home directory; set HOME, or both SECRETS_DIR and SECRETS_ENV", 1)
+	dir, env := os.Getenv("SECRETS_DIR"), os.Getenv("SECRETS_ENV")
+	noDefaults := homeErr != nil && dir == ""
+	if homeErr == nil {
+		if dir == "" {
+			dir = filepath.Join(home, ".secrets")
+		}
+		if env == "" {
+			env = filepath.Join(home, ".secrets.env")
+		}
 	}
-	dir := os.Getenv("SECRETS_DIR")
-	if dir == "" {
-		dir = filepath.Join(home, ".secrets")
-	}
-	env := os.Getenv("SECRETS_ENV")
-	if env == "" {
-		env = filepath.Join(home, ".secrets.env")
+	if noDefaults {
+		// These write below SECRETS_DIR whatever their operands are.
+		switch sub {
+		case "stash", "import", "export", "rename", "rotate", "delete", "register", "age-init", "age-rekey":
+			return c.failure(store.ErrNoHome)
+		}
 	}
 	if secure.ValidateStorePath(dir) != nil || secure.ValidateStorePath(env) != nil {
 		return c.failure(store.ErrInvalidKeystoreName)
 	}
 	c.dir = dir
-	c.loc = store.Locator{Home: home, SecretsDir: dir, SecretsEnv: env, IsFile: func(p string) bool { s, e := os.Stat(p); return e == nil && s.Mode().IsRegular() }}
+	c.loc = store.Locator{Home: home, SecretsDir: dir, SecretsEnv: env, NoDefaults: noDefaults, IsFile: func(p string) bool { s, e := os.Stat(p); return e == nil && s.Mode().IsRegular() }}
 	if sub == "age-init" || sub == "age-rekey" {
 		return c.ageOperate(sub, args)
 	}
@@ -496,6 +505,9 @@ func (c command) defaults() ([]string, error) {
 }
 
 func (c command) keystoreDefaults() ([]string, error) {
+	if c.loc.NoDefaults {
+		return nil, store.ErrNoHome
+	}
 	var refs []string
 	for _, path := range c.keystoreManifests() {
 		ref, e := c.keystoreManifest(path)

@@ -7,6 +7,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -139,8 +141,11 @@ func StashWithSecretsDir(secretsDir, file, key string, labels map[string]string,
 	defer secure.Clear(normalized)
 	assignmentLine := append(append([]byte(key+"="), normalized...), '\n')
 	defer secure.Clear(assignmentLine)
+	dir, err := storeFolder(file)
+	if err != nil {
+		return err
+	}
 	return WithWriteLock(secretsDir, func() error {
-		dir := filepath.Dir(file)
 		root, err := openWriteRoot(dir)
 		if err != nil {
 			return err
@@ -165,6 +170,34 @@ func StashWithSecretsDir(secretsDir, file, key string, labels map[string]string,
 		defer secure.Clear(result)
 		return atomicReplace(root, name, result)
 	})
+}
+
+// storeFolder returns the folder that a store file is written to. Outside Windows, ".."
+// after a symbolic link leads to the parent of its target, as it does when the file is
+// read; filepath.Dir would cut "link/.." out of the text.
+func storeFolder(file string) (string, error) {
+	parts := strings.Split(filepath.ToSlash(file), "/")
+	if last := parts[len(parts)-1]; last == "" || last == "." || last == ".." {
+		return "", errors.New("the path of a store must end in a file name")
+	}
+	if runtime.GOOS == "windows" || !slices.Contains(parts, "..") {
+		return filepath.Dir(file), nil
+	}
+	folder := strings.TrimSuffix(file, parts[len(parts)-1])
+	for strings.HasSuffix(folder, "/") || strings.HasSuffix(folder, "/.") {
+		folder = strings.TrimSuffix(strings.TrimSuffix(folder, "."), "/")
+	}
+	if folder == "" {
+		return "/", nil
+	}
+	if err := ValidateDirectory(folder); err != nil {
+		return "", err
+	}
+	resolved, err := filepath.EvalSymlinks(folder)
+	if err != nil {
+		return "", errors.New("cannot open secret directory")
+	}
+	return resolved, nil
 }
 
 func validHeader(line []byte) (string, bool) {

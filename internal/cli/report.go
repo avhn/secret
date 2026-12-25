@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -53,15 +54,24 @@ func (c command) doctor(args []string) int {
 	var found []feature.DoctorCheck
 	for _, name := range names {
 		ref, err := c.loc.Resolve(name)
+		if errors.Is(err, store.ErrNoHome) {
+			return c.failure(err)
+		}
 		if err == nil {
 			ref, err = reportReference(ref)
 		}
 		if err != nil || !explicitReference(ref) {
+			if path := filepath.ToSlash(ref); strings.HasSuffix(path, "/") || strings.HasSuffix(path, "/.") {
+				return c.failure(usageError("doctor", "a path that ends in / must be a folder"))
+			}
 			return c.failure(usageError("doctor", "REF must be a store name, a path, "+referenceForms))
 		}
 		refs = append(refs, ref)
 	}
 	if len(names) == 0 {
+		if c.loc.NoDefaults {
+			return c.failure(store.ErrNoHome)
+		}
 		refs, found = c.doctorStores(option(options, "--format") != "json")
 	}
 	report, err := feature.RunDoctor(feature.DoctorOptions{Home: c.loc.Home, Cwd: cwd, SecretsDir: c.dir, Paths: options["--path"], References: refs, RipgrepConfig: option(options, "--ripgrep-config")})

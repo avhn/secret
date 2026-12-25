@@ -415,9 +415,9 @@ func (c command) launch(mode string, args []string) (status int) {
 		return c.fail("templates require supervised run", 1)
 	}
 	if o.templateFile != "" {
-		for _, ref := range o.files {
+		for i, ref := range o.files {
 			if ageRef(ref) {
-				return c.failure(errAgeTemplate)
+				return c.failure(storeAt(i+1, len(o.files), errAgeTemplate))
 			}
 		}
 	}
