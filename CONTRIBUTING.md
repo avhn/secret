@@ -51,7 +51,11 @@ go test ./internal/cli ./internal/feature ./internal/secure ./internal/backend .
 build_dir="$(mktemp -d)"
 go build -o "$build_dir/secret" ./cmd/secret
 python3 -I tests/test-operator.py "$build_dir/secret"
+bash tests/test-completion.sh "$build_dir/secret"
 ```
+
+The completion suite starts real shells with a disposable HOME. It skips a shell
+that is not installed.
 
 The Unix PTY suite covers exact consent, hidden bounded value entry, cancellation,
 terminal restoration, lifecycle/import, JSON, MCP allowlisting and template cleanup

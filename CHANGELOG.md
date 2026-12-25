@@ -4,7 +4,69 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
-### 0.7.0 (in preparation)
+### 0.8.0 (in preparation)
+
+#### Added
+
+- `secret completion bash|zsh|fish|powershell` prints a Tab completion script. It
+  completes commands, options, their fixed values, store names, and the keys and
+  labels of the stores on the line. It reads names only and never prints an error,
+  contacts a provider or creates a file. The typed line goes to `secret` on stdin,
+  so it does not show in the process list. The `--command`, `--flag`, `--prefix` and
+  `-f` interface for your own scripts is unchanged.
+- The MCP server sends instructions on `initialize`: how to use a key name with
+  `secret run`, and what to ask the user for. Tools and their fields have
+  descriptions. `tools/list` is 2.5 KB, and a test keeps it there.
+- `list` returns an `unavailable` array with the approved stores that could not be
+  read, or that would make the result too large. One such store no longer hides
+  the others.
+
+#### Changed
+
+- MCP failures that an agent can correct, such as a store that was not approved,
+  are tool results with `isError` and the next step. They were protocol errors,
+  which many clients do not show to the model.
+- The MCP `serverInfo.version` is the release version. It was always `1`.
+- The MCP server answers with protocol revision 2025-11-25 when a client asks for
+  one it does not know. The three older revisions it accepted still work.
+- The Bash guard uses 2 to 5 times less CPU per call. On Apple silicon it checks a
+  `git status` in about 40 ms instead of 100 and a chain of commands in 60 ms instead
+  of 340. The recorded decisions are the same. A harmless call that was denied only
+  because the analysis ran out of time can now pass.
+- The `secrets` skill is a third shorter.
+- An unknown word after `secret completion` says which shells are supported.
+
+#### Fixed
+
+- Plain stores, manifests and piped values stop at 16 MiB with a message that says
+  so. A larger file was read into memory whole. `age` stores keep their own, lower
+  limit.
+- A named pipe that replaces a store between the check and the read fails. The
+  command waited for a writer before.
+- Buffers that a read outgrows are cleared before they are dropped, also while an
+  `age:` store is decrypted, and so is the copy of a value that `libsecret:` stores
+  send to `secret-tool`.
+- With Bash 5 and a locale that writes decimals with a comma, such as German or
+  Turkish, the guard denied about 8% of ordinary calls, and its overall deadline
+  never expired.
+- With Perl before 5.38, such as the one in macOS, the guard did not recognise a
+  quoted literal of more than 65,535 characters in interpreter code. It now denies it
+  like any other oversized literal.
+- The guard could miss a program that a script starts after a string with a backslash
+  at the end of a line, or between two divisions after a property called `return` or
+  `case`, as in `o. return / x / 1`.
+- The MCP server accepts every request ID the protocol allows: negative integers,
+  empty strings and any characters. Malformed JSON is a parse error, and a rejected
+  request keeps its ID. Clients that ask for revision 2025-03-26 can send batches.
+
+#### Notice
+
+- In 0.9.0 `diff`, `doctor` and `audit` will print readable text by default. Scripts
+  that read their JSON should pass `--format=json`, which works today.
+
+## Published releases
+
+### 0.7.0 (2026-12-25, published)
 
 #### Added
 
@@ -60,8 +122,6 @@ All notable changes to this project are documented here. Format follows [Keep a 
 - `scripts/bump-version.py` moves all current identities in one step.
 - The release procedure is rewritten without per-release history. The milestone
   log moved to `docs/design/milestones.md` and the roadmap holds plans only.
-
-## Published releases
 
 ### 0.6.3 (2026-12-20, published)
 

@@ -6,15 +6,6 @@ the [changelog](CHANGELOG.md). Evidence for earlier milestones is in the
 
 ## Toward 1.0
 
-**0.7.0: correct and self-explanatory.** MCP requests that carry `_meta` work.
-Errors name the store and the option they are about. Every command has its own
-help. The README, site, release notes and CI are rewritten or cut down.
-
-**0.8.0: faster guard, better agent tools.** Fewer processes per decision in the
-Bash guard with identical decisions on every recorded case. MCP tool
-descriptions and structured results an agent can act on. Shell completion
-scripts. Bounded store reads.
-
 **0.9.0: first run and polish.** `doctor` output for people. A first run that
 says what to do next. Distinct exit codes for launch failures. Options accepted
 after the store name. Complete doc comments. Shorter install, Windows and
