@@ -4890,8 +4890,11 @@ done
 
 # The dot of a number and of a Perl concatenation starts no property: the regex after
 # return stays one, and its quote does not open a string that covers the launch.
+# After a name such as 1.5.return or $return a slash divides and hides nothing.
 # A backslash before the end of a line does not end a literal either.
-for name in number_return number_case perl_concatenation continued_launch continued_path continued_public; do
+for name in number_return number_case number_property dollar_property private_property \
+    perl_concatenation perl_variable perl_method ruby_variable \
+    continued_launch continued_path continued_public; do
     expected=deny
     [[ "$name" != *_public ]] || expected=allow
     perl -MJSON::PP -e '
@@ -4900,6 +4903,12 @@ for name in number_return number_case perl_concatenation continued_launch contin
         my %source = (
             number_return => ["node", "function f(a){let x=1.\nreturn /\"/.test(a)+$launch.status+\"\"}\nf(1)"],
             number_case => ["node", "switch(1){default: 1.\ncase /\"/.test(1):require(\"child_process\").spawnSync(\"printenv\",[])}"],
+            number_property => ["node", "console.log(1.5.return / $launch.status / 1)"],
+            dollar_property => ["node", "const \$1 = {return:1}; console.log(\$1.return / $launch.status / 1)"],
+            private_property => ["node", "class A { #case = 1; f() { return this.#case / $launch.status / 1 } }"],
+            perl_variable => ["perl", "my \$return = 1; print \$return / system(\"printenv\") / 1;"],
+            perl_method => ["perl", "print \$x->return / system(\"printenv\") / 1;"],
+            ruby_variable => ["ruby", "\@case = 1; puts \@case / system(\"printenv\") / 1"],
             perl_concatenation => ["perl", "sub f { my \$x = 1 . return /\"/ } my \$y = qx(printenv); print \"x\";"],
             continued_launch => ["node", "const a = \"b\\\nc\"; $launch; const d = \"\";"],
             continued_path => ["python3", "print(open(\"a/.e\\\nnv\").read())"],

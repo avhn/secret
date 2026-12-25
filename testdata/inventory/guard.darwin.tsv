@@ -4882,6 +4882,7 @@ guard	literal_backticks	decision	allow
 guard	literal_continued_launch	decision	deny
 guard	literal_continued_path	decision	deny
 guard	literal_continued_public	decision	allow
+guard	literal_dollar_property	decision	deny
 guard	literal_escapes_backtick_excessive	decision	deny
 guard	literal_escapes_backtick_ordinary	decision	allow
 guard	literal_escapes_double_excessive	decision	deny
@@ -4892,12 +4893,17 @@ guard	literal_escapes_triple_excessive	decision	deny
 guard	literal_escapes_triple_ordinary	decision	allow
 guard	literal_group	decision	allow
 guard	literal_number_case	decision	deny
+guard	literal_number_property	decision	deny
 guard	literal_number_return	decision	deny
 guard	literal_perl_concatenation	decision	deny
+guard	literal_perl_method	decision	deny
+guard	literal_perl_variable	decision	deny
+guard	literal_private_property	decision	deny
 guard	literal_regex_property	decision	deny
 guard	literal_regex_property_excessive	decision	deny
 guard	literal_regex_public_division	decision	allow
 guard	literal_regex_public_quote	decision	allow
+guard	literal_ruby_variable	decision	deny
 guard	literal_substitution	decision	allow
 guard	locale_safe	decision	allow
 guard	locale_string	decision	deny
