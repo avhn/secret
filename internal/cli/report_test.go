@@ -444,6 +444,16 @@ func TestAuditCommand(t *testing.T) {
 			t.Errorf("%v: status %d stderr %q got:\n%s\nwant:\n%s", tc.args, status, diagnostic, out, tc.want)
 		}
 	}
+	if runtime.GOOS == "windows" {
+		return // Creating a link needs a privilege there.
+	}
+	link := dir + "-link"
+	if err := os.Symlink(dir, link); err != nil {
+		t.Fatal(err)
+	}
+	if status, _, diagnostic := runCLI("audit", "--audit-dir", link); status != 1 || !strings.Contains(diagnostic, "no symbolic links") || strings.Contains(diagnostic, link) {
+		t.Errorf("linked directory: status %d %q", status, diagnostic)
+	}
 }
 
 // failingProvider stands for a keystore that lost an item or is locked.

@@ -42,6 +42,8 @@ type AuditConfig struct {
 // Only a person can tell which, so nothing removes the lock.
 var ErrAuditLocked = fmt.Errorf("%w: a lock exists; make sure that no other secret command is still writing this log, then remove .audit-lock from the audit directory", secure.ErrAudit)
 
+var errAuditDirectory = fmt.Errorf("%w: the path of the audit directory must have no symbolic links, and only you may access the directory", secure.ErrAudit)
+
 // ErrAuditMissing is the secure.ErrAudit of a reader whose directory does not exist.
 var ErrAuditMissing = fmt.Errorf("%w: the audit directory does not exist", secure.ErrAudit)
 
@@ -291,6 +293,9 @@ func openAuditDirectory(path string, create bool) (*os.Root, error) {
 		}
 		if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 || !featureDirectoryMode(info, index == len(parts)-1) {
 			root.Close()
+			if err == nil {
+				return nil, errAuditDirectory
+			}
 			return nil, secure.ErrAudit
 		}
 		next, err := openFeatureDirectory(root, name, index == len(parts)-1)

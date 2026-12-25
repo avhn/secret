@@ -236,6 +236,8 @@ secret audit --audit-dir /absolute/audit --action rotate --limit 20
 another number, up to 10000. Add `--format=json` for JSON. `--directory`, the
 older name of the option here, still works.
 
+The path of the audit directory must have no symbolic links. On macOS `/tmp` is one.
+
 ## Inspect stores
 
 These commands print names, never values or value hashes. The names still

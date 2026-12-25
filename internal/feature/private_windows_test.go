@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -140,14 +141,14 @@ func TestWindowsPrivateAudit(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, auditName(0)), []byte("synthetic-bad"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := log.Query(AuditQuery{}); err != secure.ErrAudit {
+	if _, err := log.Query(AuditQuery{}); !errors.Is(err, secure.ErrAudit) {
 		t.Fatal("invalid audit bytes accepted")
 	}
 	bad := filepath.Join(t.TempDir(), "audit")
 	if err := os.Mkdir(bad, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := OpenAudit(AuditConfig{Enabled: true, Directory: bad}); err != secure.ErrAudit {
+	if _, err := OpenAudit(AuditConfig{Enabled: true, Directory: bad}); !errors.Is(err, secure.ErrAudit) {
 		t.Fatal("permissive audit directory accepted")
 	}
 }
@@ -293,7 +294,7 @@ func TestWindowsAuditRechecksDACL(t *testing.T) {
 		t.Fatal(err)
 	}
 	broadenSyntheticDACL(t, filepath.Join(dir, auditName(0)), false)
-	if _, err := log.Query(AuditQuery{}); err != secure.ErrAudit {
+	if _, err := log.Query(AuditQuery{}); !errors.Is(err, secure.ErrAudit) {
 		t.Fatal("audit accepted changed file DACL")
 	}
 }

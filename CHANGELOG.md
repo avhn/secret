@@ -35,7 +35,8 @@ All notable changes to this project are documented here. Format follows [Keep a 
 - `audit --limit` must be at least 1. 0 meant the default of 1000.
 - Errors name the option, the lock or the store, and the next step. With several `-f`
   options they say which one is missing. A missing store is named only if its folder
-  exists, because the word may be a pasted value.
+  exists, because the word may be a pasted value. `audit` says when its directory is
+  behind a symbolic link or open to others.
 - The install, setup, Windows, age, 1Password, security and contributor guides are 40%
   shorter in total.
 

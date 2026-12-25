@@ -328,7 +328,7 @@ func TestAuditReaderCreatesNothing(t *testing.T) {
 	if err := os.Chmod(directory, 0755); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := OpenAudit(AuditConfig{Enabled: true, Existing: true, Directory: directory}); err != secure.ErrAudit {
+	if _, err := OpenAudit(AuditConfig{Enabled: true, Existing: true, Directory: directory}); !errors.Is(err, secure.ErrAudit) {
 		t.Errorf("unsafe directory: %v", err)
 	}
 }
