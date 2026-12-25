@@ -63,16 +63,33 @@ func openFailure(e error) error {
 	return errors.New("cannot open store")
 }
 
-// errMissingStore does not repeat a bare name, which may be a pasted value.
+// errMissingStore does not repeat the operand, which may be a pasted value.
 var errMissingStore = errors.New("the store is missing or not a regular file; see the stores with: secret list")
 
-// missingStore names the path, unless the operand can have been a bare name: then
-// path is an absent file directly in SECRETS_DIR.
+// missingStore names path only if the operand cannot be a pasted value: something of
+// that name exists, or at least its folder does.
 func (c command) missingStore(path string) error {
-	if _, err := os.Lstat(path); err != nil && filepath.Dir(path) == filepath.Clean(c.dir) {
+	if _, err := os.Lstat(path); err != nil && !c.hasOwnFolder(path) {
 		return errMissingStore
 	}
 	return fmt.Errorf("%s is missing or not a regular file", visible(path))
+}
+
+// hasOwnFolder reports whether path is in an existing folder other than the root, the
+// working directory and SECRETS_DIR. A word, or base64 text with slashes, resolves to
+// one of these or to a folder that does not exist.
+func (c command) hasOwnFolder(path string) bool {
+	folder := filepath.Dir(path)
+	info, err := os.Stat(folder)
+	if err != nil || filepath.Dir(folder) == folder {
+		return false
+	}
+	for _, other := range []string{".", c.dir} {
+		if known, err := os.Stat(other); err == nil && os.SameFile(info, known) {
+			return false
+		}
+	}
+	return true
 }
 
 // withoutPath replaces the errors of the operating system, which repeat a path as

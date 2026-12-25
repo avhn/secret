@@ -437,8 +437,11 @@ func TestMissingStoresAreNotEchoed(t *testing.T) {
 	const fixed = "secret: the store is missing or not a regular file; see the stores with: secret list\n"
 	folder := filepath.Dir(missing) + string(filepath.Separator)
 	for ref, want := range map[string]string{
-		"keychain:" + pastedValue: fixed, pastedValue: fixed,
-		// A path is no pasted value. Without it, a typo is hard to find.
+		"keychain:" + pastedValue: fixed, pastedValue: fixed, "file:" + pastedValue: fixed, "./" + pastedValue: fixed,
+		// Base64 text and URLs have slashes too.
+		"synthetic/K7MDENG/bPxRfi+EY=": fixed, "/9j/synthetic+Q=": fixed, "/synthetic9jQ=": fixed,
+		"https://user:synthetic@host.invalid/x": fixed,
+		// A typo in a real path must be easy to find.
 		folder + "typo.secret":          "secret: " + folder + "typo.secret is missing or not a regular file\n",
 		"file:" + folder + "typo\u202e": "secret: " + folder + `typo\u202e is missing or not a regular file` + "\n",
 	} {
