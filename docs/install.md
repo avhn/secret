@@ -10,13 +10,13 @@ rolling back and removing it. To connect an agent afterwards, see
 Linux/macOS:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/avhn/secret/v0.7.0/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/avhn/secret/v0.8.0/install.sh | sh
 ```
 
 Windows PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/avhn/secret/v0.7.0/install.ps1 | iex
+irm https://raw.githubusercontent.com/avhn/secret/v0.8.0/install.ps1 | iex
 ```
 
 The script installs the latest release and prints the path of the executable.
@@ -36,7 +36,7 @@ build from source.
 
 ## Pin a version or a directory
 
-Set `SECRET_VERSION` to a release version such as `0.7.0` (a leading `v` is
+Set `SECRET_VERSION` to a release version such as `0.8.0` (a leading `v` is
 accepted) to install exactly that release. Set `INSTALL_DIR` to choose the
 destination. With `irm | iex`, set both in the same PowerShell process first.
 
@@ -157,7 +157,7 @@ the binary it checks the committed checksum and the attestation: repository
 and the certificate issuer and identity. The script never fetches tags and
 rejects lightweight tags, which is why you fetch the tag yourself.
 
-The verified binary lives in `${XDG_CACHE_HOME:-$HOME/.cache}/secret/v0.7.0/`.
+The verified binary lives in `${XDG_CACHE_HOME:-$HOME/.cache}/secret/v0.8.0/`.
 Keep that directory private (0700), owned by you and free of symlinks. The
 launcher refuses anything else. It does not use a `secret` found on PATH and
 does not fall back to Bash.
