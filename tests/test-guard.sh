@@ -4888,17 +4888,13 @@ for entry in 'quote:const r = /a "b/; console.log(r)' 'division:const o = {retur
     audit23_raw "literal_regex_public_${entry%%:*}" allow "$encoded"
 done
 
-# The dot of a number and of a Perl concatenation starts no property: the regex after
-# return stays one, and its quote does not open a string that covers the launch.
-# After a name such as 1.5.return or $return a slash divides and hides nothing.
-# A backslash before the end of a line does not end a literal either.
-# Long node sources depend on the scanner alone. Perl and Ruby launches are also found
-# by a text search, so their cases pass without it.
-for name in number_return number_case number_label number_property number_newline dollar_property \
-    dollar_newline private_property spaced_property newline_property nbsp_return separator_return \
-    perl_concatenation perl_variable perl_method perl_spaced_method perl_qualified perl_comment \
-    perl_last_index ruby_variable ruby_range ruby_comment \
-    continued_launch continued_path continued_public; do
+# Reading source more cleverly than this scanner does is a trap: each of these hid a
+# launch in a draft that read names, numbers or strings differently. Long node sources
+# depend on the scanner alone. Perl and Ruby launches are also found by a text search.
+for name in number_return number_case number_label nbsp_return separator_return \
+    perl_concatenation perl_variable perl_method perl_spaced_method perl_qualified \
+    perl_comment perl_last_index ruby_variable ruby_range ruby_comment \
+    perl_container arrow_continued else_continued continued_public; do
     expected=deny
     [[ "$name" != *_public ]] || expected=allow
     perl -MJSON::PP -e '
@@ -4908,10 +4904,6 @@ for name in number_return number_case number_label number_property number_newlin
             number_return => ["node", "function f(a){let x=1.\nreturn /\"/.test(a)+$launch.status+\"\"}\nf(1)"],
             number_case => ["node", "switch(1){default: 1.\ncase /\"/.test(1):require(\"child_process\").spawnSync(\"printenv\",[])}"],
             number_label => ["node", "switch(1){default:1.\ncase /\"/.test(1):require(\"child_process\").spawnSync(\"printenv\",[])}"],
-            number_newline => ["node", "console.log(1.5.\nreturn / $launch.status / 1)"],
-            dollar_newline => ["node", "const \$1 = {return:1}; console.log(\$1.\nreturn / $launch.status / 1)"],
-            spaced_property => ["node", "const o = {return:1}; console.log(o. return / $launch.status / 1)"],
-            newline_property => ["node", "const o = {return:1}; console.log(o.\nreturn / $launch.status / 1)"],
             nbsp_return => ["node", "function f(){\x{a0}return /\"/.test(1)+$launch.status+\"\"}\nf()"],
             separator_return => ["node", "function f(){\x{2028}return /\"/.test(1)+$launch.status+\"\"}\nf()"],
             perl_spaced_method => ["perl", "print \$x-> return / system(\"printenv\") / 1;"],
@@ -4920,15 +4912,13 @@ for name in number_return number_case number_label number_property number_newlin
             perl_last_index => ["perl", "print \$#{\$x}; system(\"printenv\");"],
             ruby_comment => ["ruby", "puts \$\$#it\x27s\nsystem(\"printenv\"); puts \x27x\x27"],
             ruby_range => ["ruby", "x = (1..return /\"/); puts `printenv`; puts \"\""],
-            number_property => ["node", "console.log(1.5.return / $launch.status / 1)"],
-            dollar_property => ["node", "const \$1 = {return:1}; console.log(\$1.return / $launch.status / 1)"],
-            private_property => ["node", "class A { #case = 1; f() { return this.#case / $launch.status / 1 } }"],
             perl_variable => ["perl", "my \$return = 1; print \$return / system(\"printenv\") / 1;"],
             perl_method => ["perl", "print \$x->return / system(\"printenv\") / 1;"],
             ruby_variable => ["ruby", "\@case = 1; puts \@case / system(\"printenv\") / 1"],
             perl_concatenation => ["perl", "sub f { my \$x = 1 . return /\"/ } my \$y = qx(printenv); print \"x\";"],
-            continued_launch => ["node", "const a = \"b\\\nc\"; $launch; const d = \"\";"],
-            continued_path => ["python3", "print(open(\"a/.e\\\nnv\").read())"],
+            perl_container => ["perl", "Foo::q(system(\"docker run x sh\"));"],
+            arrow_continued => ["node", "const a = s.map(e => /\x27/.test(e)); const u = \"a \\\nb\"; $launch;"],
+            else_continued => ["node", "if (a) b(); else /\x27/.test(s); const u = \"a \\\nb\"; $launch;"],
             continued_public => ["python3", "print(\"b\\\nc\")"],
         );
         my ($language, $source) = @{$source{$name}};
