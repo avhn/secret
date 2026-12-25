@@ -349,6 +349,9 @@ files, such as `KUBECONFIG`, to protect those files. The installers stop when
 
 ## Exit statuses
 
+These are the statuses that Secret sets itself. `run` and `exec` also pass on the
+status of the command, whatever it is.
+
 | Status | Meaning |
 | --- | --- |
 | 0 | Success. `list` and `show` without stores, `diff` with differences and `doctor` with problems are successes too. |
@@ -357,6 +360,6 @@ files, such as `KUBECONFIG`, to protect those files. The installers stop when
 | 126, 127 | Only from `run` and `exec`: the command cannot run, or was not found. |
 | 128+N | Only from `run` and `exec`: signal N interrupted Secret itself, such as 130 for Ctrl-C. On Linux and macOS also when signal N ended the command of `run`, such as 143 for SIGTERM. |
 
-Any other status of `run` and `exec` is that of the command. A command can also
-exit with 1, 126 or 127 itself, and the status does not tell the two apart. When
-Secret fails, it also prints a line that starts with `secret:` on stderr.
+A command can exit with a status of this table too, such as 1, 2 or 127, and the
+status does not tell the two apart. When Secret fails, it also prints
+a line that starts with `secret:` on stderr.
