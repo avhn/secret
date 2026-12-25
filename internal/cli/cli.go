@@ -63,12 +63,13 @@ func openFailure(e error) error {
 	return errors.New("cannot open store")
 }
 
-// errMissingStore does not repeat the operand, which may be a pasted value.
+// errMissingStore does not repeat a bare name, which may be a pasted value.
 var errMissingStore = errors.New("the store is missing or not a regular file; see the stores with: secret list")
 
-// missingStore names a path only if something of that name exists.
-func missingStore(path string) error {
-	if _, err := os.Lstat(path); err != nil {
+// missingStore names the path, unless the operand can have been a bare name: then
+// path is an absent file directly in SECRETS_DIR.
+func (c command) missingStore(path string) error {
+	if _, err := os.Lstat(path); err != nil && filepath.Dir(path) == filepath.Clean(c.dir) {
 		return errMissingStore
 	}
 	return fmt.Errorf("%s is missing or not a regular file", visible(path))
@@ -585,7 +586,7 @@ func (c command) show(ref string, sel store.Selectors) ([]string, error) {
 	path := strings.TrimPrefix(ref, "file:")
 	info, e := os.Stat(path)
 	if e != nil || !info.Mode().IsRegular() {
-		return nil, missingStore(path)
+		return nil, c.missingStore(path)
 	}
 	data, e := store.ReadFile(path)
 	if e != nil {
@@ -648,7 +649,7 @@ func (c command) lookup(ref, key string, sel store.Selectors) ([]byte, error) {
 	path := strings.TrimPrefix(ref, "file:")
 	info, e := os.Stat(path)
 	if e != nil || !info.Mode().IsRegular() {
-		return nil, missingStore(path)
+		return nil, c.missingStore(path)
 	}
 	data, e := store.ReadFile(path)
 	if e != nil {

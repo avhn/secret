@@ -271,7 +271,11 @@ func (c command) prepareLaunchWith(o launchOptions, dispatch func(string) (backe
 	defer cancel()
 	var selections []store.Selection
 	var owned [][]byte
+	position := 0
 	defer func() {
+		if errors.Is(err, errMissingStore) && len(o.files) > 1 {
+			err = fmt.Errorf("-f number %d: %w", position, err)
+		}
 		if err != nil {
 			for _, v := range owned {
 				clear(v)
@@ -285,7 +289,8 @@ func (c command) prepareLaunchWith(o launchOptions, dispatch func(string) (backe
 			}
 		}
 	}()
-	for _, ref := range o.files {
+	for i, ref := range o.files {
+		position = i + 1
 		if ageRef(ref) {
 			if o.templateFile != "" {
 				return nil, nil, nil, errAgeTemplate
@@ -340,7 +345,7 @@ func (c command) prepareLaunchWith(o launchOptions, dispatch func(string) (backe
 			path := strings.TrimPrefix(ref, "file:")
 			info, e := os.Stat(path)
 			if e != nil || !info.Mode().IsRegular() {
-				return nil, nil, nil, missingStore(path)
+				return nil, nil, nil, c.missingStore(path)
 			}
 			data, e := store.ReadFile(path)
 			if e != nil {

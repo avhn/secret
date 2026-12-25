@@ -434,13 +434,28 @@ func TestMissingStoresAreNotEchoed(t *testing.T) {
 		missing = filepath.Join(dir, "two\nlines\u202e")
 	}
 	t.Setenv("SECRETS_DIR", missing)
-	const want = "secret: the store is missing or not a regular file; see the stores with: secret list\n"
-	for _, ref := range []string{"keychain:" + pastedValue, pastedValue, "file:" + pastedValue, "./" + pastedValue} {
+	const fixed = "secret: the store is missing or not a regular file; see the stores with: secret list\n"
+	folder := filepath.Dir(missing) + string(filepath.Separator)
+	for ref, want := range map[string]string{
+		"keychain:" + pastedValue: fixed, pastedValue: fixed,
+		// A path is no pasted value. Without it, a typo is hard to find.
+		folder + "typo.secret":          "secret: " + folder + "typo.secret is missing or not a regular file\n",
+		"file:" + folder + "typo\u202e": "secret: " + folder + `typo\u202e is missing or not a regular file` + "\n",
+	} {
 		for _, args := range [][]string{{"show", ref}, {"clip", ref, "TOKEN"}, {"run", "-f", ref, "--", "never-started"}, {"exec", "-f", ref, "--", "never-started"}} {
 			if status, out, diagnostic := runCLI(args...); status != 1 || out != "" || diagnostic != want {
 				t.Errorf("%q: status %d stdout %q stderr %q", args, status, out, diagnostic)
 			}
 		}
+	}
+	// With several stores the error says which one it is about.
+	present := folder + "present.secret"
+	if err := testutil.WriteFile(present, []byte("TOKEN=synthetic\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Replace(fixed, "the store", "-f number 2: the store", 1)
+	if status, _, diagnostic := runCLI("run", "-f", present, "-f", pastedValue, "--", "never-started"); status != 1 || diagnostic != want {
+		t.Errorf("second of two stores: status %d stderr %q", status, diagnostic)
 	}
 }
 
