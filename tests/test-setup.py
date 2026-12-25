@@ -156,6 +156,15 @@ class SetupTests(unittest.TestCase):
             self.assertIn(argv[2], flags)
             self.assert_argv(argv)
 
+    def assert_prompt(self, text):
+        """The prompt that people paste must keep every limit on the agent."""
+        for limit in ("Ask me which store references to use.",
+                      "Do not search for stores or read them",
+                      "do not handle values",
+                      "do not run commands that ask for confirmation",
+                      "do not work around a guard."):
+            self.assertIn(limit, text)
+
     def test_all_json_toml_and_cli_examples_have_exact_real_argv(self):
         configs, commands = 0, 0
         for language, body in self.examples:
@@ -168,7 +177,7 @@ class SetupTests(unittest.TestCase):
                     configs += 1
                 elif language == "text":
                     self.assertIn("Follow https://github.com/avhn/secret/blob/v" + VERSION + "/docs/setup.md", body)
-                    self.assertIn("never discover or read stores", body)
+                    self.assert_prompt(body)
                 elif "mcp add" in body:
                     self.assert_argv(client_argv(language, body))
                     commands += 1
@@ -256,7 +265,7 @@ class SetupTests(unittest.TestCase):
                          "Where values can live", "Commands", "Limits", "Docs",
                          "License"])
         prompt = self.document.split("## Paste to your agent\n\n", 1)[1].split("\n\n", 1)[0]
-        self.assertIn("never discover or read stores", prompt)
+        self.assert_prompt(prompt)
         self.assertNotIn(prompt, document)
         launcher = next(body for language, body in blocks(document)
                         if language == "sh" and ' exec -f ' in body)

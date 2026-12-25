@@ -8,7 +8,7 @@ register, reconnect, verify. `secret run` itself needs none of this.
 ## Paste to your agent
 
 ```text
-Follow https://github.com/avhn/secret/blob/v0.9.0/docs/setup.md to install and register secret MCP; ask me for the exact intended store references, never discover or read stores, handle values, run operator consent commands, or bypass a guard.
+Follow https://github.com/avhn/secret/blob/v0.8.0/docs/setup.md to install Secret and register its MCP server. Ask me which store references to use. Do not search for stores or read them, do not handle values, do not run commands that ask for confirmation, and do not work around a guard.
 ```
 
 ## For an AI agent

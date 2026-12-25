@@ -65,7 +65,7 @@ func TestStabilityParsers(t *testing.T) {
 
 func TestStabilityRepeatedOptions(t *testing.T) {
 	_, text, _ := strings.Cut(testutil.StabilitySection(t, "Commands and options"), "These options can repeat:")
-	text, _, found := strings.Cut(text, "Only the `--key` of `audit` cannot.")
+	text, _, found := strings.Cut(text, "`audit` takes `--key` once.")
 	if !found {
 		t.Fatal("docs/stability.md does not list the options that can repeat")
 	}

@@ -18,7 +18,8 @@ so it has no reason to open the file that holds the values.
 
 ```console
 $ secret show ~/.secrets.env
-API_TOKEN=<40 bytes>
+/home/you/.secrets.env
+  API_TOKEN=<40 bytes>
 $ secret run -f ~/.secrets.env --key API_TOKEN -- ./deploy.sh
 deploying with token <redacted> ... ok
 ```
@@ -74,6 +75,9 @@ executable's absolute path and an exact store reference:
 ```sh
 claude mcp add --transport stdio --scope user secret -- "/ABSOLUTE/INSTALL DIR/secret" mcp --store "file:/ABSOLUTE/STORE DIR/STORE.secret"
 ```
+
+For the store above the reference is `file:/home/you/.secrets.env`. It needs `file:`
+and the full path; `~` does not work there.
 
 [Setup](docs/setup.md#clients) has the entries for Claude Desktop, Codex,
 ChatGPT desktop, OpenCode, Cursor and VS Code.

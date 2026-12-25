@@ -30,13 +30,17 @@ options can be added. `secret help CMD` explains each one.
 
 Operands keep the order that `secret help CMD` shows. These options can repeat: `-f`,
 `--key`, `--optional-key`, `--env`, `--label`, `--left-label`, `--right-label`,
-`--map`, `--path` and `--store`. Only the `--key` of `audit` cannot. `audit` also
-accepts `--directory`, the older name of `--audit-dir`.
+`--map`, `--path` and `--store`. `audit` takes `--key` once. In `diff` the first
+`--env` is for the left side and the second for the right; elsewhere a second value
+for the same label is an error. `audit` also accepts `--directory`, the older name of
+`--audit-dir`.
 
 A store is named by a path, by `NAME`, or with `file:`, `age:`, `keychain:`,
 `libsecret:`, `pass:` or `wincred:`, on the systems that [usage](usage.md#stores)
 lists. `NAME` is a file in the current folder, then `SECRETS_DIR/NAME.secret`, then
-`SECRETS_DIR/.NAME.secret`. `import` reads `dotenv:`, `op:` and `bw:`.
+`SECRETS_DIR/.NAME.secret`. `mcp` and the commands that change records take no bare
+path or `NAME`: a file is `file:ABS_PATH` there. `import` reads `dotenv:`, `op:` and
+`bw:`.
 
 `run` replaces the exact bytes of every loaded value in the output with
 `<redacted>`. `exec` filters nothing. `get` prints only to a terminal. On Linux and
@@ -47,7 +51,8 @@ confirmation. `secret version` and `secret --version` print one line,
 
 The [exit statuses](usage.md#exit-statuses) and the
 [environment variables](usage.md#environment-variables) are part of this promise,
-except `XDG_CACHE_HOME`, which only the launcher of a source checkout reads.
+except the status of `secret hook` and `XDG_CACHE_HOME`, which only the launcher of a
+source checkout reads.
 
 ## JSON
 
@@ -119,10 +124,10 @@ The server accepts the protocol revisions 2024-11-05, 2025-03-26, 2025-06-18 and
 
 ## Files
 
-A 1.x release reads every store of up to 16 MiB, key-name list, recovery record and
-audit log that 0.6.3 or a later release wrote. File stores stay `KEY=VALUE` lines with
-headers such as `[env=dev]`. An older release may not be able to read what a newer one
-wrote.
+A 1.x release reads the stores, key-name lists, recovery records and audit logs that
+0.6.3 or a later release wrote. A store can be up to 16 MiB. File stores stay
+`KEY=VALUE` lines with headers such as `[env=dev]`. An older release may not be able to
+read what a newer one wrote.
 
 ## What can change in any release
 
