@@ -10,13 +10,13 @@ rolling back and removing it. To connect an agent afterwards, see
 Linux/macOS:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/avhn/secret/v0.8.0/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/avhn/secret/v0.9.0/install.sh | sh
 ```
 
 Windows PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/avhn/secret/v0.8.0/install.ps1 | iex
+irm https://raw.githubusercontent.com/avhn/secret/v0.9.0/install.ps1 | iex
 ```
 
 The script installs the latest release and prints the path of the executable.
@@ -36,7 +36,7 @@ build from source.
 
 ## Pin a version or a directory
 
-Set `SECRET_VERSION` to a release version such as `0.8.0` (a leading `v` is
+Set `SECRET_VERSION` to a release version such as `0.9.0` (a leading `v` is
 accepted) to install exactly that release. Set `INSTALL_DIR` to choose the
 destination. With `irm | iex`, set both in the same PowerShell process first.
 
@@ -102,7 +102,7 @@ not read `LASTEXITCODE`.
 
 ## Release and platform pins
 
-The current release is 0.8.0, tag `v0.8.0`. Published tags and assets never
+The current release is 0.9.0, tag `v0.9.0`. Published tags and assets never
 change; a fix is a new patch version.
 
 | Platform | Asset suffixes | Tested on every release |
@@ -113,11 +113,11 @@ change; a fix is a new patch version.
 
 Each release is installed on all six runners before and after publication.
 
-The six CLI assets are plain executables named `secret-v0.8.0-SUFFIX`, not
-archives. The release also carries `secret-v0.8.0-desktop.mcpb` (the Claude
+The six CLI assets are plain executables named `secret-v0.9.0-SUFFIX`, not
+archives. The release also carries `secret-v0.9.0-desktop.mcpb` (the Claude
 Desktop bundle, with macOS universal and Windows amd64 executables) and
 `server.json` for the MCP Registry name `io.github.avhn/secret`.
-`checksums-v0.8.0.txt` lists exactly these eight files. Nine attestation
+`checksums-v0.9.0.txt` lists exactly these eight files. Nine attestation
 bundles cover them and the checksum file.
 
 ## Install from a verified checkout
@@ -142,22 +142,22 @@ token. Install these tools from a source you trust.
 ```sh
 # In the trusted checkout, after independently authenticating C and the tag:
 git checkout --detach FULL_AUTHENTICATED_C
-git fetch --no-tags --force origin "refs/tags/v0.8.0:refs/tags/v0.8.0"
-test "$(git cat-file -t refs/tags/v0.8.0)" = tag
-test "$(git rev-parse HEAD)" = "$(git rev-parse 'refs/tags/v0.8.0^{commit}')"
+git fetch --no-tags --force origin "refs/tags/v0.9.0:refs/tags/v0.9.0"
+test "$(git cat-file -t refs/tags/v0.9.0)" = tag
+test "$(git rev-parse HEAD)" = "$(git rev-parse 'refs/tags/v0.9.0^{commit}')"
 sh scripts/verify-release.sh --source
 sh scripts/install-release.sh
 ./bin/secret version
 ```
 
 `install-release.sh` downloads only your platform's asset from
-`https://github.com/avhn/secret/releases/download/v0.8.0/`. Before it accepts
+`https://github.com/avhn/secret/releases/download/v0.9.0/`. Before it accepts
 the binary it checks the committed checksum and the attestation: repository
 `avhn/secret`, workflow `.github/workflows/release.yml`, commit C, the tag,
 and the certificate issuer and identity. The script never fetches tags and
 rejects lightweight tags, which is why you fetch the tag yourself.
 
-The verified binary lives in `${XDG_CACHE_HOME:-$HOME/.cache}/secret/v0.8.0/`.
+The verified binary lives in `${XDG_CACHE_HOME:-$HOME/.cache}/secret/v0.9.0/`.
 Keep that directory private (0700), owned by you and free of symlinks. The
 launcher refuses anything else. It does not use a `secret` found on PATH and
 does not fall back to Bash.
@@ -182,7 +182,7 @@ never a moving branch.
 ## Verify the complete release, including Desktop MCPB
 
 Use this before you install the Desktop bundle or mirror a release. From the
-checkout at C, download all eight files and `checksums-v0.8.0.txt`, each into
+checkout at C, download all eight files and `checksums-v0.9.0.txt`, each into
 its own new empty directory, then copy them into one private directory. Do the
 same for the nine `sha256-DIGEST.jsonl` attestation bundles. Keep scripts
 outside the download directories. Then run:

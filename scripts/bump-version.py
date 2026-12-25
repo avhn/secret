@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Move every current release identity to a new version in one step.
 
-    python3 -I scripts/bump-version.py 0.8.0 [--dry-run]
+    python3 -I scripts/bump-version.py 0.9.0 [--dry-run]
 
 The current version is the one compiled into scripts/verify-release.sh. Every
 tracked file that names it is updated, except history (changelog, roadmap,

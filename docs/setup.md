@@ -8,7 +8,7 @@ register, reconnect, verify. `secret run` itself needs none of this.
 ## Paste to your agent
 
 ```text
-Follow https://github.com/avhn/secret/blob/v0.8.0/docs/setup.md to install and register secret MCP; ask me for the exact intended store references, never discover or read stores, handle values, run operator consent commands, or bypass a guard.
+Follow https://github.com/avhn/secret/blob/v0.9.0/docs/setup.md to install and register secret MCP; ask me for the exact intended store references, never discover or read stores, handle values, run operator consent commands, or bypass a guard.
 ```
 
 ## For an AI agent
@@ -32,13 +32,13 @@ Install or update to the latest release.
 Linux/macOS:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/avhn/secret/v0.8.0/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/avhn/secret/v0.9.0/install.sh | sh
 ```
 
 Windows PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/avhn/secret/v0.8.0/install.ps1 | iex
+irm https://raw.githubusercontent.com/avhn/secret/v0.9.0/install.ps1 | iex
 ```
 
 The script prints the path of the installed executable. Use that absolute path
@@ -116,9 +116,9 @@ scope is stored in `~/.claude.json`; do not replace that file manually.
 
 ### Claude Desktop: bundle
 
-The release asset is `secret-v0.8.0-desktop.mcpb`, for macOS (Intel and
+The release asset is `secret-v0.9.0-desktop.mcpb`, for macOS (Intel and
 Apple silicon) and Windows amd64. There is no bundle for Linux or Windows on
-Arm. Download it from the v0.8.0 release and
+Arm. Download it from the v0.9.0 release and
 [verify it](install.md#verify-the-complete-release-including-desktop-mcpb)
 first. The MCP Registry name is `io.github.avhn/secret`.
 
@@ -264,7 +264,7 @@ after changes.
 ## Verify
 
 Run `version` with the executable's absolute path. The release prints
-`secret 0.8.0 (go)`.
+`secret 0.9.0 (go)`.
 
 After you reconnect, the client shows four tools: `list`, `show`, `diff` and
 `health`. Call `health` first, then `list`. `list` names approved stores it

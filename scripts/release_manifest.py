@@ -31,7 +31,7 @@ REPO = "avhn/secret"
 REPOSITORY = "https://github.com/" + REPO
 NAME = "io.github.avhn/secret"
 SCHEMA = "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json"
-PUBLISH_TAG = "v0.8.0"
+PUBLISH_TAG = "v0.9.0"
 PUBLISHER_VERSION = "1.8.41"
 PUBLISHER_SHA256 = "19c312e8ca959461cdcd66dd64439a0cbfba0ba0ad546faf9ab2b69d66955821"
 PUBLISHER_URL = ("https://github.com/modelcontextprotocol/registry/releases/download/v"
@@ -328,7 +328,7 @@ def git(*args):
 
 
 def verify_source(tag, commit=None):
-    require(tag == PUBLISH_TAG, "registry publication requires exactly v0.8.0")
+    require(tag == PUBLISH_TAG, "registry publication requires exactly v0.9.0")
     if commit is not None:
         require(re.fullmatch(r"[0-9a-f]{40}", commit), "expected full commit SHA")
     git("fetch", "--no-tags", "--force", "origin", f"refs/tags/{tag}:refs/tags/{tag}")
