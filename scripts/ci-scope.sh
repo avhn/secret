@@ -56,7 +56,7 @@ while IFS= read -r path || [ -n "$path" ]; do
         testdata/hook/* | testdata/inventory/* | \
         tests/test-guard* | tests/test-codex.sh | tests/shard.sh | tests/inventory.sh | \
         tests/go-hook.sh | tests/check-go-hook-divergence.py | \
-        .github/workflows/ci.yml | scripts/ci-scope.sh) guard=true ;;
+        .github/workflows/ci.yml | scripts/ci-scope.sh | scripts/ci-ripgrep.sh) guard=true ;;
     esac
 done <"$work/changed"
 if [ -n "$passed" ]; then

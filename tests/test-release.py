@@ -831,6 +831,7 @@ class WorkflowTest(unittest.TestCase):
                 (("hooks/guard-secrets",), everything),
                 (("internal/hook/policy/git.go",), everything),
                 (("tests/test-codex.sh",), everything),
+                (("scripts/ci-ripgrep.sh",), everything),
                 (("go.sum",), everything),
                 ((), everything)):
             with self.subTest(paths=paths):
