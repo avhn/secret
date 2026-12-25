@@ -4,11 +4,11 @@ What is planned, in order, and what is waiting on something. Shipped work is in
 the [changelog](CHANGELOG.md). Evidence for earlier milestones is in the
 [milestone log](docs/design/milestones.md).
 
-## Toward 1.0
+## 1.x
 
-**1.0.0: compatibility promise.** Commands, exit codes, JSON and MCP schemas and
-store formats are written down as a contract and tested against stores and
-clients from 0.6.3 onward. No new features.
+Fixes, and additions that keep the [stability page](docs/stability.md) true. No
+feature is scheduled. Ideas and problems go to the
+[issues](https://github.com/avhn/secret/issues).
 
 ## Waiting
 

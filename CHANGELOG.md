@@ -4,7 +4,24 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
-### 0.9.0 (in preparation)
+### 1.0.0 (in preparation)
+
+#### Added
+
+- [Stability](docs/stability.md) lists what stays compatible within 1.x: commands,
+  options, exit statuses, environment variables, JSON fields, MCP tools, and store and
+  audit formats. Tests compare its tables and JSON examples with the program.
+- Tests read a home directory that v0.6.3 wrote, with every kind of file in it, and
+  compare the results with what v0.6.3 reported.
+
+#### Changed
+
+- The README and the site link the stability page. `llms.txt` gives agents their rules
+  as a list.
+
+## Published releases
+
+### 0.9.0 (REL090)
 
 #### Added
 
@@ -59,9 +76,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 - Control characters in file names print as escapes in text reports.
 - Completion reads a store name that starts with a dash.
 
-## Published releases
-
-### 0.8.0 (2026-12-25, published)
+### 0.8.0 (REL080)
 
 #### Added
 
