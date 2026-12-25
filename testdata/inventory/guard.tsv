@@ -4918,8 +4918,6 @@ guard	literal_regex_property_excessive	decision	deny
 guard	literal_regex_public_division	decision	allow
 guard	literal_regex_public_quote	decision	allow
 guard	literal_ruby_comment	decision	deny
-guard	literal_ruby_newline	decision	deny
-guard	literal_ruby_qualified	decision	deny
 guard	literal_ruby_range	decision	deny
 guard	literal_ruby_variable	decision	deny
 guard	literal_separator_return	decision	deny

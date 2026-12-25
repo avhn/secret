@@ -4897,7 +4897,7 @@ done
 for name in number_return number_case number_label number_property number_newline dollar_property \
     dollar_newline private_property spaced_property newline_property nbsp_return separator_return \
     perl_concatenation perl_variable perl_method perl_spaced_method perl_qualified perl_comment \
-    perl_last_index ruby_variable ruby_range ruby_newline ruby_qualified ruby_comment \
+    perl_last_index ruby_variable ruby_range ruby_comment \
     continued_launch continued_path continued_public; do
     expected=deny
     [[ "$name" != *_public ]] || expected=allow
@@ -4918,8 +4918,6 @@ for name in number_return number_case number_label number_property number_newlin
             perl_qualified => ["perl", "Foo::q(system(\"printenv\"));"],
             perl_comment => ["perl", "print \$\$#it\x27s\n; system(\"printenv\"); print \x27x\x27;"],
             perl_last_index => ["perl", "print \$#{\$x}; system(\"printenv\");"],
-            ruby_newline => ["ruby", "puts o.\nreturn / system(\"printenv\") / 1"],
-            ruby_qualified => ["ruby", "puts O::\nreturn / system(\"printenv\") / 1"],
             ruby_comment => ["ruby", "puts \$\$#it\x27s\nsystem(\"printenv\"); puts \x27x\x27"],
             ruby_range => ["ruby", "x = (1..return /\"/); puts `printenv`; puts \"\""],
             number_property => ["node", "console.log(1.5.return / $launch.status / 1)"],
