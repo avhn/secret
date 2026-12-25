@@ -123,8 +123,8 @@ func reportReferences(refs []string) ([]string, error) {
 
 // doctorStores finds the stores that list shows. A manifest that makes list fail
 // becomes a check with its path, because list does not say which one it was. Only
-// the text report follows a link to SECRETS_DIR; without follow no file behind one
-// is opened.
+// the text report follows a link to SECRETS_DIR; without follow nothing behind one
+// is listed or inspected. At most doctorStoreLimit entries are inspected.
 func (c command) doctorStores(follow bool) (refs []string, found []feature.DoctorCheck) {
 	type candidate struct {
 		path string
@@ -139,14 +139,21 @@ func (c command) doctorStores(follow bool) (refs []string, found []feature.Docto
 	skipped := func(detail string) {
 		found = append(found, feature.DoctorCheck{Kind: "discovery", Target: c.dir, Status: "skipped", Detail: detail})
 	}
+	loc := c.loc
 	if follow || !feature.ThroughLink(c.dir) {
 		add(c.keystoreManifests(), c.keystoreManifest)
 		add(store.VisiblePaths(c.dir, ".wincred-keys"), c.wincredManifest)
 	} else {
-		skipped("the directory is reached through a symbolic link, so its keystore lists were not opened")
+		skipped("the directory is reached through a symbolic link, so its stores were not checked")
+		loc.Names = func(string) []string { return nil }
 	}
-	files, _ := c.loc.Defaults()
-	add(files, fileReference)
+	files, _ := loc.DefaultPaths()
+	add(files, func(path string) (string, error) {
+		if !loc.IsFile(path) {
+			return "", nil // list leaves it out too.
+		}
+		return fileReference(path)
+	})
 	if len(candidates) > doctorStoreLimit {
 		candidates = candidates[:doctorStoreLimit]
 		skipped(fmt.Sprintf("only the first %d stores are checked at once", doctorStoreLimit))
@@ -161,7 +168,9 @@ func (c command) doctorStores(follow bool) (refs []string, found []feature.Docto
 			found = append(found, feature.DoctorCheck{Kind: "manifest", Target: item.path, Status: "invalid", Detail: err.Error()})
 			continue
 		}
-		refs = append(refs, ref)
+		if ref != "" {
+			refs = append(refs, ref)
+		}
 	}
 	return refs, found
 }

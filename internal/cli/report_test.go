@@ -575,11 +575,48 @@ func TestDoctorDiscoveryThroughLink(t *testing.T) {
 		t.Error("the broken manifest was not reported")
 	}
 	t.Setenv("SECRETS_DIR", link)
-	if _, out, _ := runCLI("doctor", "--format=json"); opened("--format=json") || !strings.Contains(out, "its keystore lists were not opened") {
+	if _, out, _ := runCLI("doctor", "--format=json"); opened("--format=json") || !strings.Contains(out, "its stores were not checked") {
 		t.Errorf("the JSON report opened a manifest behind the link: %s", out)
 	}
 	if !opened() {
 		t.Error("the text report no longer follows the link")
+	}
+}
+
+func TestDoctorInspectsWithinItsBudget(t *testing.T) {
+	dir, _ := featureFixture(t)
+	for i := range doctorStoreLimit + 22 {
+		if err := testutil.WriteFile(filepath.Join(dir, fmt.Sprintf("store%03d.secret", i)), []byte("A=synthetic\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	inspected := 0
+	find := func(dir string, follow bool) (refs []string, found []feature.DoctorCheck) {
+		inspected = 0
+		c := command{dir: dir, loc: store.Locator{Home: filepath.Dir(dir), SecretsDir: dir, SecretsEnv: filepath.Join(filepath.Dir(dir), "absent"), IsFile: func(path string) bool {
+			if strings.HasPrefix(path, dir) {
+				inspected++
+			}
+			info, err := os.Stat(path)
+			return err == nil && info.Mode().IsRegular()
+		}}}
+		return c.doctorStores(follow)
+	}
+	if refs, found := find(dir, false); len(refs) != doctorStoreLimit || len(found) != 1 || inspected != doctorStoreLimit {
+		t.Errorf("%d stores, %d notes, %d files inspected", len(refs), len(found), inspected)
+	}
+	if runtime.GOOS == "windows" {
+		return // Symlink permissions differ there.
+	}
+	link := filepath.Join(filepath.Dir(dir), "link")
+	if err := os.Symlink(dir, link); err != nil {
+		t.Fatal(err)
+	}
+	if refs, found := find(link, false); len(refs) != 0 || len(found) != 1 || inspected != 0 {
+		t.Errorf("behind the link: %d stores, %d notes, %d files inspected", len(refs), len(found), inspected)
+	}
+	if refs, _ := find(link, true); len(refs) != doctorStoreLimit {
+		t.Errorf("the text report checks %d stores behind the link", len(refs))
 	}
 }
 

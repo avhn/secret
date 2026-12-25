@@ -110,6 +110,19 @@ func VisiblePaths(dir, suffix string) []string {
 // hidden *.secret files in the secrets directory. It does not list provider manifests; the CLI adds
 // those.
 func (l Locator) Defaults() ([]string, error) {
+	paths, err := l.DefaultPaths()
+	var files []string
+	for _, path := range paths {
+		if l.IsFile(path) {
+			files = append(files, path)
+		}
+	}
+	return files, err
+}
+
+// DefaultPaths is Defaults before it inspects the *.secret entries, which may also be directories
+// or broken links.
+func (l Locator) DefaultPaths() ([]string, error) {
 	if secure.ValidateStorePath(l.envFile()) != nil || secure.ValidateStorePath(l.dir()) != nil {
 		return nil, ErrInvalidKeystoreName
 	}
@@ -125,9 +138,7 @@ func (l Locator) Defaults() ([]string, error) {
 			if dotted != hidden || !strings.HasSuffix(visible, ".secret") {
 				continue
 			}
-			if path := filepath.Join(l.dir(), name); l.IsFile(path) {
-				files = append(files, path)
-			}
+			files = append(files, filepath.Join(l.dir(), name))
 		}
 	}
 	return files, nil
