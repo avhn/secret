@@ -217,7 +217,9 @@ func (session *mcpSession) answer(frame []byte) (replies []mcpResponse, batch bo
 	if !json.Valid(frame) {
 		return []mcpResponse{mcpFailure(nil, -32700, "Invalid metadata protocol input")}, false
 	}
-	if decodeNamesJSON(frame, &messages) != nil || len(messages) == 0 || len(messages) > mcpBatchLimit {
+	// Only the array is decoded here, so that one bad member does not cost the others
+	// their replies.
+	if json.Unmarshal(frame, &messages) != nil || len(messages) == 0 || len(messages) > mcpBatchLimit {
 		return []mcpResponse{mcpFailure(nil, -32600, "Invalid metadata protocol request")}, false
 	}
 	for _, message := range messages {

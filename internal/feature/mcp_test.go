@@ -378,6 +378,7 @@ func TestMCPBatches(t *testing.T) {
 		{"mixed", mcpBatchVersion, `[` + ping("1") + `,` + note + `,` + ping(`"b"`) + `]`, `[{"jsonrpc":"2.0","id":1,"result":{}},{"jsonrpc":"2.0","id":"b","result":{}}]`},
 		{"notifications only", mcpBatchVersion, `[` + note + `]`, ``},
 		{"one bad message", mcpBatchVersion, ` [1,` + ping("2") + `]`, `[{"jsonrpc":"2.0","error":{"code":-32600,"message":"Invalid metadata protocol request"}},{"jsonrpc":"2.0","id":2,"result":{}}]`},
+		{"duplicate field", mcpBatchVersion, `[{"jsonrpc":"2.0","id":1,"method":"ping","method":"ping"},` + ping("2") + `]`, `[{"jsonrpc":"2.0","id":1,"error":{"code":-32600,"message":"Invalid metadata protocol request"}},{"jsonrpc":"2.0","id":2,"result":{}}]`},
 		{"initialize again", mcpBatchVersion, `[` + strings.TrimSpace(mcpTestInitialize[:strings.Index(mcpTestInitialize, "\n")]) + `]`, `[{"jsonrpc":"2.0","id":0,"error":{"code":-32602,"message":"Invalid metadata protocol parameters"}}]`},
 		{"empty", mcpBatchVersion, `[]`, `{"jsonrpc":"2.0","error":{"code":-32600,"message":"Invalid metadata protocol request"}}`},
 		{"too many", mcpBatchVersion, `[` + many + `]`, `{"jsonrpc":"2.0","error":{"code":-32600,"message":"Invalid metadata protocol request"}}`},
