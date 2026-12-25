@@ -205,6 +205,55 @@ func TestJSONReferences(t *testing.T) {
 	}
 }
 
+// The link leads to another directory, whose parent holds a store of the same name.
+func TestReportsReadTheSameStoreAsText(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows itself removes .. from the text of a path")
+	}
+	dir, _ := featureFixture(t)
+	other, err := filepath.EvalSymlinks(testutil.TempDir(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := testutil.Mkdir(filepath.Join(other, "target"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for path, content := range map[string]string{filepath.Join(dir, "probe.secret"): "WRONG=synthetic\n", filepath.Join(other, "probe.secret"): "RIGHT=synthetic\n"} {
+		if err := testutil.WriteFile(path, []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(other, "target"), filepath.Join(dir, "alias")); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	right := filepath.Join(other, "probe.secret")
+	for _, name := range []string{"file:alias/../probe.secret", "./alias/../probe.secret", dir + "/alias/../probe.secret"} {
+		if _, out, _ := runCLI("show", name); !strings.Contains(out, "RIGHT=") {
+			t.Fatalf("text show %s: %q", name, out)
+		}
+		for _, sub := range []string{"show", "diff"} {
+			if _, out, diagnostic := runCLI(sub, "--format=json", name); !strings.Contains(out, `"file:`+right+`"`) || !strings.Contains(out, `"RIGHT"`) || strings.Contains(out, "WRONG") {
+				t.Errorf("%s %s: %q %q", sub, name, out, diagnostic)
+			}
+		}
+		for _, format := range [][]string{nil, {"--format=json"}} {
+			if _, out, diagnostic := runCLI(append([]string{"doctor", name}, format...)...); !strings.Contains(out, right) || strings.Contains(out, filepath.Join(dir, "probe.secret")) {
+				t.Errorf("doctor %s: %q %q", name, out, diagnostic)
+			}
+		}
+	}
+	t.Setenv("SECRETS_ENV", "alias/../probe.secret")
+	for _, sub := range []string{"list", "show"} {
+		if _, out, _ := runCLI(sub, "--format=json"); !strings.Contains(out, `"file:`+right+`"`) || !strings.Contains(out, `"RIGHT"`) {
+			t.Errorf("%s with SECRETS_ENV: %q", sub, out)
+		}
+	}
+	if status, out, _ := runCLI("show", "--format=json", "file:absent/../probe.secret"); status != 1 || out != "" {
+		t.Errorf("unresolvable path: status %d, %q", status, out)
+	}
+}
+
 func TestAuditCommand(t *testing.T) {
 	stores, _ := featureFixture(t)
 	dir := filepath.Join(filepath.Dir(stores), "audit")
