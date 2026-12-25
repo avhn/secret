@@ -207,7 +207,7 @@ func Main(args []string, in *os.File, out, errOut io.Writer) int {
 	}
 	home, homeErr := secure.UserHome()
 	if homeErr != nil && (os.Getenv("SECRETS_DIR") == "" || os.Getenv("SECRETS_ENV") == "") {
-		return c.fail("cannot locate home directory", 1)
+		return c.fail("cannot find the home directory; set HOME, or both SECRETS_DIR and SECRETS_ENV", 1)
 	}
 	dir := os.Getenv("SECRETS_DIR")
 	if dir == "" {

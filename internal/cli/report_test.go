@@ -288,6 +288,38 @@ func TestFileWithTrailingSlash(t *testing.T) {
 	}
 }
 
+// A file in the working directory comes before the store of the same name, and
+// without HOME no store is created there.
+func TestWorkingDirectoryStores(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("stash reads only from a console on Windows")
+	}
+	stores, _ := featureFixture(t)
+	dir := t.TempDir()
+	t.Chdir(dir)
+	stash := []string{"stash", "demo", "TOKEN"}
+	if status, out, _ := passCLI(t, stash, []byte("synthetic")); status != 0 || out != "stored TOKEN in "+filepath.Join(stores, "demo.secret")+"\n" {
+		t.Errorf("store: status %d, %q", status, out)
+	}
+	if err := testutil.WriteFile(filepath.Join(dir, "demo"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if status, out, _ := passCLI(t, stash, []byte("synthetic")); status != 0 || out != "stored TOKEN in demo\n" {
+		t.Errorf("file: status %d, %q", status, out)
+	}
+	for _, name := range []string{"HOME", "USERPROFILE", "SECRETS_DIR"} {
+		t.Setenv(name, "")
+	}
+	for _, args := range [][]string{{"list"}, {"show", "demo"}, {"stash", "other", "TOKEN"}} {
+		if status, out, diagnostic := runCLI(args...); status != 1 || out != "" || !strings.Contains(diagnostic, "set HOME, or both") {
+			t.Errorf("%q without HOME: status %d %q %q", args, status, out, diagnostic)
+		}
+	}
+	if _, err := os.Lstat(filepath.Join(dir, ".secrets")); !os.IsNotExist(err) {
+		t.Errorf("a store directory in the working directory: %v", err)
+	}
+}
+
 func TestAuditCommand(t *testing.T) {
 	stores, _ := featureFixture(t)
 	dir := filepath.Join(filepath.Dir(stores), "audit")

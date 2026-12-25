@@ -17,8 +17,8 @@ func TestUnixPathContractUnchanged(t *testing.T) {
 	}
 	t.Setenv("HOME", "")
 	t.Setenv("USERPROFILE", "/not-the-unix-home")
-	if home, err := UserHome(); err != nil || home != "" {
-		t.Fatal("unset Unix HOME contract changed")
+	if home, err := UserHome(); err == nil || home != "" {
+		t.Fatal("an unset HOME must be an error")
 	}
 	t.Setenv("HOME", "/explicit")
 	if home, err := UserHome(); err != nil || home != "/explicit" {

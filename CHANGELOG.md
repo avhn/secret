@@ -29,8 +29,10 @@ All notable changes to this project are documented here. Format follows [Keep a 
   name.
 - The JSON of `list`, `show` and `diff` names file stores as `file:ABS_PATH`, as
   `doctor` and the MCP server do. It was a bare path.
-- The JSON of `doctor` has no lines for artifacts that nobody supplied, opens no key
-  list through a symbolic link, and calls the target of its `trust` check `launcher`.
+- The JSON of `doctor` has no lines for artifacts that nobody supplied, and calls the
+  target of its `trust` check `launcher`. Without arguments it covers every listed
+  store, unless `SECRETS_DIR` is reached through a symbolic link.
+- `audit --limit` must be at least 1. 0 meant the default of 1000.
 - Errors name the option, the lock or the store, and the next step. With several `-f`
   options they say which one is missing. A missing store is named only if its folder
   exists, because the word may be a pasted value.
@@ -44,6 +46,8 @@ All notable changes to this project are documented here. Format follows [Keep a 
 - A file that you cannot execute, or that is not a regular file, no longer ends the
   search for the command.
 - `secret run` on Windows stopped every command after 15 seconds. It now waits.
+- Without `HOME` on Linux and macOS, stores were read from and created in the current
+  folder. That is now an error unless `SECRETS_DIR` and `SECRETS_ENV` are set.
 - `audit` created the directory that it was asked to read. It now fails and names the
   option.
 - `list --backend age` failed before `SECRETS_DIR` existed.

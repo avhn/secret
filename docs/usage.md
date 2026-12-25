@@ -22,9 +22,16 @@ secret stash ~/.secrets.env API_TOKEN         # hidden prompt, atomic write
 ```
 
 A bare `NAME` means `~/.secrets/NAME.secret`, or `~/.secrets/.NAME.secret` if
-the first does not exist. A path means that file.
+the first does not exist. A file called `NAME` in the current folder comes before
+both, so that `-f .env` works. `stash` prints the path of the file it changed. A
+path means that file.
 `file:PATH` forces a literal file path, including one that looks like another
 kind of reference.
+
+The parser accepts what a shell script would write: `export KEY=VALUE`, lines that
+start with `#`, and one pair of quotes around a value, which it removes. It expands
+nothing. If a key appears twice under the same labels, the last one counts and a
+warning says so.
 
 `stash` removes one trailing newline from the value. It rejects empty values,
 embedded newlines, CR, NUL, leading or trailing whitespace, and wrapping
@@ -225,7 +232,8 @@ secret audit --audit-dir /absolute/audit
 secret audit --audit-dir /absolute/audit --action rotate --limit 20
 ```
 
-`audit` prints a readable list. Add `--format=json` for JSON. `--directory`, the
+`audit` prints a readable list of the last 1000 matching events; `--limit` sets
+another number, up to 10000. Add `--format=json` for JSON. `--directory`, the
 older name of the option here, still works.
 
 ## Inspect stores

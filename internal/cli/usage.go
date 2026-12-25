@@ -156,7 +156,8 @@ copied value.
 		usage:   []string{"list [--backend age] [--format json]"},
 		options: []commandOption{{"--backend age", "", "list age stores, which defaults never discover"}, formatOption},
 		details: `Store references:
-  NAME            SECRETS_DIR/NAME.secret, then SECRETS_DIR/.NAME.secret
+  NAME            a file NAME in the current folder, then
+                  SECRETS_DIR/NAME.secret, then SECRETS_DIR/.NAME.secret
                   (SECRETS_DIR defaults to ~/.secrets)
   file:PATH       a literal file path; a plain path also works
   keychain:NAME   macOS Keychain; SECRET_KEYCHAIN selects an explicit keychain

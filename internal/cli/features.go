@@ -327,8 +327,8 @@ func (c command) audit(args []string) int {
 	}
 	if value := option(options, "--limit"); value != "" {
 		query.Limit, err = strconv.Atoi(value)
-		if err != nil || query.Limit < 0 || query.Limit > 10000 {
-			return c.failure(usageError("audit", "--limit must be a number up to 10000"))
+		if err != nil || query.Limit < 1 || query.Limit > 10000 {
+			return c.failure(usageError("audit", "--limit must be a number from 1 to 10000"))
 		}
 	}
 	for _, bound := range []struct {
